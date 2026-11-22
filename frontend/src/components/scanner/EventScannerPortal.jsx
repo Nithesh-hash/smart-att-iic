@@ -26,7 +26,8 @@ import {
   ChevronRight,
   ShieldCheck,
   RefreshCw,
-  Award
+  Award,
+  Smartphone
 } from 'lucide-react';
 import MobileIDScanner from './MobileIDScanner';
 import LiveAttendanceDashboard from './LiveAttendanceDashboard';

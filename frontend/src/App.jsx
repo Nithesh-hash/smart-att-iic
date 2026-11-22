@@ -25,6 +25,7 @@ import QuickSegregation from './components/QuickSegregation';
 import AdminPanel from './components/admin/AdminPanel';
 import StudentPortal from './components/student/StudentPortal';
 import EventScannerPortal from './components/scanner/EventScannerPortal';
+import ErrorBoundary from './components/ErrorBoundary';
 
 const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes (300,000 ms)
 
@@ -253,25 +254,27 @@ export default function App() {
 
           {/* Main Card View matching active tab */}
           <main className="portal-content-body">
-            {activeTab === TABS.REGISTRATION && (
-              <EventRegistration />
-            )}
+            <ErrorBoundary key={activeTab} title="Failed to load this portal section">
+              {activeTab === TABS.REGISTRATION && (
+                <EventRegistration />
+              )}
 
-            {activeTab === TABS.BATCH && (
-              <MultiEventBatch />
-            )}
+              {activeTab === TABS.BATCH && (
+                <MultiEventBatch />
+              )}
 
-            {activeTab === TABS.QUICK && (
-              <QuickSegregation />
-            )}
+              {activeTab === TABS.QUICK && (
+                <QuickSegregation />
+              )}
 
-            {activeTab === TABS.ADMIN && (
-              <AdminPanel />
-            )}
+              {activeTab === TABS.ADMIN && (
+                <AdminPanel />
+              )}
 
-            {activeTab === TABS.SCANNER && (
-              <EventScannerPortal />
-            )}
+              {activeTab === TABS.SCANNER && (
+                <EventScannerPortal />
+              )}
+            </ErrorBoundary>
           </main>
 
           {/* Welcome Modal (Image 2) */}
