@@ -10,7 +10,8 @@ export const TABS = {
   REGISTRATION: 'registration',
   BATCH: 'batch',
   QUICK: 'quick',
-  ADMIN: 'admin'
+  ADMIN: 'admin',
+  SCANNER: 'scanner'
 };
 
 export default function Navigation({ activeTab, onTabChange }) {
@@ -18,7 +19,8 @@ export default function Navigation({ activeTab, onTabChange }) {
     { id: TABS.REGISTRATION, label: 'Event Registration' },
     { id: TABS.BATCH, label: 'Excel Segregation' },
     { id: TABS.QUICK, label: 'Quick Segregation' },
-    { id: TABS.ADMIN, label: 'Admin Panel' }
+    { id: TABS.ADMIN, label: 'Admin Panel' },
+    { id: TABS.SCANNER, label: '📱 Mobile ID Scanner' }
   ];
 
   return (

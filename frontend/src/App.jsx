@@ -24,6 +24,7 @@ import MultiEventBatch from './components/MultiEventBatch';
 import QuickSegregation from './components/QuickSegregation';
 import AdminPanel from './components/admin/AdminPanel';
 import StudentPortal from './components/student/StudentPortal';
+import EventScannerPortal from './components/scanner/EventScannerPortal';
 
 const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes (300,000 ms)
 
@@ -56,7 +57,17 @@ export default function App() {
   });
 
   // Active Navigation Tab
-  const [activeTab, setActiveTab] = useState(TABS.REGISTRATION);
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = urlParams.get('tab');
+        if (tabParam && Object.values(TABS).includes(tabParam)) return tabParam;
+        if (window.location.pathname.toLowerCase().includes('/scanner')) return TABS.SCANNER;
+      }
+    } catch (e) {}
+    return TABS.REGISTRATION;
+  });
 
   // Global Navigation Event Listener
   useEffect(() => {
@@ -256,6 +267,10 @@ export default function App() {
 
             {activeTab === TABS.ADMIN && (
               <AdminPanel />
+            )}
+
+            {activeTab === TABS.SCANNER && (
+              <EventScannerPortal />
             )}
           </main>
 

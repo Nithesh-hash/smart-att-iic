@@ -30,6 +30,11 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // Mobile ID Scanner - Event-Based Smart Attendance System Collections
+    match /event_attendance_records/{recordId} {
+      allow read, write: if true;
+    }
+
     // Fallback for system collections
     match /{document=**} {
       allow read, write: if true;
