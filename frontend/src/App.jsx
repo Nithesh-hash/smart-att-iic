@@ -30,16 +30,18 @@ import ErrorBoundary from './components/ErrorBoundary';
 const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes (300,000 ms)
 
 export default function App() {
-  // Portal Mode: Admin / Staff Portal vs Student OD Portal
-  const [isStudentPortal, setIsStudentPortal] = useState(() => {
+  // Portal Mode: 'admin' | 'student' | 'scanner'
+  const [portalMode, setPortalMode] = useState(() => {
     try {
       if (typeof window !== 'undefined') {
         const path = window.location.pathname.toLowerCase();
-        if (path.includes('/student')) return true;
-        return sessionStorage.getItem('smart_att_portal_mode') === 'student';
+        if (path.includes('/student')) return 'student';
+        if (path.includes('/scanner')) return 'scanner';
+        const savedMode = sessionStorage.getItem('smart_att_portal_mode');
+        if (savedMode === 'student' || savedMode === 'scanner') return savedMode;
       }
     } catch (e) {}
-    return false;
+    return 'admin';
   });
 
   // Authentication State
@@ -58,17 +60,7 @@ export default function App() {
   });
 
   // Active Navigation Tab
-  const [activeTab, setActiveTab] = useState(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const urlParams = new URLSearchParams(window.location.search);
-        const tabParam = urlParams.get('tab');
-        if (tabParam && Object.values(TABS).includes(tabParam)) return tabParam;
-        if (window.location.pathname.toLowerCase().includes('/scanner')) return TABS.SCANNER;
-      }
-    } catch (e) {}
-    return TABS.REGISTRATION;
-  });
+  const [activeTab, setActiveTab] = useState(TABS.REGISTRATION);
 
   // Global Navigation Event Listener
   useEffect(() => {
@@ -203,11 +195,24 @@ export default function App() {
 
   return (
     <div className="exact-portal-wrapper">
-      {/* 0. Student OD Tracking Portal (Separate, Independent Module) */}
-      {isStudentPortal ? (
+      {/* 0. Standalone ID Scanner Portal (No Login Authentication Required) */}
+      {portalMode === 'scanner' ? (
+        <ErrorBoundary key="standalone-scanner" title="Failed to load ID Scanner">
+          <EventScannerPortal
+            onBackToLogin={() => {
+              setPortalMode('admin');
+              sessionStorage.setItem('smart_att_portal_mode', 'admin');
+              try {
+                window.history.pushState({}, '', '/');
+              } catch (e) {}
+            }}
+          />
+        </ErrorBoundary>
+      ) : portalMode === 'student' ? (
+        /* 1. Student OD Tracking Portal (Separate, Independent Module) */
         <StudentPortal
           onSwitchToAdmin={() => {
-            setIsStudentPortal(false);
+            setPortalMode('admin');
             sessionStorage.setItem('smart_att_portal_mode', 'admin');
             try {
               window.history.pushState({}, '', '/');
@@ -216,21 +221,28 @@ export default function App() {
         />
       ) : (
         <>
-          {/* 1. Login Screen (Image 1) */}
+          {/* 2. Admin Login Screen */}
           {!currentUser && (
             <LoginModal
               onLoginSuccess={handleLoginSuccess}
               onSwitchToStudent={() => {
-                setIsStudentPortal(true);
+                setPortalMode('student');
                 sessionStorage.setItem('smart_att_portal_mode', 'student');
                 try {
                   window.history.pushState({}, '', '/student');
                 } catch (e) {}
               }}
+              onSwitchToScanner={() => {
+                setPortalMode('scanner');
+                sessionStorage.setItem('smart_att_portal_mode', 'scanner');
+                try {
+                  window.history.pushState({}, '', '/scanner');
+                } catch (e) {}
+              }}
             />
           )}
 
-          {/* 2. Authenticated Portal View */}
+          {/* 3. Authenticated Admin Portal View */}
           {currentUser && (
             <div className="portal-page-container">
               {/* Official Institutional Header */}
@@ -241,7 +253,7 @@ export default function App() {
                 onSelectTab={(tab) => setActiveTab(tab)}
                 onLogout={handleLogout}
                 onOpenStudentPortal={() => {
-                  setIsStudentPortal(true);
+                  setPortalMode('student');
                   sessionStorage.setItem('smart_att_portal_mode', 'student');
                 }}
               />
@@ -269,10 +281,6 @@ export default function App() {
 
               {activeTab === TABS.ADMIN && (
                 <AdminPanel />
-              )}
-
-              {activeTab === TABS.SCANNER && (
-                <EventScannerPortal />
               )}
             </ErrorBoundary>
           </main>

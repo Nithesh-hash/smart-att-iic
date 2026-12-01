@@ -7,15 +7,13 @@
 import React, { useState, useMemo } from 'react';
 import {
   Users,
-  Building2,
+  Calendar,
   Clock,
   Search,
   Download,
   Trash2,
-  CheckCircle,
   Sparkles,
   RefreshCw,
-  Award,
   Smartphone,
   Edit3
 } from 'lucide-react';
@@ -23,6 +21,20 @@ import {
   generateEventAttendanceExcel,
   deleteAttendanceRecord
 } from '../../services/eventAttendanceService';
+
+function formatRecordDate(item) {
+  if (item?.attendanceDate) return item.attendanceDate;
+  if (item?.scannedAt) {
+    const d = new Date(item.scannedAt);
+    if (!isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}-${mm}-${yyyy}`;
+    }
+  }
+  return '—';
+}
 
 export default function LiveAttendanceDashboard({
   selectedEvent,
@@ -36,25 +48,16 @@ export default function LiveAttendanceDashboard({
 
   // Statistics
   const totalScanned = attendanceRecords.length;
-
-  const uniqueSchools = useMemo(() => {
-    const schools = new Set();
-    attendanceRecords.forEach(r => {
-      if (r.school) schools.add(r.school);
-    });
-    return Array.from(schools);
-  }, [attendanceRecords]);
-
   const latestScan = attendanceRecords[0] || null;
 
-  // Filtered table data
+  // Filtered table data (searches Reg No, Date, or Time)
   const filteredRecords = useMemo(() => {
     if (!searchQuery.trim()) return attendanceRecords;
     const q = searchQuery.toLowerCase().trim();
     return attendanceRecords.filter(r =>
       r.regNo?.toLowerCase().includes(q) ||
-      r.studentName?.toLowerCase().includes(q) ||
-      r.school?.toLowerCase().includes(q)
+      r.attendanceDate?.toLowerCase().includes(q) ||
+      r.attendanceTime?.toLowerCase().includes(q)
     );
   }, [attendanceRecords, searchQuery]);
 
@@ -90,24 +93,26 @@ export default function LiveAttendanceDashboard({
   return (
     <div className="live-attendance-dashboard-container">
       {/* KPI Metric Cards Row */}
-      <div className="attendance-kpi-grid">
+      <div className="attendance-kpi-grid scanner-kpi-4col">
         <div className="att-kpi-card kpi-total">
           <div className="kpi-icon-box bg-purple-tint">
             <Users size={22} className="kpi-icon-purple" />
           </div>
           <div className="kpi-data-box">
-            <span className="kpi-label-text">Total Scanned Present</span>
+            <span className="kpi-label-text">Total Scanned</span>
             <h3 className="kpi-value-number">{totalScanned}</h3>
           </div>
         </div>
 
         <div className="att-kpi-card kpi-schools">
           <div className="kpi-icon-box bg-blue-tint">
-            <Building2 size={22} className="kpi-icon-blue" />
+            <Calendar size={22} className="kpi-icon-blue" />
           </div>
           <div className="kpi-data-box">
-            <span className="kpi-label-text">Schools Represented</span>
-            <h3 className="kpi-value-number">{uniqueSchools.length}</h3>
+            <span className="kpi-label-text">Scan Date</span>
+            <h3 className="kpi-value-sub">
+              {latestScan ? formatRecordDate(latestScan) : '—'}
+            </h3>
           </div>
         </div>
 
@@ -118,7 +123,7 @@ export default function LiveAttendanceDashboard({
           <div className="kpi-data-box">
             <span className="kpi-label-text">Latest Scan Time</span>
             <h3 className="kpi-value-sub">
-              {latestScan ? latestScan.attendanceTime : 'Awaiting 1st Scan'}
+              {latestScan ? latestScan.attendanceTime : 'Awaiting Scan'}
             </h3>
           </div>
         </div>
@@ -129,7 +134,7 @@ export default function LiveAttendanceDashboard({
             className="btn-kpi-download-excel"
             onClick={handleExportExcel}
             disabled={isExporting || totalScanned === 0}
-            title="Download official event attendance Excel report"
+            title="Download Excel attendance sheet (Event Name, Date/Venue/Time, Registration Numbers)"
           >
             <Download size={16} />
             <span>{isExporting ? 'Generating...' : 'Download Excel'}</span>
@@ -141,9 +146,9 @@ export default function LiveAttendanceDashboard({
       <div className="live-table-outer-card">
         <div className="live-table-top-bar">
           <div className="table-heading-side">
-            <h3 className="live-table-title">Live Scanned Attendance Log</h3>
+            <h3 className="live-table-title">Scanned Attendance Log</h3>
             <span className="live-table-count-badge">
-              Showing {filteredRecords.length} of {totalScanned} student{totalScanned === 1 ? '' : 's'}
+              {filteredRecords.length} of {totalScanned} record{totalScanned === 1 ? '' : 's'}
             </span>
           </div>
 
@@ -153,7 +158,7 @@ export default function LiveAttendanceDashboard({
               <input
                 type="text"
                 className="search-input-clean"
-                placeholder="Search Reg No, Name, or School..."
+                placeholder="Search Reg. No, Date, or Time..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -181,19 +186,17 @@ export default function LiveAttendanceDashboard({
           </div>
         </div>
 
-        {/* Responsive Table */}
+        {/* Responsive Table showing Reg.No, Date, and Time */}
         <div className="exact-table-responsive">
           <table className="exact-admin-table">
             <thead>
               <tr>
-                <th style={{ width: '45px' }}>#</th>
-                <th>Registration No</th>
-                <th>Student Name</th>
-                <th>School</th>
+                <th style={{ width: '54px' }}>#</th>
+                <th>Reg. No</th>
+                <th>Date</th>
                 <th>Time</th>
                 <th>Method</th>
-                <th>Status</th>
-                <th style={{ width: '70px', textAlign: 'center' }}>Action</th>
+                <th style={{ width: '74px', textAlign: 'center' }}>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -204,10 +207,7 @@ export default function LiveAttendanceDashboard({
                     <td className="cell-regno">
                       <span className="reg-badge-purple">{item.regNo}</span>
                     </td>
-                    <td className="cell-name">{item.studentName || 'VIT Student'}</td>
-                    <td className="cell-school">
-                      <span className="school-pill-tag">{item.school || 'VIT'}</span>
-                    </td>
+                    <td className="cell-date">{formatRecordDate(item)}</td>
                     <td className="cell-time">{item.attendanceTime || 'Just now'}</td>
                     <td className="cell-method">
                       <span className="method-pill-gray">
@@ -216,11 +216,6 @@ export default function LiveAttendanceDashboard({
                         ) : (
                           <><Smartphone size={11} /> Barcode</>
                         )}
-                      </span>
-                    </td>
-                    <td className="cell-status">
-                      <span className="status-badge-present">
-                        <CheckCircle size={12} /> Present
                       </span>
                     </td>
                     <td className="cell-action" style={{ textAlign: 'center' }}>
@@ -237,16 +232,16 @@ export default function LiveAttendanceDashboard({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="empty-table-cell">
+                  <td colSpan={6} className="empty-table-cell">
                     <div className="empty-scans-state">
                       <Sparkles size={32} className="empty-sparkle-icon" />
                       <p className="empty-state-title">
-                        {searchQuery ? 'No matching students found' : 'No students scanned yet'}
+                        {searchQuery ? 'No matching registration numbers found' : 'No IDs scanned yet'}
                       </p>
                       <p className="empty-state-sub">
                         {searchQuery
-                          ? 'Try searching with a different registration number or name.'
-                          : 'Point your camera at a student ID card barcode above or use Manual Entry to begin.'}
+                          ? 'Try searching with a different registration number, date, or time.'
+                          : 'Point your camera at a student ID card barcode above or use Manual Entry to start recording.'}
                       </p>
                     </div>
                   </td>

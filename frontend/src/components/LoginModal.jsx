@@ -9,7 +9,7 @@
 
 import React, { useState } from 'react';
 
-export default function LoginModal({ onLoginSuccess, onSwitchToStudent }) {
+export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitchToScanner }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -140,6 +140,37 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent }) {
               <span>Go to Student OD Tracking Portal →</span>
             </button>
           </div>
+
+          {/* Standalone ID Scanner Quick Access (No Login Required) */}
+          {onSwitchToScanner && (
+            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
+              <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '8px' }}>
+                Event Coordinator? Record live event attendance without login:
+              </p>
+              <button
+                type="button"
+                onClick={onSwitchToScanner}
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  backgroundColor: '#f5f3ff',
+                  border: '1px solid #ddd6fe',
+                  borderRadius: '6px',
+                  color: '#190059',
+                  fontWeight: '700',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                <span>📷</span>
+                <span>Try ID Scanner →</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

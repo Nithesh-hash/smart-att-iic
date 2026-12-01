@@ -483,7 +483,12 @@ export async function deleteAttendanceRecord(recordId, eventId) {
 }
 
 /**
- * Generate and download professional Excel attendance report for an event using ExcelJS
+ * Generate and download clean Excel attendance report for an event using ExcelJS
+ * Format:
+ * - Row 1: Event Name
+ * - Row 2: Date | Venue | Time
+ * - Row 3: Registration Number (header)
+ * - Row 4+: Only scanned student Registration Numbers
  */
 export async function generateEventAttendanceExcel(event, attendanceRecords = []) {
   if (!event) throw new Error('No event specified for report generation.');
@@ -497,103 +502,41 @@ export async function generateEventAttendanceExcel(event, attendanceRecords = []
     views: [{ showGridLines: true }]
   });
 
-  // Top Title Block
-  const titleRow = worksheet.getRow(1);
-  titleRow.getCell(1).value = `EVENT ATTENDANCE REPORT — ${event.eventName?.toUpperCase() || 'EVENT'}`;
-  titleRow.getCell(1).font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
-  titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF190059' } };
-  titleRow.height = 30;
-  worksheet.mergeCells('A1:J1');
-
-  // Metadata Subheader
   const firstDay = event.days?.[0] || {};
   const dateStr = firstDay.date || event.date || 'Scheduled';
   const venueStr = firstDay.venue || event.venue || 'Campus';
-  const timeStr = firstDay.startTime ? `${firstDay.startTime} - ${firstDay.endTime || ''}` : 'Scheduled';
-  const coordStr = event.coordinatorName ? `${event.coordinatorName} (${event.school || 'VIT'})` : 'Event Coordinator';
+  const timeStr = firstDay.startTime ? `${firstDay.startTime} - ${firstDay.endTime || ''}` : (event.time || 'Scheduled');
 
-  const metaRow = worksheet.getRow(2);
-  metaRow.getCell(1).value = `Date: ${dateStr}  |  Venue: ${venueStr}  |  Time: ${timeStr}  |  Faculty Coordinator: ${coordStr}`;
-  metaRow.getCell(1).font = { name: 'Calibri', size: 11, italic: true };
-  metaRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
-  metaRow.height = 22;
-  worksheet.mergeCells('A2:J2');
+  // Row 1: Event Name
+  const row1 = worksheet.getRow(1);
+  row1.getCell(1).value = event.eventName || 'Event';
+  row1.getCell(1).font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF000000' } };
+  row1.height = 22;
 
-  const statsRow = worksheet.getRow(3);
-  statsRow.getCell(1).value = `Total Students Scanned: ${attendanceRecords.length}  |  Exported: ${new Date().toLocaleString()}  |  System: Mobile ID Scanner (VIT-IST)`;
-  statsRow.getCell(1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1F2937' } };
-  statsRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } };
-  statsRow.height = 20;
-  worksheet.mergeCells('A3:J3');
+  // Row 2: Date, Venue, Time
+  const row2 = worksheet.getRow(2);
+  row2.getCell(1).value = `Date: ${dateStr} | Venue: ${venueStr} | Time: ${timeStr}`;
+  row2.getCell(1).font = { name: 'Calibri', size: 11, color: { argb: 'FF000000' } };
+  row2.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
+  row2.height = 20;
 
-  // Blank row
-  worksheet.getRow(4).height = 10;
+  // Row 3: Registration Number Header
+  const row3 = worksheet.getRow(3);
+  row3.getCell(1).value = 'Registration Number';
+  row3.getCell(1).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+  row3.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE699' } };
+  row3.height = 20;
 
-  // Table Column Headers (Row 5)
-  const headers = [
-    'S.No',
-    'Registration Number',
-    'Student Name',
-    'School',
-    'Branch',
-    'Event Name',
-    'Attendance Date',
-    'Attendance Time',
-    'Status',
-    'Scanning Method'
-  ];
-
-  const headerRow = worksheet.getRow(5);
-  headers.forEach((h, idx) => {
-    const cell = headerRow.getCell(idx + 1);
-    cell.value = h;
-    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2A007A' } };
-    cell.alignment = { vertical: 'middle', horizontal: idx === 0 || idx === 8 ? 'center' : 'left' };
-  });
-  headerRow.height = 25;
-
-  // Data Rows (Row 6 onwards)
+  // Row 4+: Only Registration Numbers
   attendanceRecords.forEach((item, index) => {
-    const row = worksheet.getRow(6 + index);
-    const rowValues = [
-      index + 1,
-      item.regNo || '',
-      item.studentName || 'VIT Student',
-      item.school || 'VIT',
-      item.branch || (item.regNo ? item.regNo.substring(2, 5) : ''),
-      item.eventName || event.eventName || '',
-      item.attendanceDate || '',
-      item.attendanceTime || '',
-      item.status || 'Present',
-      item.method || 'Mobile Barcode Scanner'
-    ];
-
-    rowValues.forEach((val, colIdx) => {
-      const cell = row.getCell(colIdx + 1);
-      cell.value = val;
-      cell.font = { name: 'Calibri', size: 11 };
-      cell.alignment = { vertical: 'middle', horizontal: colIdx === 0 ? 'center' : 'left' };
-
-      // Alternating row background for clean readability
-      if (index % 2 === 1) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF9FAFB' } };
-      }
-
-      // Present status green badge
-      if (colIdx === 8) {
-        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF15803D' } };
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      }
-    });
-    row.height = 20;
+    const row = worksheet.getRow(4 + index);
+    const cell = row.getCell(1);
+    cell.value = item.regNo || '';
+    cell.font = { name: 'Calibri', size: 11, color: { argb: 'FF000000' } };
+    row.height = 19;
   });
 
-  // Auto-fit column widths
-  const colWidths = [8, 22, 28, 14, 12, 32, 18, 18, 14, 24];
-  colWidths.forEach((w, idx) => {
-    worksheet.getColumn(idx + 1).width = w;
-  });
+  worksheet.getColumn(1).width = 48;
 
   // Generate buffer and trigger browser download
   const buffer = await workbook.xlsx.writeBuffer();
@@ -602,7 +545,7 @@ export async function generateEventAttendanceExcel(event, attendanceRecords = []
   });
 
   const cleanName = (event.eventName || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const safeDate = (firstDay.date || event.date || 'Attendance').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const safeDate = (dateStr || 'Attendance').replace(/[^a-zA-Z0-9_-]/g, '_');
   const fileName = `${cleanName}_${safeDate}_Attendance.xlsx`;
 
   const downloadUrl = window.URL.createObjectURL(blob);

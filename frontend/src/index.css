@@ -5482,3 +5482,364 @@ input:checked + .switch-slider:before {
 .btn-back-events-list:hover {
   background: #f9fafb;
 }
+
+
+/* ==========================================================================
+   STANDALONE ID SCANNER PORTAL & REFINED LIVE DASHBOARD STYLES
+   ========================================================================== */
+
+.scanner-standalone-wrapper {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 20px 48px;
+}
+
+.scanner-standalone-header {
+  margin-bottom: 18px;
+}
+
+.scanner-topbar-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.btn-back-to-login-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  background: #ffffff;
+  color: #190059;
+  border: 1.5px solid #d1d5db;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.btn-back-to-login-pill:hover {
+  background: #f5f3ff;
+  border-color: #190059;
+  transform: translateY(-1px);
+}
+
+.scanner-no-auth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scanner-stacked-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.scanner-primary-section {
+  width: 100%;
+}
+
+.scanner-primary-section .mobile-id-scanner-card {
+  margin-bottom: 0;
+}
+
+.scanner-dashboard-below-section {
+  width: 100%;
+}
+
+.scanner-dashboard-below-section .live-attendance-dashboard-container {
+  margin-top: 0;
+}
+
+/* KPI Grid 4-Column Refined */
+.attendance-kpi-grid.scanner-kpi-4col {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.att-kpi-card.kpi-actions {
+  justify-content: center;
+  padding: 14px 16px;
+  background: #f8fafc;
+}
+
+.bg-emerald-tint {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.kpi-icon-emerald {
+  color: #059669;
+}
+
+.kpi-icon-blue {
+  color: #2563eb;
+}
+
+.kpi-icon-purple {
+  color: #190059;
+}
+
+.kpi-value-sub {
+  font-size: 17px;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.2;
+  margin-top: 3px;
+}
+
+.btn-kpi-download-excel {
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #059669;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.22);
+}
+
+.btn-kpi-download-excel:hover:not(:disabled) {
+  background: #047857;
+  transform: translateY(-1px);
+}
+
+.btn-kpi-download-excel:disabled {
+  background: #9ca3af;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Live Scanned Table Bar & Cells */
+.live-table-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.table-heading-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.live-table-count-badge {
+  padding: 3px 10px;
+  background: #f3f0fb;
+  color: #190059;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.table-search-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-input-pill-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon-gray {
+  position: absolute;
+  left: 11px;
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+.search-input-clean {
+  padding: 7px 30px 7px 32px;
+  font-size: 13px;
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  outline: none;
+  width: 240px;
+  background: #ffffff;
+  transition: border-color 0.15s;
+}
+
+.search-input-clean:focus {
+  border-color: #190059;
+}
+
+.btn-clear-search {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn-refresh-table {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: #ffffff;
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.btn-refresh-table:hover {
+  border-color: #190059;
+  color: #190059;
+}
+
+.reg-badge-purple {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #f3f0fb;
+  color: #190059;
+  border: 1px solid #ddd6fe;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.cell-date {
+  font-weight: 600;
+  color: #374151;
+}
+
+.cell-time {
+  font-weight: 600;
+  color: #059669;
+}
+
+.method-pill-gray {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  background: #f3f4f6;
+  color: #4b5563;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.btn-delete-row-att {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-delete-row-att:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.empty-table-cell {
+  padding: 0 !important;
+}
+
+.empty-scans-state {
+  text-align: center;
+  padding: 44px 20px;
+}
+
+.empty-sparkle-icon {
+  color: #a78bfa;
+  margin-bottom: 10px;
+}
+
+.empty-state-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #374151;
+  margin-bottom: 4px;
+}
+
+.empty-state-sub {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.btn-cancel-modal {
+  padding: 8px 16px;
+  background: #f3f4f6;
+  color: #374151;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .attendance-kpi-grid.scanner-kpi-4col {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .scanner-standalone-wrapper {
+    padding: 12px 10px 36px;
+  }
+
+  .attendance-kpi-grid.scanner-kpi-4col {
+    grid-template-columns: 1fr;
+  }
+
+  .live-table-top-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .table-search-side {
+    width: 100%;
+  }
+
+  .search-input-pill-box,
+  .search-input-clean {
+    width: 100%;
+  }
+}

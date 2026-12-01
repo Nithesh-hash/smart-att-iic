@@ -49,7 +49,7 @@ const SESSION_STAGES = {
   SUMMARY: 'SUMMARY'
 };
 
-export default function EventScannerPortal() {
+export default function EventScannerPortal({ onBackToLogin }) {
   const [stage, setStage] = useState(SESSION_STAGES.SELECT_EVENT);
   const [events, setEvents] = useState(() => {
     try {
@@ -223,7 +223,41 @@ export default function EventScannerPortal() {
   };
 
   return (
-    <div className="exact-form-outer-card scanner-portal-outer-card">
+    <div className="scanner-standalone-wrapper">
+      {/* Standalone Institutional Header Bar */}
+      <header className="scanner-standalone-header">
+        <div className="scanner-topbar-nav">
+          {onBackToLogin && (
+            <button
+              type="button"
+              className="btn-back-to-login-pill"
+              onClick={onBackToLogin}
+            >
+              <ArrowLeft size={15} />
+              <span>Back to Portal Login</span>
+            </button>
+          )}
+          <span className="scanner-no-auth-pill">
+            <ShieldCheck size={14} />
+            <span>Open Coordinator Scanner • No Login Required</span>
+          </span>
+        </div>
+
+        <div className="center-institutional-branding">
+          <div className="logos-row-center">
+            <img src="/vit-logo.png" alt="Vellore Institute of Technology" className="official-vit-logo" />
+            <img src="/iic-logo.png" alt="Institution's Innovation Council" className="official-iic-logo" />
+          </div>
+          <p className="inst-office-text">
+            Office of Innovation, Startup and Technology Transfer (VIT-IST)
+          </p>
+          <h1 className="inst-main-title">
+            SMART ATTENDANCE SEGREGATOR — ID SCANNER
+          </h1>
+        </div>
+      </header>
+
+      <div className="exact-form-outer-card scanner-portal-outer-card">
       {/* -------------------------------------------------------------------
           STAGE 1: EVENT SELECTION
           ------------------------------------------------------------------- */}
@@ -232,11 +266,11 @@ export default function EventScannerPortal() {
           <div className="scanner-portal-header">
             <div className="header-badge-tag">
               <Smartphone size={14} />
-              <span>Mobile ID Scanner</span>
+              <span>Live Event ID Scanner</span>
             </div>
-            <h2 className="scanner-portal-title">Select Event for Attendance</h2>
+            <h2 className="scanner-portal-title">Select Registered Event</h2>
             <p className="scanner-portal-sub">
-              Choose the event you want to record student attendance for. You can search by event name, venue, or coordinator.
+              All events registered in the Admin Portal appear here automatically. Pick an event to begin scanning student ID cards.
             </p>
           </div>
 
@@ -391,62 +425,62 @@ export default function EventScannerPortal() {
             </div>
           </div>
 
-          {/* Two-Column Responsive Layout: Scanner on Left, Live Dashboard on Right */}
-          <div className="scanner-session-grid">
-            <div className="scanner-column-left">
+          {/* Stacked Vertical Flow: Camera Scanner on Top, Scanned Reg.No / Date / Time Table Directly Below */}
+          <div className="scanner-stacked-flow">
+            <div className="scanner-primary-section">
               <MobileIDScanner
                 selectedEvent={selectedEvent}
                 onStudentScanned={handleStudentScanned}
               />
-
-              {/* Optional Web NFC / RFID Information Card */}
-              <div className="nfc-rfid-info-card">
-                <div className="nfc-header-row">
-                  <div className="nfc-title-group">
-                    <Radio size={16} className="nfc-icon-purple" />
-                    <h5 className="nfc-card-title">Optional NFC / RFID Card Reader</h5>
-                  </div>
-                  {isNfcSupported ? (
-                    <span className="nfc-status-badge badge-supported">
-                      Web NFC Available
-                    </span>
-                  ) : (
-                    <span className="nfc-status-badge badge-unsupported">
-                      Camera Barcode Preferred
-                    </span>
-                  )}
-                </div>
-
-                <p className="nfc-explanation-text">
-                  <strong>Hardware Note:</strong> VIT Student ID cards feature a <strong>Code 128 printed barcode</strong> on the back and an embedded <strong>13.56 MHz / 125 kHz RFID chip</strong>. The camera scanner above reads the printed barcode instantly on all devices.
-                </p>
-
-                {isNfcSupported ? (
-                  <div className="nfc-action-box">
-                    <button
-                      type="button"
-                      className={`btn-tap-nfc ${isNfcScanning ? 'nfc-scanning-active' : ''}`}
-                      onClick={handleStartNfcScan}
-                    >
-                      <Radio size={16} />
-                      <span>{isNfcScanning ? 'NFC Active: Tap Card to Phone' : 'Tap NFC ID Card'}</span>
-                    </button>
-                    {nfcFeedback && <p className="nfc-live-feedback">{nfcFeedback}</p>}
-                  </div>
-                ) : (
-                  <p className="nfc-sub-note">
-                    Web NFC is supported on Android Chrome. On iOS Safari and Desktop browsers, use the camera barcode scanner above or Manual Entry.
-                  </p>
-                )}
-              </div>
             </div>
 
-            <div className="scanner-column-right">
+            <div className="scanner-dashboard-below-section">
               <LiveAttendanceDashboard
                 selectedEvent={selectedEvent}
                 attendanceRecords={attendanceRecords}
                 onFinishSession={handleFinishScanning}
               />
+            </div>
+
+            {/* Optional Web NFC / RFID Information Card */}
+            <div className="nfc-rfid-info-card">
+              <div className="nfc-header-row">
+                <div className="nfc-title-group">
+                  <Radio size={16} className="nfc-icon-purple" />
+                  <h5 className="nfc-card-title">Optional NFC / RFID Card Reader</h5>
+                </div>
+                {isNfcSupported ? (
+                  <span className="nfc-status-badge badge-supported">
+                    Web NFC Available
+                  </span>
+                ) : (
+                  <span className="nfc-status-badge badge-unsupported">
+                    Camera Barcode Preferred
+                  </span>
+                )}
+              </div>
+
+              <p className="nfc-explanation-text">
+                <strong>Hardware Note:</strong> VIT Student ID cards feature a <strong>Code 128 printed barcode</strong> on the back and an embedded <strong>13.56 MHz / 125 kHz RFID chip</strong>. The camera scanner above reads the printed barcode instantly on all devices.
+              </p>
+
+              {isNfcSupported ? (
+                <div className="nfc-action-box">
+                  <button
+                    type="button"
+                    className={`btn-tap-nfc ${isNfcScanning ? 'nfc-scanning-active' : ''}`}
+                    onClick={handleStartNfcScan}
+                  >
+                    <Radio size={16} />
+                    <span>{isNfcScanning ? 'NFC Active: Tap Card to Phone' : 'Tap NFC ID Card'}</span>
+                  </button>
+                  {nfcFeedback && <p className="nfc-live-feedback">{nfcFeedback}</p>}
+                </div>
+              ) : (
+                <p className="nfc-sub-note">
+                  Web NFC is supported on Android Chrome. On iOS Safari and Desktop browsers, use the camera barcode scanner above or Manual Entry.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -521,6 +555,7 @@ export default function EventScannerPortal() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
