@@ -326,7 +326,10 @@ export default function MobileIDScanner({
           <button
             type="button"
             className="scanner-tool-btn manual-btn"
-            onClick={() => setManualEntryOpen(true)}
+            onClick={() => {
+              unlockScannerAudio();
+              setManualEntryOpen(true);
+            }}
             title="Manual registration number entry"
           >
             <Edit3 size={16} />

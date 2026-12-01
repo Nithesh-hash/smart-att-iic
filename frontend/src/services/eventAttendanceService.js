@@ -78,10 +78,37 @@ export function resolveSchoolFromBranch(branchCode) {
 }
 
 let sharedAudioCtx = null;
+let cachedBeepBuffer = null;
+let beepFetchPromise = null;
+
+/**
+ * Preload & decode the single shop-scanner beep (/scanner-beep.wav) into Web Audio memory
+ */
+async function ensureBeepBufferLoaded(ctx) {
+  if (cachedBeepBuffer) return cachedBeepBuffer;
+  if (!beepFetchPromise) {
+    beepFetchPromise = fetch('/scanner-beep.wav')
+      .then((res) => {
+        if (!res.ok) throw new Error('Audio fetch failed');
+        return res.arrayBuffer();
+      })
+      .then((arrBuf) => ctx.decodeAudioData(arrBuf))
+      .then((decoded) => {
+        cachedBeepBuffer = decoded;
+        return decoded;
+      })
+      .catch((err) => {
+        console.warn('Beep preload warning:', err);
+        beepFetchPromise = null;
+        return null;
+      });
+  }
+  return beepFetchPromise;
+}
 
 /**
  * Unlock / resume Web Audio API inside a direct user gesture (tap/click)
- * Essential so barcode scan beeps play reliably on mobile Android Chrome & iOS Safari.
+ * and preload /scanner-beep.wav so barcode scan beeps play instantaneously on mobile & desktop.
  */
 export function unlockScannerAudio() {
   try {
@@ -93,6 +120,7 @@ export function unlockScannerAudio() {
     if (sharedAudioCtx.state === 'suspended') {
       sharedAudioCtx.resume().catch(() => {});
     }
+    ensureBeepBufferLoaded(sharedAudioCtx);
     return sharedAudioCtx;
   } catch {
     return null;
@@ -100,42 +128,48 @@ export function unlockScannerAudio() {
 }
 
 /**
- * Play a crisp, loud scanner beep on barcode detection
- * Uses Web Audio API without requiring external audio downloads.
+ * Play the strong, crisp single shop-scanner beep (/scanner-beep.wav) once on scan
  */
 export function playScanSuccessSound() {
   try {
     const ctx = unlockScannerAudio();
-    if (!ctx) return;
 
-    const triggerTone = () => {
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(1280, now);
-      osc.frequency.exponentialRampToValueAtTime(1760, now + 0.09);
-
-      gain.gain.setValueAtTime(0.45, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start(now);
-      osc.stop(now + 0.16);
+    const playViaHtmlAudio = () => {
+      try {
+        const audio = new Audio('/scanner-beep.wav');
+        audio.volume = 1.0;
+        audio.play().catch(() => {});
+      } catch {}
     };
 
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(triggerTone).catch(() => {});
+    if (ctx) {
+      const triggerDecodedBuffer = async () => {
+        const buf = cachedBeepBuffer || (await ensureBeepBufferLoaded(ctx));
+        if (!buf) {
+          playViaHtmlAudio();
+          return;
+        }
+        const source = ctx.createBufferSource();
+        const gainNode = ctx.createGain();
+        source.buffer = buf;
+        gainNode.gain.setValueAtTime(1.0, ctx.currentTime);
+        source.connect(gainNode);
+        gainNode.connect(ctx.destination);
+        source.start(0);
+      };
+
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(triggerDecodedBuffer).catch(playViaHtmlAudio);
+      } else {
+        triggerDecodedBuffer();
+      }
     } else {
-      triggerTone();
+      playViaHtmlAudio();
     }
 
     // Haptic vibration where supported on mobile
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([80]);
+      navigator.vibrate([85]);
     }
   } catch (err) {
     console.warn('Audio feedback error:', err);
@@ -143,7 +177,7 @@ export function playScanSuccessSound() {
 }
 
 /**
- * Play distinct double-beep alert for duplicate or invalid ID scans
+ * Play strong distinct alert beep for duplicate or invalid ID scans
  */
 export function playScanWarningSound() {
   try {
@@ -155,18 +189,18 @@ export function playScanWarningSound() {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(420, now);
-      osc.frequency.setValueAtTime(310, now + 0.09);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.setValueAtTime(240, now + 0.11);
 
-      gain.gain.setValueAtTime(0.4, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+      gain.gain.setValueAtTime(0.45, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
 
       osc.start(now);
-      osc.stop(now + 0.2);
+      osc.stop(now + 0.24);
     };
 
     if (ctx.state === 'suspended') {
@@ -176,7 +210,7 @@ export function playScanWarningSound() {
     }
 
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([140, 50, 140]);
+      navigator.vibrate([150, 50, 150]);
     }
   } catch (err) {
     console.warn('Audio warning error:', err);
