@@ -17,6 +17,16 @@
 
 import React, { useState, useEffect } from 'react';
 import jsPDF from 'jspdf';
+import {
+  CheckCircle2,
+  ArrowRight,
+  FileText,
+  Download,
+  Package,
+  FolderOpen,
+  Zap,
+  Search
+} from 'lucide-react';
 import { getEvents, getEventsSync, addSegregationHistory, getSchoolMappings } from '../services/dataService';
 import { processMultiEventBatch } from '../services/batchProcessor';
 import { autoExtractAndStoreODRecords } from '../services/odExtractionEngine';
@@ -379,13 +389,16 @@ export default function MultiEventBatch() {
       {segregationResult && (
         <div className="exact-results-card">
           <div className="exact-results-header">
-            <span className="green-box-check">✅</span>
+            <CheckCircle2 size={20} color="#16a34a" />
             <h3 className="results-heading-green">Segregation Completed Successfully</h3>
           </div>
 
           {/* Direct Link to Segregation History */}
           <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '500' }}>✅ Audit record saved to <strong>Segregation History</strong> in Admin Panel.</span>
+            <span style={{ fontSize: '13px', fontWeight: '500', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={16} color="#16a34a" />
+              <span>Audit record saved to <strong>Segregation History</strong> in Admin Panel.</span>
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -398,7 +411,7 @@ export default function MultiEventBatch() {
               }}
               style={{ background: '#190059', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <span>👉</span>
+              <ArrowRight size={14} />
               <span>View in Segregation History</span>
             </button>
           </div>
@@ -406,7 +419,7 @@ export default function MultiEventBatch() {
           {/* Segregation Summary Report Banner */}
           <div className="exact-summary-report-box">
             <div className="summary-box-left">
-              <span className="summary-doc-icon">📄</span>
+              <FileText size={20} color="#190059" />
               <div className="summary-text-group">
                 <h4 className="summary-box-title">Segregation Summary Report</h4>
                 <p className="summary-box-sub">PDF summary of this segregation run</p>
@@ -416,15 +429,17 @@ export default function MultiEventBatch() {
               type="button"
               className="btn-download-summary-purple"
               onClick={handleDownloadSummary}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
-              ⬇ Download Summary
+              <Download size={14} />
+              <span>Download Summary</span>
             </button>
           </div>
 
           {/* Download All Schools (ZIP) */}
           <div className="exact-results-section mt-4">
             <div className="results-section-label">
-              <span className="pkg-emoji">📦</span>
+              <Package size={16} color="#190059" />
               <strong>Download All Schools (ZIP):</strong>
             </div>
             <div className="results-link-row">
@@ -433,15 +448,15 @@ export default function MultiEventBatch() {
                 className="exact-download-link-btn"
                 onClick={handleDownloadZip}
               >
-                ⬇ <span className="link-underlined">{segregationResult.zipName}</span>
+                <Download size={14} /> <span className="link-underlined">{segregationResult.zipName}</span>
               </button>
             </div>
           </div>
 
-          {/* Individual School Files (8) */}
+          {/* Individual School Files */}
           <div className="exact-results-section mt-4">
             <div className="results-section-label">
-              <span className="folder-emoji">📁</span>
+              <FolderOpen size={16} color="#190059" />
               <strong>Individual School Files ({segregationResult.schoolFiles?.length || 0})</strong>
             </div>
             <div className="individual-files-tree-list">
@@ -452,7 +467,7 @@ export default function MultiEventBatch() {
                     className="exact-download-link-btn"
                     onClick={() => handleDownloadSchoolFile(file)}
                   >
-                    ⬇ <span className="link-underlined">{file.fileName}</span>
+                    <Download size={14} /> <span className="link-underlined">{file.fileName}</span>
                   </button>
                 </div>
               ))}
@@ -468,8 +483,10 @@ export default function MultiEventBatch() {
                 setSegregationResult(null);
                 setNumberOfEvents('');
               }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
-              ⚡ Segregate Another Batch
+              <Zap size={15} />
+              <span>Segregate Another Batch</span>
             </button>
           </div>
         </div>
@@ -500,7 +517,7 @@ export default function MultiEventBatch() {
                 className="exact-btn-find-events"
                 onClick={handleFindEvents}
               >
-                <span className="search-mag-glass">🔍</span>
+                <Search size={14} />
                 <span>Find Events</span>
               </button>
             </div>
@@ -531,7 +548,7 @@ export default function MultiEventBatch() {
 
               {countNum === 0 && (
                 <div className="exact-events-found-banner">
-                  <span className="green-check-icon">✅</span>
+                  <CheckCircle2 size={15} color="#16a34a" />
                   <span className="green-found-text">{matchingEvents.length} event(s) found in range.</span>
                 </div>
               )}
@@ -561,8 +578,8 @@ export default function MultiEventBatch() {
                         {matchingEvents.map(ev => {
                           const firstDay = ev.days?.[0] || {};
                           const optionLabel = ev.isMultiDay && ev.days?.length > 1
-                            ? `🗓️ ${ev.eventName} (Multi-day: ${ev.days[0]?.date} – ${ev.days[ev.days.length - 1]?.date})`
-                            : `🗓️ ${ev.eventName} (${firstDay.date || 'TBD'} | ${firstDay.startTime || '9:00 AM'} - ${firstDay.endTime || '1:00 PM'} | ${firstDay.venue || 'Campus'})`;
+                            ? `${ev.eventName} (Multi-day: ${ev.days[0]?.date} – ${ev.days[ev.days.length - 1]?.date})`
+                            : `${ev.eventName} (${firstDay.date || 'TBD'} | ${firstDay.startTime || '9:00 AM'} - ${firstDay.endTime || '1:00 PM'} | ${firstDay.venue || 'Campus'})`;
 
                           return (
                             <option key={ev.id} value={ev.id}>
@@ -578,7 +595,7 @@ export default function MultiEventBatch() {
                       <div className="exact-upload-subcard">
                         <div className="exact-upload-subcard-header">
                           <div className="upload-header-left">
-                            <span className="doc-icon">📄</span>
+                            <FileText size={15} color="#190059" />
                             <span className="upload-header-title">Upload Attendance Excel</span>
                           </div>
                           <button
@@ -629,13 +646,13 @@ export default function MultiEventBatch() {
                   onClick={handleSegregateAll}
                   disabled={isProcessing}
                 >
-                  <span className="lightning-icon">⚡</span>
+                  <Zap size={16} />
                   <span>{isProcessing ? 'Segregating Attendance Sheets...' : 'Segregate All Events'}</span>
                 </button>
               </div>
 
               <div className="exact-events-found-banner-bottom">
-                <span className="green-check-icon">✅</span>
+                <CheckCircle2 size={15} color="#16a34a" />
                 <span className="green-found-text">{matchingEvents.length} event(s) found in range.</span>
               </div>
             </div>

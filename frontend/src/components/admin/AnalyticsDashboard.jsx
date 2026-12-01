@@ -18,6 +18,24 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import jsPDF from 'jspdf';
 import {
+  Calendar,
+  Search,
+  Download,
+  ClipboardList,
+  Zap,
+  GraduationCap,
+  AlertTriangle,
+  Sparkles,
+  Award,
+  Building2,
+  Tag,
+  MapPin,
+  Users,
+  BarChart3,
+  TrendingUp,
+  PieChart
+} from 'lucide-react';
+import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
@@ -53,10 +71,10 @@ ChartJS.register(
 );
 
 const TIME_PILLS = [
-  { id: 'ALL', label: 'All Time', icon: '📅' },
-  { id: 'YEAR', label: 'Year', icon: '🗓️' },
-  { id: 'MONTH_RANGE', label: 'Month Range', icon: '🗓️' },
-  { id: 'CUSTOM', label: 'Custom Range', icon: '🔍' }
+  { id: 'ALL', label: 'All Time', Icon: Calendar },
+  { id: 'YEAR', label: 'Year', Icon: Calendar },
+  { id: 'MONTH_RANGE', label: 'Month Range', Icon: Calendar },
+  { id: 'CUSTOM', label: 'Custom Range', Icon: Search }
 ];
 
 export default function AnalyticsDashboard() {
@@ -745,17 +763,20 @@ export default function AnalyticsDashboard() {
       {/* 1. Top Time Filter Pills Row (Pic 4) */}
       <div className="analytics-top-pills-row">
         <div className="time-pills-group">
-          {TIME_PILLS.map(pill => (
-            <button
-              key={pill.id}
-              type="button"
-              className={`btn-time-pill ${timeFilter === pill.id ? 'time-pill-active' : ''}`}
-              onClick={() => setTimeFilter(pill.id)}
-            >
-              <span>{pill.icon}</span>
-              <span>{pill.label}</span>
-            </button>
-          ))}
+          {TIME_PILLS.map(pill => {
+            const IconComp = pill.Icon;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                className={`btn-time-pill ${timeFilter === pill.id ? 'time-pill-active' : ''}`}
+                onClick={() => setTimeFilter(pill.id)}
+              >
+                <IconComp size={14} />
+                <span>{pill.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="analytics-showing-badge">
@@ -784,7 +805,8 @@ export default function AnalyticsDashboard() {
           className="btn-download-analytics-report"
           onClick={handleDownloadReport}
         >
-          ⬇ Download Analytics Report
+          <Download size={15} />
+          <span>Download Analytics Report</span>
         </button>
       </div>
 
@@ -792,42 +814,42 @@ export default function AnalyticsDashboard() {
       <div className="analytics-6kpi-grid mt-4">
         {/* Card 1: EVENTS REGISTERED */}
         <div className="kpi-card-box">
-          <div className="kpi-icon-row">📋</div>
+          <div className="kpi-icon-row"><ClipboardList size={22} color="#190059" /></div>
           <div className="kpi-number-big">{totalEventsRegistered}</div>
           <div className="kpi-label-text">EVENTS REGISTERED</div>
         </div>
 
         {/* Card 2: SEGREGATIONS DONE */}
         <div className="kpi-card-box">
-          <div className="kpi-icon-row">⚡</div>
+          <div className="kpi-icon-row"><Zap size={22} color="#190059" /></div>
           <div className="kpi-number-big">{totalSegregationsDone}</div>
           <div className="kpi-label-text">SEGREGATIONS DONE</div>
         </div>
 
         {/* Card 3: STUDENTS PROCESSED */}
         <div className="kpi-card-box">
-          <div className="kpi-icon-row">🎓</div>
+          <div className="kpi-icon-row"><GraduationCap size={22} color="#190059" /></div>
           <div className="kpi-number-big">{totalStudentsProcessed}</div>
           <div className="kpi-label-text">STUDENTS PROCESSED</div>
         </div>
 
         {/* Card 4: PENDING (Highlighted in Red Border) */}
         <div className="kpi-card-box kpi-card-pending-red">
-          <div className="kpi-icon-row">⚠️</div>
+          <div className="kpi-icon-row"><AlertTriangle size={22} color="#ef4444" /></div>
           <div className="kpi-number-big kpi-red-number">{pendingCount}</div>
           <div className="kpi-label-text kpi-red-label">PENDING</div>
         </div>
 
         {/* Card 5: SINGLE-DAY EVENTS */}
         <div className="kpi-card-box">
-          <div className="kpi-icon-row">🗓️</div>
+          <div className="kpi-icon-row"><Calendar size={22} color="#190059" /></div>
           <div className="kpi-number-big">{singleDayCount}</div>
           <div className="kpi-label-text">SINGLE-DAY EVENTS</div>
         </div>
 
         {/* Card 6: MULTI-DAY EVENTS */}
         <div className="kpi-card-box">
-          <div className="kpi-icon-row">🗓️</div>
+          <div className="kpi-icon-row"><Calendar size={22} color="#190059" /></div>
           <div className="kpi-number-big">{multiDayCount}</div>
           <div className="kpi-label-text">MULTI-DAY EVENTS</div>
         </div>
@@ -836,43 +858,43 @@ export default function AnalyticsDashboard() {
       {/* 4. Smart Insights Box (Pic 4) */}
       <div className="smart-insights-purple-box mt-4">
         <h3 className="smart-insights-title">
-          <span>🧠</span> Smart Insights
+          <Sparkles size={18} color="#facc15" /> Smart Insights
         </h3>
         <ul className="smart-insights-list">
           <li>
-            → 🗓️ <span className="highlight-gold">{smartInsights.topMonth}</span> was the most active month ({smartInsights.topMonthCount} events).
+            Top month: <span className="highlight-gold">{smartInsights.topMonth}</span> was the most active month ({smartInsights.topMonthCount} events).
           </li>
           <li>
-            → 🎓 <span className="highlight-gold">{totalStudentsProcessed}</span> student records processed.
+            Student participation: <span className="highlight-gold">{totalStudentsProcessed}</span> student records processed.
           </li>
           <li>
-            → 📊 <span className="highlight-gold">{smartInsights.multiPercent}%</span> of events are multi-day ({multiDayCount} of {totalEventsRegistered}).
+            Multi-day share: <span className="highlight-gold">{smartInsights.multiPercent}%</span> of events are multi-day ({multiDayCount} of {totalEventsRegistered}).
           </li>
           <li>
-            → 🏆 Most attended event:{' '}
+            Most attended event:{' '}
             <span className="highlight-gold">
               {filteredHistory[0]?.eventsSegregated?.split('\n')[0]?.replace(/^•\s*/, '') || filteredEvents[0]?.eventName || 'None yet'}
             </span>
             {filteredHistory[0]?.totalStudents ? ` (${filteredHistory[0].totalStudents} students across ${filteredHistory[0].schoolsRepresented || 1} schools).` : ''}
           </li>
           <li>
-            → 🏫 Most participating school:{' '}
+            Most participating school:{' '}
             <span className="highlight-gold">
               {schoolAttendance[0]?.school || 'None yet'}
             </span>
             {schoolAttendance[0]?.count ? ` (${schoolAttendance[0].count} students).` : ''}
           </li>
           <li>
-            → 🏷️ Most common event type: <span className="highlight-gold">{smartInsights.topType}</span> ({smartInsights.topTypeCount} events).
+            Most common event type: <span className="highlight-gold">{smartInsights.topType}</span> ({smartInsights.topTypeCount} events).
           </li>
           <li>
-            → 🏛️ Most utilised venue: <span className="highlight-gold">{smartInsights.topVenue}</span> ({smartInsights.topVenueCount} events).
+            Most utilised venue: <span className="highlight-gold">{smartInsights.topVenue}</span> ({smartInsights.topVenueCount} events).
           </li>
           <li>
-            → 👥 Most active Faculty Coordinator: <span className="highlight-gold">{smartInsights.topCoord}</span> ({smartInsights.topCoordCount} events).
+            Most active Faculty Coordinator: <span className="highlight-gold">{smartInsights.topCoord}</span> ({smartInsights.topCoordCount} events).
           </li>
           <li>
-            → 📅 Busiest day: <span className="highlight-gold">{smartInsights.busiestDay}</span> ({smartInsights.busiestDayCount} events).
+            Busiest day: <span className="highlight-gold">{smartInsights.busiestDay}</span> ({smartInsights.busiestDayCount} events).
           </li>
         </ul>
       </div>
@@ -882,7 +904,7 @@ export default function AnalyticsDashboard() {
         {/* Left Column: Pending Events */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-red">
-            <span>⚠️</span> Pending Events (Registered but Never Segregated)
+            <AlertTriangle size={16} /> Pending Events (Registered but Never Segregated)
           </h4>
           <div className="pending-events-list">
             {pendingEvents.length > 0 ? (
@@ -896,7 +918,7 @@ export default function AnalyticsDashboard() {
                 return (
                   <div key={ev.id} className="pending-event-item-card">
                     <div className="pending-item-left">
-                      <span className="pending-doc-icon">📋</span>
+                      <ClipboardList size={15} className="pending-doc-icon" color="#dc2626" />
                       <div className="pending-event-name">{ev.eventName}</div>
                     </div>
 
@@ -922,7 +944,7 @@ export default function AnalyticsDashboard() {
         {/* Right Column: Segregation Stats */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span>📊</span> Segregation Stats
+            <BarChart3 size={16} /> Segregation Stats
           </h4>
           <div className="stats-table-wrapper">
             <table className="stats-metric-table">
@@ -976,7 +998,7 @@ export default function AnalyticsDashboard() {
         {/* Left: Registered vs Segregated (Monthly Trend) */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span>📈</span> Registered vs Segregated (Monthly Trend)
+            <TrendingUp size={16} /> Registered vs Segregated (Monthly Trend)
           </h4>
           <div className="chart-canvas-wrapper-lg">
             <canvas ref={trendLineCanvasRef} />
@@ -986,7 +1008,7 @@ export default function AnalyticsDashboard() {
         {/* Right: Event Type Split */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span className="dot-indicator-blue">🔵</span> Event Type Split
+            <PieChart size={16} /> Event Type Split
           </h4>
           <div className="chart-canvas-wrapper-doughnut">
             <canvas ref={eventTypeSplitCanvasRef} />
@@ -999,7 +1021,7 @@ export default function AnalyticsDashboard() {
         {/* Left: Busiest Days of the Week */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span>📅</span> Busiest Days of the Week
+            <Calendar size={16} /> Busiest Days of the Week
           </h4>
           <div className="chart-canvas-wrapper-hbars">
             <canvas ref={busiestDaysCanvasRef} />
@@ -1010,7 +1032,7 @@ export default function AnalyticsDashboard() {
         <div className="analytics-card-white">
           <div className="heatmap-header-row">
             <h4 className="card-section-title-purple mb-0">
-              <span>📅</span> Event Density Heatmap — {selectedYear}
+              <Calendar size={16} /> Event Density Heatmap — {selectedYear}
             </h4>
             <div className="heatmap-nav-btns">
               <button
@@ -1077,7 +1099,7 @@ export default function AnalyticsDashboard() {
       {/* 8. EXACT IMAGE 2: School-wise Attendance Distribution (Full Width) */}
       <div className="analytics-card-white mt-6">
         <h4 className="card-section-title-purple">
-          <span>🏫</span> School-wise Attendance Distribution
+          <Building2 size={16} /> School-wise Attendance Distribution
         </h4>
         <div className="school-distribution-bars-list mt-4">
           {schoolAttendance.map((sch, idx) => {
@@ -1108,7 +1130,7 @@ export default function AnalyticsDashboard() {
         {/* Left: Events by Type Doughnut */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span>🏷️</span> Events by Type
+            <Tag size={16} /> Events by Type
           </h4>
           <div className="chart-canvas-wrapper-doughnut">
             <canvas ref={eventsByTypeCanvasRef} />
@@ -1118,7 +1140,7 @@ export default function AnalyticsDashboard() {
         {/* Right: Event Type Breakdown Table */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span>📊</span> Event Type Breakdown
+            <BarChart3 size={16} /> Event Type Breakdown
           </h4>
           <div className="event-breakdown-table-wrapper mt-3">
             <table className="event-breakdown-table">
@@ -1158,19 +1180,18 @@ export default function AnalyticsDashboard() {
         {/* Left: Venue Utilisation (Top 10) */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span>🏛️</span> Venue Utilisation (Top 10)
+            <MapPin size={16} /> Venue Utilisation (Top 10)
           </h4>
           <div className="leaderboard-list mt-4">
             {venueLeaderboard.map((item, idx) => {
-              const medals = ['🥇', '🥈', '🥉'];
-              const medal = medals[idx] || `#${idx + 1}`;
+              const rankLabel = `#${idx + 1}`;
               const barColors = ['#f59e0b', '#94a3b8', '#b45309'];
               const barColor = barColors[idx] || '#cbd5e1';
               const widthPct = idx === 0 ? '70%' : '35%';
 
               return (
                 <div key={item.venue} className="leaderboard-item-row">
-                  <span className="leaderboard-medal">{medal}</span>
+                  <span className="leaderboard-medal">{rankLabel}</span>
                   <div className="leaderboard-content-col">
                     <div className="leaderboard-item-title">{item.venue}</div>
                     <div className="leaderboard-bar-track">
@@ -1192,19 +1213,18 @@ export default function AnalyticsDashboard() {
         {/* Right: Faculty Coordinator Leaderboard (Top 10) */}
         <div className="analytics-card-white">
           <h4 className="card-section-title-purple">
-            <span>👥</span> Faculty Coordinator Leaderboard (Top 10)
+            <Users size={16} /> Faculty Coordinator Leaderboard (Top 10)
           </h4>
           <div className="leaderboard-list mt-4">
             {coordinatorLeaderboard.map((item, idx) => {
-              const medals = ['🥇', '🥈', '🥉'];
-              const medal = medals[idx] || `#${idx + 1}`;
+              const rankLabel = `#${idx + 1}`;
               const barColors = ['#f59e0b', '#94a3b8', '#b45309'];
               const barColor = barColors[idx] || '#cbd5e1';
               const widthPct = idx === 0 ? '70%' : '35%';
 
               return (
                 <div key={item.name} className="leaderboard-item-row">
-                  <span className="leaderboard-medal">{medal}</span>
+                  <span className="leaderboard-medal">{rankLabel}</span>
                   <div className="leaderboard-content-col">
                     <div className="leaderboard-item-title">{item.name}</div>
                     <div className="leaderboard-bar-track">
@@ -1228,7 +1248,7 @@ export default function AnalyticsDashboard() {
       <div className="analytics-2cols-charts mt-6 mb-6">
         <div className="analytics-card-white">
           <h4 className="chart-box-title-purple">
-            <span>🗓️</span> Events Registered — Monthly
+            <Calendar size={16} /> Events Registered — Monthly
           </h4>
           <div className="chart-canvas-wrapper">
             <canvas ref={eventsMonthlyCanvasRef} />
@@ -1237,7 +1257,7 @@ export default function AnalyticsDashboard() {
 
         <div className="analytics-card-white">
           <h4 className="chart-box-title-purple">
-            <span>⚡</span> Segregations Done — Monthly
+            <Zap size={16} /> Segregations Done — Monthly
           </h4>
           <div className="chart-canvas-wrapper">
             <canvas ref={segregationsMonthlyCanvasRef} />

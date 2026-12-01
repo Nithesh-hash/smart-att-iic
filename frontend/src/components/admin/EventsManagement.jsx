@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, MapPin } from 'lucide-react';
 import { getEvents, getEventsSync, deleteEvent, EVENT_TYPES } from '../../services/dataService';
 
 // Format YYYY-MM-DD to DD-MM-YYYY
@@ -253,7 +253,7 @@ export default function EventsManagement() {
                             <div key={dIdx} className="dvt-day-entry">
                               <div className="dvt-day-title">Day {d.dayIndex || dIdx + 1} {formatDateDDMMYYYY(d.date)}</div>
                               <div className="dvt-venue-line">
-                                <span className="red-pin">📍</span> {d.venue || 'Campus'}
+                                <MapPin size={12} style={{ color: '#dc2626', flexShrink: 0 }} /> {d.venue || 'Campus'}
                               </div>
                               {d.startTime && (
                                 <div className="dvt-time-line">
@@ -267,7 +267,7 @@ export default function EventsManagement() {
                         <div className="exact-dvt-singleday">
                           <div className="dvt-date-title">{formatDateDDMMYYYY(firstDay.date)}</div>
                           <div className="dvt-venue-line">
-                            <span className="red-pin">📍</span> {firstDay.venue || 'Campus'}
+                            <MapPin size={12} style={{ color: '#dc2626', flexShrink: 0 }} /> {firstDay.venue || 'Campus'}
                           </div>
                           {firstDay.startTime && (
                             <div className="dvt-time-line">

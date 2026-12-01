@@ -14,8 +14,7 @@ import {
   Trash2,
   Sparkles,
   RefreshCw,
-  Smartphone,
-  Edit3
+  X
 } from 'lucide-react';
 import {
   generateEventAttendanceExcel,
@@ -167,8 +166,9 @@ export default function LiveAttendanceDashboard({
                   type="button"
                   className="btn-clear-search"
                   onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
                 >
-                  ✕
+                  <X size={14} />
                 </button>
               )}
             </div>
@@ -188,15 +188,14 @@ export default function LiveAttendanceDashboard({
 
         {/* Responsive Table showing Reg.No, Date, and Time */}
         <div className="exact-table-responsive">
-          <table className="exact-admin-table">
+          <table className="exact-admin-table scanner-log-table">
             <thead>
               <tr>
-                <th style={{ width: '54px' }}>#</th>
+                <th style={{ width: '44px' }}>#</th>
                 <th>Reg. No</th>
                 <th>Date</th>
                 <th>Time</th>
-                <th>Method</th>
-                <th style={{ width: '74px', textAlign: 'center' }}>Action</th>
+                <th style={{ width: '58px', textAlign: 'center' }}>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -209,15 +208,6 @@ export default function LiveAttendanceDashboard({
                     </td>
                     <td className="cell-date">{formatRecordDate(item)}</td>
                     <td className="cell-time">{item.attendanceTime || 'Just now'}</td>
-                    <td className="cell-method">
-                      <span className="method-pill-gray">
-                        {item.method === 'Manual Entry' ? (
-                          <><Edit3 size={11} /> Manual</>
-                        ) : (
-                          <><Smartphone size={11} /> Barcode</>
-                        )}
-                      </span>
-                    </td>
                     <td className="cell-action" style={{ textAlign: 'center' }}>
                       <button
                         type="button"
@@ -232,7 +222,7 @@ export default function LiveAttendanceDashboard({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="empty-table-cell">
+                  <td colSpan={5} className="empty-table-cell">
                     <div className="empty-scans-state">
                       <Sparkles size={32} className="empty-sparkle-icon" />
                       <p className="empty-state-title">

@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { FileText, History, BarChart3, GraduationCap } from 'lucide-react';
 import EventsManagement from './EventsManagement';
 import SegregationHistory from './SegregationHistory';
 import AnalyticsDashboard from './AnalyticsDashboard';
@@ -54,7 +55,7 @@ export default function AdminPanel() {
             className={`exact-admin-subtab-btn ${activeSubTab === ADMIN_SUBTABS.EVENTS ? 'subtab-active' : ''}`}
             onClick={() => setActiveSubTab(ADMIN_SUBTABS.EVENTS)}
           >
-            <span className="subtab-icon-emoji">📄</span>
+            <FileText size={15} />
             <span>Events</span>
           </button>
 
@@ -63,7 +64,7 @@ export default function AdminPanel() {
             className={`exact-admin-subtab-btn ${activeSubTab === ADMIN_SUBTABS.HISTORY ? 'subtab-active' : ''}`}
             onClick={() => setActiveSubTab(ADMIN_SUBTABS.HISTORY)}
           >
-            <span className="subtab-icon-emoji">🕒</span>
+            <History size={15} />
             <span>Segregation History</span>
           </button>
 
@@ -72,7 +73,7 @@ export default function AdminPanel() {
             className={`exact-admin-subtab-btn ${activeSubTab === ADMIN_SUBTABS.ANALYTICS ? 'subtab-active' : ''}`}
             onClick={() => setActiveSubTab(ADMIN_SUBTABS.ANALYTICS)}
           >
-            <span className="subtab-icon-emoji">📊</span>
+            <BarChart3 size={15} />
             <span>Analytics</span>
           </button>
 
@@ -81,7 +82,7 @@ export default function AdminPanel() {
             className={`exact-admin-subtab-btn ${activeSubTab === ADMIN_SUBTABS.STUDENTS ? 'subtab-active' : ''}`}
             onClick={() => setActiveSubTab(ADMIN_SUBTABS.STUDENTS)}
           >
-            <span className="subtab-icon-emoji">🎓</span>
+            <GraduationCap size={15} />
             <span>Student Management</span>
           </button>
         </div>

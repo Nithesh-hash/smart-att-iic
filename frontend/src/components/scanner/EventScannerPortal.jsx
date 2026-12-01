@@ -19,15 +19,12 @@ import {
   Camera,
   Download,
   ArrowLeft,
-  Radio,
   FileSpreadsheet,
-  AlertTriangle,
-  Sparkles,
   ChevronRight,
   ShieldCheck,
   RefreshCw,
-  Award,
-  Smartphone
+  Smartphone,
+  X
 } from 'lucide-react';
 import MobileIDScanner from './MobileIDScanner';
 import LiveAttendanceDashboard from './LiveAttendanceDashboard';
@@ -39,8 +36,7 @@ import {
   getEventAttendance,
   subscribeToEventAttendance,
   recordStudentAttendance,
-  generateEventAttendanceExcel,
-  extractRegNoFromScannedText
+  generateEventAttendanceExcel
 } from '../../services/eventAttendanceService';
 
 const SESSION_STAGES = {
@@ -62,11 +58,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [searchEventQuery, setSearchEventQuery] = useState('');
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
-
-  // Web NFC State
-  const [isNfcSupported, setIsNfcSupported] = useState(false);
-  const [isNfcScanning, setIsNfcScanning] = useState(false);
-  const [nfcFeedback, setNfcFeedback] = useState(null);
 
   // Load registered events
   const loadEventsList = async () => {
@@ -91,11 +82,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
 
     window.addEventListener('smart_att_events_changed', handleEventsChange);
     window.addEventListener('storage', handleEventsChange);
-
-    // Detect Web NFC API support (Android Chrome on HTTPS)
-    if (typeof window !== 'undefined' && 'NDEFReader' in window) {
-      setIsNfcSupported(true);
-    }
 
     return () => {
       window.removeEventListener('smart_att_events_changed', handleEventsChange);
@@ -162,64 +148,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
     setSelectedEvent(null);
     setAttendanceRecords([]);
     setStage(SESSION_STAGES.SELECT_EVENT);
-  };
-
-  // Optional Web NFC Reader Integration
-  const handleStartNfcScan = async () => {
-    if (!isNfcSupported) {
-      alert('Web NFC API is not supported by your current browser. Web NFC requires Google Chrome on an NFC-enabled Android phone with HTTPS.');
-      return;
-    }
-
-    try {
-      const ndef = new window.NDEFReader();
-      await ndef.scan();
-      setIsNfcScanning(true);
-      setNfcFeedback('📡 NFC Reader active: Tap the student ID card to the back of your phone...');
-
-      ndef.addEventListener('reading', async (event) => {
-        const serialNumber = event.serialNumber || '';
-        let extractedReg = null;
-
-        // Try reading NDEF records if student ID written to tag
-        for (const record of event.message.records) {
-          if (record.recordType === 'text') {
-            const textDecoder = new TextDecoder(record.encoding);
-            const text = textDecoder.decode(record.data);
-            extractedReg = extractRegNoFromScannedText(text);
-            if (extractedReg) break;
-          }
-        }
-
-        if (!extractedReg && serialNumber) {
-          // If tag has only raw UID, check if UID mapped or prompt
-          extractedReg = extractRegNoFromScannedText(serialNumber);
-        }
-
-        if (extractedReg) {
-          const res = await handleStudentScanned(extractedReg, 'Web NFC');
-          if (res?.success) {
-            setNfcFeedback(`✅ NFC Tap Success: Marked present for ${extractedReg}`);
-          } else if (res?.isDuplicate) {
-            setNfcFeedback(`⚠️ Duplicate: ${extractedReg} already present`);
-          }
-        } else {
-          setNfcFeedback(`ℹ️ NFC Card detected (Serial: ${serialNumber || 'Tag'}). No standard registration number found on tag text.`);
-        }
-
-        setTimeout(() => setNfcFeedback(null), 4000);
-      });
-
-      ndef.addEventListener('readingerror', () => {
-        setNfcFeedback('⚠️ NFC read failed. Please hold the card still near your phone.');
-        setTimeout(() => setNfcFeedback(null), 4000);
-      });
-    } catch (err) {
-      console.warn('Web NFC error:', err);
-      setIsNfcScanning(false);
-      setNfcFeedback(`Could not start NFC: ${err.message || 'Permission denied'}`);
-      setTimeout(() => setNfcFeedback(null), 4000);
-    }
   };
 
   return (
@@ -291,7 +219,7 @@ export default function EventScannerPortal({ onBackToLogin }) {
                   className="btn-clear-search-pill"
                   onClick={() => setSearchEventQuery('')}
                 >
-                  ✕ Clear
+                  <X size={13} /> Clear
                 </button>
               )}
             </div>
@@ -440,47 +368,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
                 attendanceRecords={attendanceRecords}
                 onFinishSession={handleFinishScanning}
               />
-            </div>
-
-            {/* Optional Web NFC / RFID Information Card */}
-            <div className="nfc-rfid-info-card">
-              <div className="nfc-header-row">
-                <div className="nfc-title-group">
-                  <Radio size={16} className="nfc-icon-purple" />
-                  <h5 className="nfc-card-title">Optional NFC / RFID Card Reader</h5>
-                </div>
-                {isNfcSupported ? (
-                  <span className="nfc-status-badge badge-supported">
-                    Web NFC Available
-                  </span>
-                ) : (
-                  <span className="nfc-status-badge badge-unsupported">
-                    Camera Barcode Preferred
-                  </span>
-                )}
-              </div>
-
-              <p className="nfc-explanation-text">
-                <strong>Hardware Note:</strong> VIT Student ID cards feature a <strong>Code 128 printed barcode</strong> on the back and an embedded <strong>13.56 MHz / 125 kHz RFID chip</strong>. The camera scanner above reads the printed barcode instantly on all devices.
-              </p>
-
-              {isNfcSupported ? (
-                <div className="nfc-action-box">
-                  <button
-                    type="button"
-                    className={`btn-tap-nfc ${isNfcScanning ? 'nfc-scanning-active' : ''}`}
-                    onClick={handleStartNfcScan}
-                  >
-                    <Radio size={16} />
-                    <span>{isNfcScanning ? 'NFC Active: Tap Card to Phone' : 'Tap NFC ID Card'}</span>
-                  </button>
-                  {nfcFeedback && <p className="nfc-live-feedback">{nfcFeedback}</p>}
-                </div>
-              ) : (
-                <p className="nfc-sub-note">
-                  Web NFC is supported on Android Chrome. On iOS Safari and Desktop browsers, use the camera barcode scanner above or Manual Entry.
-                </p>
-              )}
             </div>
           </div>
         </div>

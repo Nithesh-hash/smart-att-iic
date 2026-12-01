@@ -21,7 +21,8 @@ import {
   X,
   Plus,
   FileCheck,
-  Lock
+  Lock,
+  Zap
 } from 'lucide-react';
 
 import defaultSchoolsConfig from '../config/schools.json';
@@ -659,7 +660,9 @@ export default function QuickSegregation() {
     <div className="quick-segregation-module">
       <div className="section-title-bar">
         <div>
-          <h2 className="section-heading">⚡ Quick Single / Multi-File Segregation</h2>
+          <h2 className="section-heading" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Zap size={20} color="#190059" /> Quick Single / Multi-File Segregation
+          </h2>
           <p className="section-subheading">
             Instant client-side segregation. Drop any raw attendance sheets to auto-detect event blocks, normalize dates/timings, group branches into schools, and download a ready-to-use ZIP.
           </p>

@@ -3765,8 +3765,8 @@ input:checked + .switch-slider:before {
 /* Event Selection Grid */
 .scanner-events-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
   margin-top: 18px;
 }
 
@@ -5840,6 +5840,314 @@ input:checked + .switch-slider:before {
 
   .search-input-pill-box,
   .search-input-clean {
+    width: 100%;
+  }
+}
+
+
+/* ==========================================================================
+   COMPREHENSIVE SITE-WIDE MOBILE RESPONSIVENESS FIXES
+   ========================================================================== */
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.exact-portal-wrapper {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+@media (max-width: 768px) {
+  /* Prevent double horizontal margins & padding on phones */
+  .portal-page-container {
+    padding: 8px 10px 76px !important;
+  }
+
+  .exact-portal-header {
+    padding-top: 4px !important;
+  }
+
+  /* Move top-right menu into clean non-overlapping flow row on mobile */
+  .top-right-user-menu {
+    position: static !important;
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    margin-bottom: 8px;
+  }
+
+  .user-dropdown-menu-pic3 {
+    right: 0 !important;
+    left: auto !important;
+    max-width: calc(100vw - 24px);
+  }
+
+  /* Forms & Admin Outer Cards */
+  .exact-form-outer-card,
+  .exact-admin-outer-card {
+    margin: 0 auto 24px !important;
+    padding: 16px 14px !important;
+    width: 100% !important;
+    border-radius: 10px !important;
+  }
+
+  .exact-card-heading {
+    font-size: 18px !important;
+    margin-bottom: 14px !important;
+  }
+
+  /* Event Timing Dropdowns wrap cleanly without overflow */
+  .exact-timing-container {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+
+  .exact-timing-col {
+    width: 100% !important;
+  }
+
+  .exact-timing-col > div,
+  .exact-timing-selects {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .exact-select-mini {
+    flex: 1 1 70px !important;
+    min-width: 0 !important;
+  }
+
+  /* Quick Segregation */
+  .section-title-bar {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+
+  .dropzone-container {
+    padding: 22px 14px !important;
+  }
+
+  .quick-metrics-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  /* Admin Panel Tabs & Filter Bar */
+  .exact-admin-subtabs-row {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    padding-bottom: 2px;
+  }
+
+  .exact-admin-subtab-btn {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    padding: 8px 12px !important;
+    font-size: 12.5px !important;
+  }
+
+  .exact-admin-filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .exact-admin-input.search-input,
+  .exact-admin-input.date-input,
+  .exact-admin-select,
+  .exact-btn-clear {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .exact-admin-date-range {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+  }
+
+  /* Analytics Mobile Layout */
+  .analytics-top-pills-row,
+  .analytics-sub-filter-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .time-pills-group {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .btn-time-pill {
+    flex: 1 1 auto !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    padding: 7px 10px !important;
+  }
+
+  .analytics-event-type-select,
+  .btn-download-analytics-report {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .smart-insights-purple-box {
+    padding: 16px 14px !important;
+  }
+
+  .pending-event-item-card,
+  .leaderboard-item-row,
+  .school-bar-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  /* Mobile ID Scanner Section */
+  .scanner-standalone-wrapper {
+    padding: 10px 10px 72px !important;
+  }
+
+  .scanner-topbar-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .btn-back-to-login-pill,
+  .scanner-no-auth-pill {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .scanner-portal-outer-card {
+    padding: 14px 12px !important;
+    margin: 0 auto 24px !important;
+  }
+
+  .scanner-portal-title {
+    font-size: 18px !important;
+  }
+
+  .search-input-wrapper-lg {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .btn-refresh-events {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .scanner-header-bar {
+    padding: 10px 12px !important;
+  }
+
+  .scanner-controls-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .scanner-viewport-container {
+    height: 265px !important;
+  }
+
+  .scanner-target-reticle {
+    width: min(86%, 260px) !important;
+    height: 112px !important;
+  }
+
+  .reticle-guide-text {
+    font-size: 11px !important;
+    bottom: -26px !important;
+  }
+
+  .active-event-header-banner {
+    padding: 14px !important;
+  }
+
+  .btn-finish-scanning {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Keep KPI strip compact 2x2 + full-width Excel button */
+  .attendance-kpi-grid.scanner-kpi-4col {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  .attendance-kpi-grid.scanner-kpi-4col .att-kpi-card {
+    padding: 12px 10px !important;
+    gap: 10px !important;
+  }
+
+  .attendance-kpi-grid.scanner-kpi-4col .att-kpi-card.kpi-actions {
+    grid-column: 1 / -1 !important;
+    padding: 8px !important;
+  }
+
+  .kpi-icon-box {
+    width: 38px !important;
+    height: 38px !important;
+  }
+
+  .kpi-value-number {
+    font-size: 20px !important;
+  }
+
+  .kpi-value-sub {
+    font-size: 14px !important;
+  }
+
+  /* Live Scanner Table fits natively on phone screens with zero horizontal overflow */
+  .exact-admin-table.scanner-log-table {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 12px !important;
+  }
+
+  .exact-admin-table.scanner-log-table th,
+  .exact-admin-table.scanner-log-table td {
+    padding: 9px 6px !important;
+    white-space: nowrap;
+  }
+
+  .reg-badge-purple {
+    padding: 3px 7px !important;
+    font-size: 12px !important;
+  }
+
+  /* Keep floating developer badge non-obstructive on mobile */
+  .dev-badge-floating-root {
+    bottom: 10px !important;
+    left: 10px !important;
+  }
+
+  .dev-speech-bubble-card {
+    max-width: calc(100vw - 24px) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .exact-admin-date-range .exact-to-sep {
+    display: none !important;
+  }
+
+  .scanner-viewport-container {
+    height: 245px !important;
+  }
+
+  .summary-stat-box {
     width: 100%;
   }
 }

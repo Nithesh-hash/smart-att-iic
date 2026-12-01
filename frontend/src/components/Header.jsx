@@ -14,7 +14,7 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Download } from 'lucide-react';
+import { Download, GraduationCap } from 'lucide-react';
 
 export default function Header({
   currentUser,
@@ -36,7 +36,7 @@ export default function Header({
         console.warn('Install prompt error:', e);
       }
     } else {
-      alert('To install as WebApp:\n• Desktop: Click the Install icon (💻) in the URL address bar or Menu ⋮ → "Install Smart Attendance"\n• Mobile: Tap Menu ⋮ or Share → "Add to Home Screen"');
+      alert('To install as WebApp:\n• Desktop: Click the Install icon in the URL address bar or Menu → "Install Smart Attendance"\n• Mobile: Tap Menu or Share → "Add to Home Screen"');
     }
   };
 
@@ -115,7 +115,7 @@ export default function Header({
                       gap: '6px'
                     }}
                   >
-                    <span>🎓</span>
+                    <GraduationCap size={14} />
                     <span>View Student OD Portal</span>
                   </button>
                 </div>

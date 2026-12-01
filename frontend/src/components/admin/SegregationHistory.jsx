@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Trash2, RefreshCw } from 'lucide-react';
+import { Trash2, RefreshCw, Package } from 'lucide-react';
 import { getSegregationHistory, getSegregationHistorySync, subscribeToSegregationHistory, deleteSegregationHistory } from '../../services/dataService';
 import { getZipFromIndexedDB, generateFallbackZip } from '../../services/zipStorageService';
 
@@ -386,7 +386,7 @@ export default function SegregationHistory() {
                         onClick={() => handleDownloadZip(item)}
                         title="Download ZIP Archive"
                       >
-                        <span className="pkg-emoji">📦</span>
+                        <Package size={15} style={{ flexShrink: 0 }} />
                         <span className="zip-text-underline">{zipFileName}</span>
                       </button>
                     </td>

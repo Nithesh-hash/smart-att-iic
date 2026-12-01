@@ -8,6 +8,7 @@
  */
 
 import React, { useState } from 'react';
+import { GraduationCap } from 'lucide-react';
 import {
   loginStudent,
   isValidVitStudentEmail,
@@ -201,7 +202,7 @@ export default function StudentLogin({ onLoginSuccess, onSwitchToRegister, onSwi
                 gap: '8px'
               }}
             >
-              <span>🎓</span>
+              <GraduationCap size={16} />
               <span>Register New Student Account →</span>
             </button>
           </div>

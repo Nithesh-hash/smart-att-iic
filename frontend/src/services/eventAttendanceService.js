@@ -77,37 +77,65 @@ export function resolveSchoolFromBranch(branchCode) {
   return 'VIT';
 }
 
+let sharedAudioCtx = null;
+
 /**
- * Play a clear audio chime feedback on successful barcode detection
- * Uses the Web Audio API without requiring external MP3 downloads.
+ * Unlock / resume Web Audio API inside a direct user gesture (tap/click)
+ * Essential so barcode scan beeps play reliably on mobile Android Chrome & iOS Safari.
+ */
+export function unlockScannerAudio() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioContextClass();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Play a crisp, loud scanner beep on barcode detection
+ * Uses Web Audio API without requiring external audio downloads.
  */
 export function playScanSuccessSound() {
   try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
-    
-    // Pleasant dual-tone chime (high-low cheerful beep)
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const ctx = unlockScannerAudio();
+    if (!ctx) return;
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, now); // A5 note
-    osc.frequency.exponentialRampToValueAtTime(1760, now + 0.12); // A6 note
+    const triggerTone = () => {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
 
-    gain.gain.setValueAtTime(0.3, now);
-    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1280, now);
+      osc.frequency.exponentialRampToValueAtTime(1760, now + 0.09);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.45, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
 
-    osc.start(now);
-    osc.stop(now + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
 
-    // Haptic vibration where supported on Android phones
+      osc.start(now);
+      osc.stop(now + 0.16);
+    };
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(triggerTone).catch(() => {});
+    } else {
+      triggerTone();
+    }
+
+    // Haptic vibration where supported on mobile
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([100, 40, 100]);
+      navigator.vibrate([80]);
     }
   } catch (err) {
     console.warn('Audio feedback error:', err);
@@ -115,32 +143,40 @@ export function playScanSuccessSound() {
 }
 
 /**
- * Play warning buzz for duplicates or invalid scans
+ * Play distinct double-beep alert for duplicate or invalid ID scans
  */
 export function playScanWarningSound() {
   try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const ctx = unlockScannerAudio();
+    if (!ctx) return;
 
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(260, now);
-    osc.frequency.setValueAtTime(220, now + 0.1);
+    const triggerTone = () => {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
 
-    gain.gain.setValueAtTime(0.2, now);
-    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.setValueAtTime(310, now + 0.09);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.4, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
 
-    osc.start(now);
-    osc.stop(now + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.2);
+    };
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(triggerTone).catch(() => {});
+    } else {
+      triggerTone();
+    }
 
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([200, 80, 200]);
+      navigator.vibrate([140, 50, 140]);
     }
   } catch (err) {
     console.warn('Audio warning error:', err);
@@ -355,7 +391,7 @@ export async function recordStudentAttendance({
 
   const recordId = `${event.id}_${cleanRegNo}`;
 
-  // 1. Check local cache for immediate duplicate detection
+  // 1. Check local cache for immediate 0ms duplicate detection
   const currentLocal = getEventAttendanceSync(event.id);
   const existingLocal = currentLocal.find(r => r.regNo === cleanRegNo || r.id === recordId);
   if (existingLocal) {
@@ -367,9 +403,9 @@ export async function recordStudentAttendance({
     };
   }
 
-  // 2. Lookup student details
-  const studentInfo = await lookupStudentByRegNo(cleanRegNo);
-
+  // 2. Build record immediately without blocking on slow network lookups
+  const branchCode = cleanRegNo.substring(2, 5);
+  const detectedSchool = resolveSchoolFromBranch(branchCode);
   const now = new Date();
   const day = String(now.getDate()).padStart(2, '0');
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -395,19 +431,19 @@ export async function recordStudentAttendance({
     eventVenue,
     eventTime,
     regNo: cleanRegNo,
-    studentName: studentInfo.name || 'VIT Student',
-    studentEmail: studentInfo.email || '',
-    school: studentInfo.school || 'VIT',
-    branch: studentInfo.branch || cleanRegNo.substring(2, 5),
+    studentName: 'VIT Student',
+    studentEmail: '',
+    school: detectedSchool,
+    branch: branchCode,
     scannedAt: now.toISOString(),
     attendanceDate,
     attendanceTime,
     status: 'Present',
-    method, // 'Mobile Barcode Scanner' | 'Manual Entry' | 'Web NFC'
+    method,
     recordedBy
   };
 
-  // 3. Save to local storage first for 0ms UI feedback
+  // 3. Save to local storage immediately for 0ms UI update
   const updatedList = [newRecord, ...currentLocal.filter(r => r.id !== recordId)];
   try {
     localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${event.id}`, JSON.stringify(updatedList));
@@ -421,35 +457,31 @@ export async function recordStudentAttendance({
     }));
   }
 
-  // 4. Save to Firestore
+  // 4. Sync student info + save to Firestore in background without stalling next scan
   const db = getDb();
   if (db) {
-    try {
-      // Check Firestore doc existence for strict server-side duplicate prevention
-      const docRef = doc(db, 'event_attendance_records', recordId);
-      const existingDoc = await getDoc(docRef);
-      if (existingDoc.exists()) {
-        const data = existingDoc.data();
-        return {
-          success: false,
-          isDuplicate: true,
-          existingRecord: data,
-          message: `Student ${cleanRegNo} is already marked present at ${data.attendanceTime || 'earlier today'}.`
-        };
+    (async () => {
+      try {
+        const studentInfo = await lookupStudentByRegNo(cleanRegNo).catch(() => null);
+        const docRef = doc(db, 'event_attendance_records', recordId);
+        const existingDoc = await getDoc(docRef);
+        if (!existingDoc.exists()) {
+          const finalRecord = studentInfo
+            ? { ...newRecord, studentName: studentInfo.name || 'VIT Student', studentEmail: studentInfo.email || '', school: studentInfo.school || detectedSchool }
+            : newRecord;
+          await setDoc(docRef, finalRecord);
+        }
+      } catch (err) {
+        console.warn('Background Firestore attendance sync warning:', err);
       }
-
-      await setDoc(docRef, newRecord);
-      console.log('✅ Attendance saved to Cloud Firestore:', recordId);
-    } catch (err) {
-      console.warn('Firestore attendance save warning (cached locally):', err);
-    }
+    })();
   }
 
   return {
     success: true,
     isDuplicate: false,
     record: newRecord,
-    message: `Attendance marked successfully for ${cleanRegNo} (${studentInfo.name}).`
+    message: `Marked present: ${cleanRegNo}`
   };
 }
 

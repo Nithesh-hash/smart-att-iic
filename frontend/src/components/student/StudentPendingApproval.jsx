@@ -129,7 +129,7 @@ export default function StudentPendingApproval({ studentProfile, onStatusResolve
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: '14px', fontWeight: 'bold', color: isEmailVerified ? '#166534' : '#92400e', marginBottom: '4px' }}>
-              Step 1: VIT Email Verification {isEmailVerified ? '— Completed ✅' : '— Pending'}
+              Step 1: VIT Email Verification {isEmailVerified ? '— Completed' : '— Pending'}
             </div>
             {isEmailVerified ? (
               <p style={{ fontSize: '12px', color: '#15803d', margin: 0 }}>
@@ -188,7 +188,7 @@ export default function StudentPendingApproval({ studentProfile, onStatusResolve
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: '14px', fontWeight: 'bold', color: isApproved ? '#166534' : (isRejected ? '#991b1b' : '#1e293b'), marginBottom: '4px' }}>
-              Step 2: Admin Approval {isApproved ? '— Approved ✅' : (isRejected ? '— Rejected ❌' : '— In Review ⏳')}
+              Step 2: Admin Approval {isApproved ? '— Approved' : (isRejected ? '— Rejected' : '— In Review')}
             </div>
             {isApproved ? (
               <p style={{ fontSize: '12px', color: '#15803d', margin: 0 }}>

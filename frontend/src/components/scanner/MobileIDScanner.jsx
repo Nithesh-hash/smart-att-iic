@@ -16,14 +16,14 @@ import {
   Edit3,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
-  Smartphone
+  X
 } from 'lucide-react';
 import {
   extractRegNoFromScannedText,
   isValidVitRegNo,
   playScanSuccessSound,
-  playScanWarningSound
+  playScanWarningSound,
+  unlockScannerAudio
 } from '../../services/eventAttendanceService';
 
 export default function MobileIDScanner({
@@ -52,25 +52,28 @@ export default function MobileIDScanner({
 
     const extractedRegNo = extractRegNoFromScannedText(decodedText);
     if (!extractedRegNo) {
-      // Non-VIT barcode detected
+      const invalidNow = Date.now();
+      if (invalidNow - (lastScannedTimeRef.current.__invalid || 0) < 1800) return;
+      lastScannedTimeRef.current.__invalid = invalidNow;
+
+      // Beep immediately on any scanned ID barcode
       playScanWarningSound();
       setRecentScanFeedback({
         type: 'error',
-        text: `Barcode: ${decodedText.substring(0, 16)}`,
-        sub: 'Not a valid 9-character VIT Student Registration Number.'
+        text: `Scanned: ${decodedText.substring(0, 16)}`,
+        sub: 'Not a valid 9-character VIT Registration Number.'
       });
-      setTimeout(() => setRecentScanFeedback(null), 3500);
+      setTimeout(() => setRecentScanFeedback(null), 2500);
       return;
     }
 
-    // Debounce to prevent rapid duplicate scanning of the SAME card within 3 seconds
+    // Debounce to prevent rapid re-triggers while holding the SAME card
     const now = Date.now();
     const lastScan = lastScannedTimeRef.current[extractedRegNo] || 0;
-    if (now - lastScan < 3000) {
+    if (now - lastScan < 2200) {
       return;
     }
     lastScannedTimeRef.current[extractedRegNo] = now;
-
     isProcessingRef.current = true;
 
     try {
@@ -81,15 +84,15 @@ export default function MobileIDScanner({
           playScanWarningSound();
           setRecentScanFeedback({
             type: 'duplicate',
-            text: `⚠️ Duplicate: ${extractedRegNo}`,
+            text: `Already Scanned: ${extractedRegNo}`,
             sub: result.message || 'Already marked present for this event.'
           });
         } else if (result && result.success) {
           playScanSuccessSound();
           setRecentScanFeedback({
             type: 'success',
-            text: `✅ Marked Present: ${extractedRegNo}`,
-            sub: result.record?.studentName ? `${result.record.studentName} (${result.record.school})` : 'Attendance Saved'
+            text: `Marked Present: ${extractedRegNo}`,
+            sub: `${result.record?.attendanceDate || ''} ${result.record?.attendanceTime || ''}`.trim() || 'Attendance Recorded'
           });
         } else {
           playScanWarningSound();
@@ -104,24 +107,25 @@ export default function MobileIDScanner({
       playScanWarningSound();
       setRecentScanFeedback({
         type: 'error',
-        text: `Error processing ${extractedRegNo}`,
-        sub: err.message || 'Network or database error'
+        text: `Error: ${extractedRegNo}`,
+        sub: err.message || 'Could not record attendance.'
       });
     } finally {
       setTimeout(() => {
         isProcessingRef.current = false;
-      }, 800);
+      }, 250);
       setTimeout(() => {
         setRecentScanFeedback(null);
-      }, 4000);
+      }, 2600);
     }
   }, [onStudentScanned, isPaused]);
 
-  // 2. Start Camera and Barcode Decoder
+  // 2. Start Camera and High-Speed Barcode Decoder
   const startCamera = async (targetFacing = facingMode) => {
     setCameraError(null);
+    // Unlock mobile Web Audio inside user gesture so scan beeps work reliably
+    unlockScannerAudio();
 
-    // Stop existing instance if running
     if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
       try {
         await html5QrCodeRef.current.stop();
@@ -133,26 +137,31 @@ export default function MobileIDScanner({
     try {
       const scanner = new Html5Qrcode(scannerContainerId, {
         formatsToSupport: [
-          Html5QrcodeSupportedFormats.CODE_128, // Primary VIT ID card 1D barcode format
+          Html5QrcodeSupportedFormats.CODE_128, // Primary VIT ID card 1D barcode
           Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.QR_CODE,
-          Html5QrcodeSupportedFormats.DATA_MATRIX,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.UPC_A
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.CODABAR,
+          Html5QrcodeSupportedFormats.QR_CODE
         ],
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: true
+        },
         verbose: false
       });
       html5QrCodeRef.current = scanner;
 
       const config = {
-        fps: 20,
+        fps: 25,
         qrbox: (viewfinderWidth, viewfinderHeight) => {
-          // Optimized rectangular scanning window matching student ID barcode aspect ratio
-          const width = Math.min(viewfinderWidth * 0.88, 380);
-          const height = Math.min(viewfinderHeight * 0.45, 180);
-          return { width: Math.floor(width), height: Math.floor(height) };
+          const width = Math.min(viewfinderWidth * 0.9, 360);
+          const height = Math.min(viewfinderHeight * 0.44, 150);
+          return { width: Math.max(200, Math.floor(width)), height: Math.max(95, Math.floor(height)) };
         },
-        aspectRatio: 1.333334,
+        videoConstraints: {
+          facingMode: targetFacing,
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
         disableFlip: false
       };
 
@@ -162,9 +171,7 @@ export default function MobileIDScanner({
         (decodedText) => {
           handleBarcodeDecoded(decodedText);
         },
-        () => {
-          // Frame parsed with no code found — normal video stream ticking
-        }
+        () => {}
       );
 
       setIsScanning(true);
@@ -233,9 +240,11 @@ export default function MobileIDScanner({
   const handleManualSubmit = async (e) => {
     e.preventDefault();
     setManualError('');
+    unlockScannerAudio();
 
     const clean = String(manualRegNo || '').trim().toUpperCase();
     if (!isValidVitRegNo(clean)) {
+      playScanWarningSound();
       setManualError('Please enter a valid 9-character VIT Registration Number (e.g. 24MIS0319).');
       return;
     }
@@ -252,10 +261,10 @@ export default function MobileIDScanner({
           setManualEntryOpen(false);
           setRecentScanFeedback({
             type: 'success',
-            text: `✅ Marked Present: ${clean}`,
-            sub: res.record?.studentName || 'Manual Entry Recorded'
+            text: `Marked Present: ${clean}`,
+            sub: `${res.record?.attendanceDate || ''} ${res.record?.attendanceTime || ''}`.trim() || 'Manual Entry Recorded'
           });
-          setTimeout(() => setRecentScanFeedback(null), 3500);
+          setTimeout(() => setRecentScanFeedback(null), 2600);
         }
       }
     } catch (err) {
@@ -437,8 +446,9 @@ export default function MobileIDScanner({
                 type="button"
                 className="btn-close-modal"
                 onClick={() => setManualEntryOpen(false)}
+                aria-label="Close manual entry"
               >
-                ✕
+                <X size={18} />
               </button>
             </div>
 

@@ -8,6 +8,7 @@
  */
 
 import React, { useState } from 'react';
+import { GraduationCap, Camera } from 'lucide-react';
 
 export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitchToScanner }) {
   const [username, setUsername] = useState('');
@@ -136,7 +137,7 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
                 gap: '8px'
               }}
             >
-              <span>🎓</span>
+              <GraduationCap size={16} />
               <span>Go to Student OD Tracking Portal →</span>
             </button>
           </div>
@@ -166,7 +167,7 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
                   gap: '8px'
                 }}
               >
-                <span>📷</span>
+                <Camera size={16} />
                 <span>Try ID Scanner →</span>
               </button>
             </div>

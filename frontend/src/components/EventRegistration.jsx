@@ -648,9 +648,9 @@ export default function EventRegistration({ onEventCreated }) {
                 {successModalEvent.days?.map((d, dIdx) => (
                   <div key={dIdx} className="session-item-row">
                     <span className="session-day-tag">Day {d.dayIndex}</span>
-                    <span className="session-date-tag">📅 {formatDateDDMMYYYY(d.date)}</span>
-                    <span className="session-venue-tag">📍 {d.venue}</span>
-                    <span className="session-time-tag">🕒 {d.startTime} – {d.endTime}</span>
+                    <span className="session-date-tag"><Calendar size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />{formatDateDDMMYYYY(d.date)}</span>
+                    <span className="session-venue-tag"><MapPin size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />{d.venue}</span>
+                    <span className="session-time-tag"><Clock size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />{d.startTime} – {d.endTime}</span>
                   </div>
                 ))}
               </div>
