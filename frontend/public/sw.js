@@ -1,5 +1,5 @@
 // Service Worker for Smart Attendance & Event Management Portal (VIT-IST)
-const CACHE_NAME = 'smart-att-v2';
+const CACHE_NAME = 'smart-att-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

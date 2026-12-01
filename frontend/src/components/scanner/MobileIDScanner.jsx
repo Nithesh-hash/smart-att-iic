@@ -336,9 +336,13 @@ export default function MobileIDScanner({
       </div>
 
       {/* Camera Viewport Wrapper */}
-      <div className="scanner-viewport-container">
+      <div className={`scanner-viewport-container ${isScanning ? 'is-live-scanning' : 'is-standby'}`}>
         {/* Html5Qrcode video render element */}
-        <div id={scannerContainerId} className="scanner-native-video-box" />
+        <div
+          id={scannerContainerId}
+          className="scanner-native-video-box"
+          style={!isScanning ? { opacity: 0, pointerEvents: 'none' } : undefined}
+        />
 
         {/* Viewfinder Overlay & Animated Laser when scanning */}
         {isScanning && (
