@@ -290,7 +290,7 @@ export default function MobileIDScanner({
       <div className="scanner-header-bar">
         <div className="scanner-header-left">
           <span className="scanner-badge-status">
-            <span className={`status-pulse-dot ${isScanning ? 'pulse-green' : 'pulse-gray'}`} />
+            <span className={`status-pulse-dot ${isScanning ? 'pulse-blue' : 'pulse-gray'}`} />
             {isScanning ? 'Live Scanner Ready' : 'Camera Standby'}
           </span>
           {facingMode === 'environment' && isScanning && (

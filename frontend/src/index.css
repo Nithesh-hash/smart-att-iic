@@ -3841,7 +3841,7 @@ input:checked + .switch-slider:before {
   justify-content: center;
   gap: 8px;
   padding: 10px 16px;
-  background: #190059;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -3852,7 +3852,7 @@ input:checked + .switch-slider:before {
 }
 
 .btn-select-event-scan:hover {
-  background: #2b0c7b;
+  background: #1d4ed8;
 }
 
 /* Active Session Header Bar */
@@ -3878,16 +3878,16 @@ input:checked + .switch-slider:before {
 .session-active-dot {
   width: 10px;
   height: 10px;
-  background: #10b981;
+  background: #2563eb;
   border-radius: 50%;
-  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
   animation: pulse-ring 2s infinite;
 }
 
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); }
+  70% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
 }
 
 .session-main-name {
@@ -3917,7 +3917,7 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: #059669;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -3928,7 +3928,7 @@ input:checked + .switch-slider:before {
 }
 
 .btn-finish-session-top:hover {
-  background: #047857;
+  background: #1d4ed8;
 }
 
 .btn-back-to-events {
@@ -3995,9 +3995,10 @@ input:checked + .switch-slider:before {
   border-radius: 50%;
 }
 
-.pulse-green {
-  background: #10b981;
-  box-shadow: 0 0 6px #10b981;
+.pulse-green,
+.pulse-blue {
+  background: #3b82f6;
+  box-shadow: 0 0 6px #3b82f6;
 }
 
 .pulse-gray {
@@ -4046,13 +4047,13 @@ input:checked + .switch-slider:before {
 }
 
 .scanner-tool-btn.manual-btn {
-  background: #312e81;
-  border-color: #4338ca;
-  color: #e0e7ff;
+  background: #1d4ed8;
+  border-color: #2563eb;
+  color: #eff6ff;
 }
 
 .scanner-tool-btn.manual-btn:hover {
-  background: #3730a3;
+  background: #1e40af;
 }
 
 /* Viewport Area */
@@ -4128,19 +4129,19 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 10px;
   padding: 12px 24px;
-  background: #7c3aed;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.4);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
   transition: all 0.2s;
 }
 
 .btn-start-scanner-main:hover {
-  background: #6d28d9;
+  background: #1d4ed8;
   transform: translateY(-1px);
 }
 
@@ -4160,7 +4161,7 @@ input:checked + .switch-slider:before {
   position: absolute;
   width: 26px;
   height: 26px;
-  border-color: #10b981;
+  border-color: #3b82f6;
   border-style: solid;
 }
 
@@ -4250,9 +4251,9 @@ input:checked + .switch-slider:before {
 }
 
 .scan-feedback-toast.toast-success {
-  background: #064e3b;
-  color: #ecfdf5;
-  border: 1px solid #059669;
+  background: #1e3a8a;
+  color: #eff6ff;
+  border: 1px solid #3b82f6;
 }
 
 .scan-feedback-toast.toast-duplicate {
@@ -4422,8 +4423,8 @@ input:checked + .switch-slider:before {
 }
 
 .bg-green-tint {
-  background: #ecfdf5;
-  color: #059669;
+  background: #eff6ff;
+  color: #2563eb;
 }
 
 .kpi-label-text {
@@ -4527,7 +4528,7 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  background: #059669;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 6px;
@@ -4538,7 +4539,7 @@ input:checked + .switch-slider:before {
 }
 
 .btn-download-excel:hover:not(:disabled) {
-  background: #047857;
+  background: #1d4ed8;
 }
 
 .btn-download-excel:disabled {
@@ -4615,8 +4616,8 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  background: #ecfdf5;
-  color: #059669;
+  background: #eff6ff;
+  color: #2563eb;
   font-size: 11.5px;
   font-weight: 600;
   border-radius: 4px;
@@ -4702,8 +4703,8 @@ input:checked + .switch-slider:before {
 }
 
 .nfc-support-pill.supported {
-  background: #ecfdf5;
-  color: #059669;
+  background: #eff6ff;
+  color: #2563eb;
 }
 
 .nfc-support-pill.unsupported {
@@ -4742,16 +4743,34 @@ input:checked + .switch-slider:before {
   padding: 36px 24px;
 }
 
-.summary-check-circle {
+.summary-check-circle,
+.finished-badge-icon {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #ecfdf5;
-  color: #059669;
+  background: #eff6ff;
+  color: #2563eb;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 18px;
+}
+
+.finished-check {
+  color: #2563eb;
+}
+
+.finished-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #111827;
+  margin-bottom: 6px;
+}
+
+.finished-sub {
+  font-size: 14px;
+  color: #6b7280;
+  margin-bottom: 20px;
 }
 
 .summary-title {
@@ -4808,18 +4827,18 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 8px;
   padding: 12px 28px;
-  background: #059669;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
 }
 
 .btn-download-final-excel:hover {
-  background: #047857;
+  background: #1d4ed8;
 }
 
 .btn-resume-session {
@@ -4954,7 +4973,7 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 6px;
   padding: 9px 20px;
-  background: #190059;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 6px;
@@ -4964,7 +4983,7 @@ input:checked + .switch-slider:before {
 }
 
 .btn-submit-manual:hover {
-  background: #2b0c7b;
+  background: #1d4ed8;
 }
 
 /* ==========================================================================
@@ -5207,7 +5226,7 @@ input:checked + .switch-slider:before {
   justify-content: center;
   gap: 8px;
   padding: 11px 16px;
-  background: #190059;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -5218,7 +5237,7 @@ input:checked + .switch-slider:before {
 }
 
 .btn-start-event-attendance:hover {
-  background: #2b0c7b;
+  background: #1d4ed8;
   transform: translateY(-1px);
 }
 
@@ -5315,7 +5334,7 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  background: #059669;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -5323,11 +5342,11 @@ input:checked + .switch-slider:before {
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s;
-  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.2);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
 }
 
 .btn-finish-scanning:hover {
-  background: #047857;
+  background: #1d4ed8;
 }
 
 /* Two-Column Responsive Grid */
@@ -5362,8 +5381,8 @@ input:checked + .switch-slider:before {
 }
 
 .nfc-status-badge.badge-supported {
-  background: #ecfdf5;
-  color: #059669;
+  background: #eff6ff;
+  color: #2563eb;
 }
 
 .nfc-status-badge.badge-unsupported {
@@ -5535,9 +5554,9 @@ input:checked + .switch-slider:before {
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
-  background: #ecfdf5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
@@ -5579,12 +5598,12 @@ input:checked + .switch-slider:before {
 }
 
 .bg-emerald-tint {
-  background: #ecfdf5;
-  color: #059669;
+  background: #eff6ff;
+  color: #2563eb;
 }
 
 .kpi-icon-emerald {
-  color: #059669;
+  color: #2563eb;
 }
 
 .kpi-icon-blue {
@@ -5612,7 +5631,7 @@ input:checked + .switch-slider:before {
   justify-content: center;
   gap: 8px;
   padding: 10px 16px;
-  background: #059669;
+  background: #2563eb;
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -5620,11 +5639,11 @@ input:checked + .switch-slider:before {
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s;
-  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.22);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
 }
 
 .btn-kpi-download-excel:hover:not(:disabled) {
-  background: #047857;
+  background: #1d4ed8;
   transform: translateY(-1px);
 }
 
@@ -5744,7 +5763,7 @@ input:checked + .switch-slider:before {
 
 .cell-time {
   font-weight: 600;
-  color: #059669;
+  color: #1d4ed8;
 }
 
 .method-pill-gray {

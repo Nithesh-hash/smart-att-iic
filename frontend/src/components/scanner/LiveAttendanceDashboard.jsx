@@ -116,8 +116,8 @@ export default function LiveAttendanceDashboard({
         </div>
 
         <div className="att-kpi-card kpi-latest">
-          <div className="kpi-icon-box bg-emerald-tint">
-            <Clock size={22} className="kpi-icon-emerald" />
+          <div className="kpi-icon-box bg-blue-tint">
+            <Clock size={22} className="kpi-icon-blue" />
           </div>
           <div className="kpi-data-box">
             <span className="kpi-label-text">Latest Scan Time</span>
