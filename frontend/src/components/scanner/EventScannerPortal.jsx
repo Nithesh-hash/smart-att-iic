@@ -368,7 +368,7 @@ export default function EventScannerPortal({ onBackToLogin }) {
                         onClick={() => handleStartAttendance(ev)}
                       >
                         <Camera size={16} />
-                        <span>Start Attendance</span>
+                        <span>Start OD Scanning</span>
                         <ChevronRight size={16} />
                       </button>
 
