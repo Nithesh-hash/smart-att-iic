@@ -7,12 +7,12 @@
 import React, { useState, useMemo } from 'react';
 import {
   Users,
+  User,
   Calendar,
   Clock,
   Search,
   Download,
   Trash2,
-  Sparkles,
   RefreshCw,
   X
 } from 'lucide-react';
@@ -228,7 +228,7 @@ export default function LiveAttendanceDashboard({
                 <tr>
                   <td colSpan={5} className="empty-table-cell">
                     <div className="empty-scans-state">
-                      <Sparkles size={32} className="empty-sparkle-icon" />
+                      <User size={32} className="empty-sparkle-icon" />
                       <p className="empty-state-title">
                         {searchQuery ? 'No matching registration numbers found' : 'No IDs scanned yet'}
                       </p>
