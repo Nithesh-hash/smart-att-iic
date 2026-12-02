@@ -6714,3 +6714,44 @@ body {
     font-size: 12px !important;
   }
 }
+
+
+/* Student List Button Above Finish Scanning */
+.header-banner-right-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 185px;
+}
+
+.header-banner-right-stack .btn-finish-scanning {
+  width: 100%;
+  justify-content: center;
+}
+
+.btn-student-list-above {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  background: #ffffff;
+  color: #190059;
+  border: 1.5px solid #190059;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-student-list-above:hover {
+  background: #f5f3ff;
+}
+
+@media (max-width: 768px) {
+  .header-banner-right-stack {
+    width: 100%;
+  }
+}

@@ -24,9 +24,7 @@ import {
   ShieldCheck,
   RefreshCw,
   Smartphone,
-  Upload,
   Users,
-  Trash2,
   X
 } from 'lucide-react';
 import MobileIDScanner from './MobileIDScanner';
@@ -41,11 +39,8 @@ import {
   subscribeToEventAttendance,
   recordStudentAttendance,
   generateEventAttendanceExcel,
-  parseEventRosterExcel,
-  saveEventRoster,
   getEventRoster,
   subscribeToEventRoster,
-  clearEventRoster,
   getAllScannedAttendanceSummary
 } from '../../services/eventAttendanceService';
 
@@ -67,8 +62,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [eventRoster, setEventRoster] = useState(null);
-  const [rosterStatusMsg, setRosterStatusMsg] = useState(null);
-  const [isUploadingRoster, setIsUploadingRoster] = useState(false);
   const [scannedSummaryMap, setScannedSummaryMap] = useState({});
   const [rosterSummaryMap, setRosterSummaryMap] = useState({});
   const [searchEventQuery, setSearchEventQuery] = useState('');
@@ -146,7 +139,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
   // Start attendance scanning for selected event
   const handleStartAttendance = async (event) => {
     setSelectedEvent(event);
-    setRosterStatusMsg(null);
     const [existingAtt, existingRoster] = await Promise.all([
       getEventAttendance(event.id),
       getEventRoster(event.id)
@@ -154,39 +146,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
     setAttendanceRecords(existingAtt);
     setEventRoster(existingRoster);
     setStage(SESSION_STAGES.SCANNING);
-  };
-
-  // Upload Registered Students Excel (Reg No, Name, Email)
-  const handleRosterFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !selectedEvent) return;
-
-    setIsUploadingRoster(true);
-    setRosterStatusMsg(null);
-    try {
-      const parsed = await parseEventRosterExcel(file);
-      const saved = await saveEventRoster(selectedEvent.id, parsed.students, file.name);
-      setEventRoster(saved);
-      setRosterStatusMsg({
-        type: 'success',
-        text: `Loaded ${saved.totalStudents} registered student(s) from "${file.name}" and saved to Firebase.`
-      });
-    } catch (err) {
-      setRosterStatusMsg({
-        type: 'error',
-        text: err.message || 'Failed to read participant Excel file.'
-      });
-    } finally {
-      setIsUploadingRoster(false);
-    }
-  };
-
-  const handleClearRoster = async () => {
-    if (!selectedEvent) return;
-    await clearEventRoster(selectedEvent.id);
-    setEventRoster(null);
-    setRosterStatusMsg({ type: 'info', text: 'Participant list cleared. Scanner is now in Open Scan Mode.' });
   };
 
   // Student scanned callback
@@ -435,7 +394,18 @@ export default function EventScannerPortal({ onBackToLogin }) {
               </div>
             </div>
 
-            <div className="header-banner-right">
+            <div className="header-banner-right header-banner-right-stack">
+              <button
+                type="button"
+                className="btn-student-list-above"
+                onClick={() => setIsRosterModalOpen(true)}
+                title="Upload, view, or delete registered students"
+              >
+                <Users size={16} />
+                <span>
+                  Student list{eventRoster?.totalStudents > 0 ? ` (${eventRoster.totalStudents})` : ''}
+                </span>
+              </button>
               <button
                 type="button"
                 className="btn-finish-scanning"
@@ -447,72 +417,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
             </div>
           </div>
 
-          {/* Registered Students Excel Upload / Status Bar */}
-          <div className="roster-upload-bar-card">
-            <div className="roster-bar-left">
-              <div className="roster-icon-box">
-                <Users size={18} />
-              </div>
-              <div>
-                <h4 className="roster-bar-title">
-                  {eventRoster && eventRoster.totalStudents > 0
-                    ? `Registered Participants Loaded: ${eventRoster.totalStudents} Students`
-                    : 'Registered Participants List (Optional Excel Upload)'}
-                </h4>
-                <p className="roster-bar-sub">
-                  {eventRoster && eventRoster.totalStudents > 0
-                    ? `Source: ${eventRoster.filename} — Unlisted students trigger a Decline / Manual OD prompt.`
-                    : 'Upload an Excel (.xlsx / .xls / .csv) with Reg. No, Name & Email to verify attendees automatically.'}
-                </p>
-              </div>
-            </div>
-
-            <div className="roster-bar-actions">
-              <input
-                id="scanner-roster-upload-input"
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                style={{ display: 'none' }}
-                onChange={handleRosterFileUpload}
-              />
-              <button
-                type="button"
-                className="btn-upload-roster-purple"
-                disabled={isUploadingRoster}
-                onClick={() => document.getElementById('scanner-roster-upload-input')?.click()}
-              >
-                <Upload size={14} />
-                <span>
-                  {isUploadingRoster
-                    ? 'Parsing Excel...'
-                    : (eventRoster?.totalStudents > 0 ? 'Replace Excel' : 'Upload Participant Excel')}
-                </span>
-              </button>
-              {eventRoster && eventRoster.totalStudents > 0 && (
-                <>
-                  <button
-                    type="button"
-                    className="btn-view-roster-outline"
-                    onClick={() => setIsRosterModalOpen(true)}
-                    title="View or delete individual registered students"
-                  >
-                    <Users size={14} />
-                    <span>View / Edit List ({eventRoster.totalStudents})</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-clear-roster-outline"
-                    onClick={handleClearRoster}
-                    title="Delete entire participant list and switch to Open Scan Mode"
-                  >
-                    <Trash2 size={14} />
-                    <span>Delete All</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
           {isRosterModalOpen && selectedEvent && (
             <RosterManagerModal
               event={selectedEvent}
@@ -520,15 +424,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
               onRosterUpdated={(updated) => setEventRoster(updated)}
               onClose={() => setIsRosterModalOpen(false)}
             />
-          )}
-
-          {rosterStatusMsg && (
-            <div className={`roster-feedback-banner type-${rosterStatusMsg.type}`}>
-              <span>{rosterStatusMsg.text}</span>
-              <button type="button" className="btn-close-banner" onClick={() => setRosterStatusMsg(null)}>
-                <X size={14} />
-              </button>
-            </div>
           )}
 
           {/* Stacked Vertical Flow: Camera Scanner on Top, Scanned Reg.No / Date / Time Table Directly Below */}
