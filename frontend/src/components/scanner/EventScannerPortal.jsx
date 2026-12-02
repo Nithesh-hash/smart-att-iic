@@ -24,6 +24,9 @@ import {
   ShieldCheck,
   RefreshCw,
   Smartphone,
+  Upload,
+  Users,
+  Trash2,
   X
 } from 'lucide-react';
 import MobileIDScanner from './MobileIDScanner';
@@ -36,7 +39,13 @@ import {
   getEventAttendance,
   subscribeToEventAttendance,
   recordStudentAttendance,
-  generateEventAttendanceExcel
+  generateEventAttendanceExcel,
+  parseEventRosterExcel,
+  saveEventRoster,
+  getEventRoster,
+  subscribeToEventRoster,
+  clearEventRoster,
+  getAllScannedAttendanceSummary
 } from '../../services/eventAttendanceService';
 
 const SESSION_STAGES = {
@@ -56,15 +65,25 @@ export default function EventScannerPortal({ onBackToLogin }) {
   });
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const [eventRoster, setEventRoster] = useState(null);
+  const [rosterStatusMsg, setRosterStatusMsg] = useState(null);
+  const [isUploadingRoster, setIsUploadingRoster] = useState(false);
+  const [scannedSummaryMap, setScannedSummaryMap] = useState({});
+  const [rosterSummaryMap, setRosterSummaryMap] = useState({});
   const [searchEventQuery, setSearchEventQuery] = useState('');
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
 
-  // Load registered events
+  // Load registered events + scanned attendance & roster summary from Firebase
   const loadEventsList = async () => {
     setIsLoadingEvents(true);
     try {
-      const list = await getEvents();
+      const [list, summary] = await Promise.all([
+        getEvents(),
+        getAllScannedAttendanceSummary().catch(() => ({ attendanceByEvent: {}, rostersByEvent: {} }))
+      ]);
       setEvents(list);
+      setScannedSummaryMap(summary.attendanceByEvent || {});
+      setRosterSummaryMap(summary.rostersByEvent || {});
     } catch (err) {
       console.warn('Failed to load events:', err);
     } finally {
@@ -81,24 +100,32 @@ export default function EventScannerPortal({ onBackToLogin }) {
     };
 
     window.addEventListener('smart_att_events_changed', handleEventsChange);
+    window.addEventListener('smart_att_attendance_updated', handleEventsChange);
+    window.addEventListener('smart_att_roster_updated', handleEventsChange);
     window.addEventListener('storage', handleEventsChange);
 
     return () => {
       window.removeEventListener('smart_att_events_changed', handleEventsChange);
+      window.removeEventListener('smart_att_attendance_updated', handleEventsChange);
+      window.removeEventListener('smart_att_roster_updated', handleEventsChange);
       window.removeEventListener('storage', handleEventsChange);
     };
   }, []);
 
-  // Subscribe to live attendance when an event is selected
+  // Subscribe to live attendance & participant roster when an event is active
   useEffect(() => {
     if (!selectedEvent || stage !== SESSION_STAGES.SCANNING) return;
 
-    const unsubscribe = subscribeToEventAttendance(selectedEvent.id, (records) => {
+    const unsubAtt = subscribeToEventAttendance(selectedEvent.id, (records) => {
       setAttendanceRecords(records);
+    });
+    const unsubRoster = subscribeToEventRoster(selectedEvent.id, (roster) => {
+      setEventRoster(roster);
     });
 
     return () => {
-      if (unsubscribe) unsubscribe();
+      if (unsubAtt) unsubAtt();
+      if (unsubRoster) unsubRoster();
     };
   }, [selectedEvent, stage]);
 
@@ -117,18 +144,57 @@ export default function EventScannerPortal({ onBackToLogin }) {
   // Start attendance scanning for selected event
   const handleStartAttendance = async (event) => {
     setSelectedEvent(event);
-    const existing = await getEventAttendance(event.id);
-    setAttendanceRecords(existing);
+    setRosterStatusMsg(null);
+    const [existingAtt, existingRoster] = await Promise.all([
+      getEventAttendance(event.id),
+      getEventRoster(event.id)
+    ]);
+    setAttendanceRecords(existingAtt);
+    setEventRoster(existingRoster);
     setStage(SESSION_STAGES.SCANNING);
   };
 
+  // Upload Registered Students Excel (Reg No, Name, Email)
+  const handleRosterFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !selectedEvent) return;
+
+    setIsUploadingRoster(true);
+    setRosterStatusMsg(null);
+    try {
+      const parsed = await parseEventRosterExcel(file);
+      const saved = await saveEventRoster(selectedEvent.id, parsed.students, file.name);
+      setEventRoster(saved);
+      setRosterStatusMsg({
+        type: 'success',
+        text: `Loaded ${saved.totalStudents} registered student(s) from "${file.name}" and saved to Firebase.`
+      });
+    } catch (err) {
+      setRosterStatusMsg({
+        type: 'error',
+        text: err.message || 'Failed to read participant Excel file.'
+      });
+    } finally {
+      setIsUploadingRoster(false);
+    }
+  };
+
+  const handleClearRoster = async () => {
+    if (!selectedEvent) return;
+    await clearEventRoster(selectedEvent.id);
+    setEventRoster(null);
+    setRosterStatusMsg({ type: 'info', text: 'Participant list cleared. Scanner is now in Open Scan Mode.' });
+  };
+
   // Student scanned callback
-  const handleStudentScanned = useCallback(async (regNo, method = 'Mobile Barcode Scanner') => {
+  const handleStudentScanned = useCallback(async (regNo, method = 'Mobile Barcode Scanner', options = {}) => {
     if (!selectedEvent) return { success: false, message: 'No event selected' };
     const res = await recordStudentAttendance({
       event: selectedEvent,
       regNo,
-      method
+      method,
+      bypassRosterCheck: Boolean(options?.bypassRosterCheck)
     });
     return res;
   }, [selectedEvent]);
@@ -278,6 +344,21 @@ export default function EventScannerPortal({ onBackToLogin }) {
                       </div>
                     </div>
 
+                    {(rosterSummaryMap[ev.id] || (scannedSummaryMap[ev.id]?.length > 0)) && (
+                      <div className="event-card-saved-badges">
+                        {rosterSummaryMap[ev.id] && (
+                          <span className="saved-pill pill-roster">
+                            <Users size={12} /> {rosterSummaryMap[ev.id].totalStudents} Registered
+                          </span>
+                        )}
+                        {scannedSummaryMap[ev.id]?.length > 0 && (
+                          <span className="saved-pill pill-scanned">
+                            <CheckCircle2 size={12} /> {scannedSummaryMap[ev.id].length} Scanned
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="event-card-footer">
                       <button
                         type="button"
@@ -288,6 +369,17 @@ export default function EventScannerPortal({ onBackToLogin }) {
                         <span>Start Attendance</span>
                         <ChevronRight size={16} />
                       </button>
+
+                      {scannedSummaryMap[ev.id]?.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn-card-download-saved-excel"
+                          onClick={() => generateEventAttendanceExcel(ev, scannedSummaryMap[ev.id])}
+                        >
+                          <Download size={14} />
+                          <span>Download Scanned Excel ({scannedSummaryMap[ev.id].length})</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -352,6 +444,70 @@ export default function EventScannerPortal({ onBackToLogin }) {
               </button>
             </div>
           </div>
+
+          {/* Registered Students Excel Upload / Status Bar */}
+          <div className="roster-upload-bar-card">
+            <div className="roster-bar-left">
+              <div className="roster-icon-box">
+                <Users size={18} />
+              </div>
+              <div>
+                <h4 className="roster-bar-title">
+                  {eventRoster && eventRoster.totalStudents > 0
+                    ? `Registered Participants Loaded: ${eventRoster.totalStudents} Students`
+                    : 'Registered Participants List (Optional Excel Upload)'}
+                </h4>
+                <p className="roster-bar-sub">
+                  {eventRoster && eventRoster.totalStudents > 0
+                    ? `Source: ${eventRoster.filename} — Unlisted students trigger a Decline / Manual OD prompt.`
+                    : 'Upload an Excel (.xlsx / .xls / .csv) with Reg. No, Name & Email to verify attendees automatically.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="roster-bar-actions">
+              <input
+                id="scanner-roster-upload-input"
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                style={{ display: 'none' }}
+                onChange={handleRosterFileUpload}
+              />
+              <button
+                type="button"
+                className="btn-upload-roster-purple"
+                disabled={isUploadingRoster}
+                onClick={() => document.getElementById('scanner-roster-upload-input')?.click()}
+              >
+                <Upload size={14} />
+                <span>
+                  {isUploadingRoster
+                    ? 'Parsing Excel...'
+                    : (eventRoster?.totalStudents > 0 ? 'Replace Excel' : 'Upload Participant Excel')}
+                </span>
+              </button>
+              {eventRoster && eventRoster.totalStudents > 0 && (
+                <button
+                  type="button"
+                  className="btn-clear-roster-outline"
+                  onClick={handleClearRoster}
+                  title="Remove participant list and switch to Open Scan Mode"
+                >
+                  <Trash2 size={14} />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {rosterStatusMsg && (
+            <div className={`roster-feedback-banner type-${rosterStatusMsg.type}`}>
+              <span>{rosterStatusMsg.text}</span>
+              <button type="button" className="btn-close-banner" onClick={() => setRosterStatusMsg(null)}>
+                <X size={14} />
+              </button>
+            </div>
+          )}
 
           {/* Stacked Vertical Flow: Camera Scanner on Top, Scanned Reg.No / Date / Time Table Directly Below */}
           <div className="scanner-stacked-flow">

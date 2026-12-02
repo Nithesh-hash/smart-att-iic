@@ -49,12 +49,13 @@ export default function LiveAttendanceDashboard({
   const totalScanned = attendanceRecords.length;
   const latestScan = attendanceRecords[0] || null;
 
-  // Filtered table data (searches Reg No, Date, or Time)
+  // Filtered table data (searches Reg No, Name, Date, or Time)
   const filteredRecords = useMemo(() => {
     if (!searchQuery.trim()) return attendanceRecords;
     const q = searchQuery.toLowerCase().trim();
     return attendanceRecords.filter(r =>
       r.regNo?.toLowerCase().includes(q) ||
+      r.studentName?.toLowerCase().includes(q) ||
       r.attendanceDate?.toLowerCase().includes(q) ||
       r.attendanceTime?.toLowerCase().includes(q)
     );
@@ -205,6 +206,9 @@ export default function LiveAttendanceDashboard({
                     <td className="cell-rank">{idx + 1}</td>
                     <td className="cell-regno">
                       <span className="reg-badge-purple">{item.regNo}</span>
+                      {item.studentName && item.studentName !== 'VIT Student' && (
+                        <div className="cell-student-subname">{item.studentName}</div>
+                      )}
                     </td>
                     <td className="cell-date">{formatRecordDate(item)}</td>
                     <td className="cell-time">{item.attendanceTime || 'Just now'}</td>

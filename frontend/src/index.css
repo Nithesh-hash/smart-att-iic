@@ -6210,3 +6210,360 @@ body {
     width: 100%;
   }
 }
+
+
+/* ==========================================================================
+   PARTICIPANT EXCEL ROSTER, UNREGISTERED MODAL & ADMIN SCANNED EXCEL CONTROLS
+   ========================================================================== */
+
+.roster-upload-bar-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: #f8f7fc;
+  border: 1.5px solid #e2dcf5;
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+}
+
+.roster-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 280px;
+}
+
+.roster-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #ede9fe;
+  color: #190059;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.roster-bar-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 2px;
+}
+
+.roster-bar-sub {
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+.roster-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-upload-roster-purple {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  background: #190059;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-upload-roster-purple:hover:not(:disabled) {
+  background: #2b0c7b;
+}
+
+.btn-clear-roster-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 12px;
+  background: #ffffff;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-clear-roster-outline:hover {
+  background: #fef2f2;
+}
+
+.roster-feedback-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.roster-feedback-banner.type-success {
+  background: #f5f3ff;
+  color: #190059;
+  border: 1px solid #c4b5fd;
+}
+
+.roster-feedback-banner.type-error {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.roster-feedback-banner.type-info {
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.btn-close-banner {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Event Card Saved Badges & Excel Button */
+.event-card-saved-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.saved-pill.pill-roster {
+  background: #f3f0fb;
+  color: #190059;
+}
+
+.saved-pill.pill-scanned {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.btn-card-download-saved-excel {
+  width: 100%;
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  background: #ffffff;
+  color: #190059;
+  border: 1.5px solid #190059;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-card-download-saved-excel:hover {
+  background: #f5f3ff;
+}
+
+/* Unregistered Student Prompt & Manual Entry Styling */
+.unregistered-alert-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 14px;
+  margin-top: 4px;
+}
+
+.unregistered-msg-main {
+  font-size: 14px;
+  color: #7f1d1d;
+  line-height: 1.45;
+  margin-bottom: 6px;
+}
+
+.unregistered-msg-sub {
+  font-size: 12.5px;
+  color: #991b1b;
+  line-height: 1.4;
+}
+
+.manual-override-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #190059;
+  margin-bottom: 6px;
+}
+
+.btn-decline-unregistered {
+  padding: 9px 18px;
+  background: #ffffff;
+  color: #dc2626;
+  border: 1.5px solid #fca5a5;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-decline-unregistered:hover {
+  background: #fef2f2;
+}
+
+.input-char-counter {
+  display: block;
+  text-align: right;
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 4px;
+}
+
+.manual-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #991b1b;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.cell-student-subname {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b5563;
+  margin-top: 3px;
+}
+
+/* Event Registration & Admin Roster Controls */
+.reg-roster-upload-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #f9fafb;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+}
+
+.btn-reg-roster-choose {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: #190059;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-reg-roster-choose:hover {
+  background: #2b0c7b;
+}
+
+.reg-roster-filename {
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+.admin-scanner-actions-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.btn-admin-roster-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  background: #f3f0fb;
+  color: #190059;
+  border: 1px solid #ddd6fe;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-admin-roster-mini:hover {
+  background: #ede9fe;
+}
+
+.btn-admin-scanned-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  background: #190059;
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-admin-scanned-dl:hover {
+  background: #2b0c7b;
+}
+
+.no-scanned-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+@media (max-width: 768px) {
+  .roster-upload-bar-card {
+    padding: 12px;
+  }
+
+  .roster-bar-actions,
+  .btn-upload-roster-purple {
+    width: 100%;
+    justify-content: center;
+  }
+}

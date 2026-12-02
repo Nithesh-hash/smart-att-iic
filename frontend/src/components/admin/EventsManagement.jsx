@@ -12,8 +12,14 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Trash2, MapPin } from 'lucide-react';
+import { Trash2, MapPin, Download, Upload, FileSpreadsheet } from 'lucide-react';
 import { getEvents, getEventsSync, deleteEvent, EVENT_TYPES } from '../../services/dataService';
+import {
+  getAllScannedAttendanceSummary,
+  generateEventAttendanceExcel,
+  parseEventRosterExcel,
+  saveEventRoster
+} from '../../services/eventAttendanceService';
 
 // Format YYYY-MM-DD to DD-MM-YYYY
 function formatDateDDMMYYYY(dateStr) {
@@ -45,11 +51,19 @@ export default function EventsManagement() {
 
   // Delete modal candidate
   const [deleteCandidate, setDeleteCandidate] = useState(null);
+  const [scannedMap, setScannedMap] = useState({});
+  const [rosterMap, setRosterMap] = useState({});
+  const [rosterBanner, setRosterBanner] = useState(null);
 
   const loadEvents = async () => {
     try {
-      const list = await getEvents();
+      const [list, summary] = await Promise.all([
+        getEvents(),
+        getAllScannedAttendanceSummary().catch(() => ({ attendanceByEvent: {}, rostersByEvent: {} }))
+      ]);
       setEvents(list);
+      setScannedMap(summary.attendanceByEvent || {});
+      setRosterMap(summary.rostersByEvent || {});
     } catch (err) {
       console.error('Failed to load events:', err);
     } finally {
@@ -64,12 +78,31 @@ export default function EventsManagement() {
       loadEvents();
     };
     window.addEventListener('smart_att_events_changed', handleEventsChanged);
+    window.addEventListener('smart_att_attendance_updated', handleEventsChanged);
+    window.addEventListener('smart_att_roster_updated', handleEventsChanged);
     window.addEventListener('storage', handleEventsChanged);
     return () => {
       window.removeEventListener('smart_att_events_changed', handleEventsChanged);
+      window.removeEventListener('smart_att_attendance_updated', handleEventsChanged);
+      window.removeEventListener('smart_att_roster_updated', handleEventsChanged);
       window.removeEventListener('storage', handleEventsChanged);
     };
   }, []);
+
+  const handleUploadEventRoster = async (ev, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !ev?.id) return;
+    try {
+      const parsed = await parseEventRosterExcel(file);
+      const saved = await saveEventRoster(ev.id, parsed.students, file.name);
+      setRosterMap(prev => ({ ...prev, [ev.id]: saved }));
+      setRosterBanner({ type: 'success', text: `Uploaded ${saved.totalStudents} registered student(s) for "${ev.eventName}" and saved to Firebase.` });
+      setTimeout(() => setRosterBanner(null), 4000);
+    } catch (err) {
+      setRosterBanner({ type: 'error', text: err.message || 'Failed to parse Excel roster.' });
+    }
+  };
 
   const handleClear = () => {
     setSearchQuery('');
@@ -204,6 +237,12 @@ export default function EventsManagement() {
         Showing {filteredEvents.length > 0 ? `1–${filteredEvents.length}` : '0'} of {filteredEvents.length} events
       </div>
 
+      {rosterBanner && (
+        <div className={`exact-alert-box ${rosterBanner.type === 'error' ? 'exact-alert-error' : 'exact-alert-success'}`} style={{ marginBottom: 12 }}>
+          {rosterBanner.text}
+        </div>
+      )}
+
       {/* Events Table */}
       <div className="exact-table-responsive">
         <table className="exact-admin-table">
@@ -217,6 +256,7 @@ export default function EventsManagement() {
               <th>Event Type</th>
               <th>Day Type</th>
               <th>Date, Venue & Time</th>
+              <th>Scanner Roster & Attendance</th>
               <th style={{ width: '90px' }}>Action</th>
             </tr>
           </thead>
@@ -278,6 +318,46 @@ export default function EventsManagement() {
                       )}
                     </td>
                     <td>
+                      <div className="admin-scanner-actions-cell">
+                        <input
+                          id={`admin-roster-input-${ev.id}`}
+                          type="file"
+                          accept=".xlsx,.xls,.csv"
+                          style={{ display: 'none' }}
+                          onChange={(e) => handleUploadEventRoster(ev, e)}
+                        />
+                        <button
+                          type="button"
+                          className="btn-admin-roster-mini"
+                          onClick={() => document.getElementById(`admin-roster-input-${ev.id}`)?.click()}
+                          title="Upload Registered Students Excel (Reg No, Name, Email)"
+                        >
+                          <Upload size={12} />
+                          <span>
+                            {rosterMap[ev.id]?.totalStudents > 0
+                              ? `Roster (${rosterMap[ev.id].totalStudents})`
+                              : 'Upload Roster'}
+                          </span>
+                        </button>
+
+                        {scannedMap[ev.id]?.length > 0 ? (
+                          <button
+                            type="button"
+                            className="btn-admin-scanned-dl"
+                            onClick={() => generateEventAttendanceExcel(ev, scannedMap[ev.id])}
+                            title="Download Scanned Registration Numbers Excel for Segregation"
+                          >
+                            <Download size={12} />
+                            <span>Scanned Excel ({scannedMap[ev.id].length})</span>
+                          </button>
+                        ) : (
+                          <span className="no-scanned-hint">
+                            <FileSpreadsheet size={12} /> 0 scanned
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td>
                       <button
                         type="button"
                         className="exact-btn-delete-red"
@@ -293,7 +373,7 @@ export default function EventsManagement() {
               })
             ) : (
               <tr>
-                <td colSpan="9" className="exact-table-empty">
+                <td colSpan="10" className="exact-table-empty">
                   {isLoading ? 'Loading events...' : 'No registered events match the filters.'}
                 </td>
               </tr>

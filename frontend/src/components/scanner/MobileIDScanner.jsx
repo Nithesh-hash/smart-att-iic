@@ -40,6 +40,13 @@ export default function MobileIDScanner({
   const [manualEntryOpen, setManualEntryOpen] = useState(false);
   const [manualRegNo, setManualRegNo] = useState('');
   const [manualError, setManualError] = useState('');
+  const [manualPendingOverrideReg, setManualPendingOverrideReg] = useState(null);
+
+  // Unregistered student prompt modal state
+  const [unregisteredPrompt, setUnregisteredPrompt] = useState(null);
+  const [showOverrideInput, setShowOverrideInput] = useState(false);
+  const [overrideRegInput, setOverrideRegInput] = useState('');
+  const [overrideError, setOverrideError] = useState('');
 
   const html5QrCodeRef = useRef(null);
   const lastScannedTimeRef = useRef({});
@@ -75,12 +82,24 @@ export default function MobileIDScanner({
     }
     lastScannedTimeRef.current[extractedRegNo] = now;
     isProcessingRef.current = true;
+    let keepProcessingLocked = false;
 
     try {
       if (onStudentScanned && typeof onStudentScanned === 'function') {
         const result = await onStudentScanned(extractedRegNo, 'Mobile Barcode Scanner');
 
-        if (result && result.isDuplicate) {
+        if (result && result.notRegistered) {
+          keepProcessingLocked = true;
+          playScanWarningSound();
+          setUnregisteredPrompt({
+            regNo: result.regNo || extractedRegNo,
+            studentName: result.studentName || '',
+            message: result.message || `${extractedRegNo} is not registered in this event.`
+          });
+          setShowOverrideInput(false);
+          setOverrideRegInput(result.regNo || extractedRegNo);
+          setOverrideError('');
+        } else if (result && result.isDuplicate) {
           playScanWarningSound();
           setRecentScanFeedback({
             type: 'duplicate',
@@ -89,10 +108,13 @@ export default function MobileIDScanner({
           });
         } else if (result && result.success) {
           playScanSuccessSound();
+          const nameSub = result.record?.studentName && result.record.studentName !== 'VIT Student'
+            ? `${result.record.studentName} • `
+            : '';
           setRecentScanFeedback({
             type: 'success',
             text: `Marked Present: ${extractedRegNo}`,
-            sub: `${result.record?.attendanceDate || ''} ${result.record?.attendanceTime || ''}`.trim() || 'Attendance Recorded'
+            sub: `${nameSub}${result.record?.attendanceDate || ''} ${result.record?.attendanceTime || ''}`.trim() || 'Attendance Recorded'
           });
         } else {
           playScanWarningSound();
@@ -111,9 +133,11 @@ export default function MobileIDScanner({
         sub: err.message || 'Could not record attendance.'
       });
     } finally {
-      setTimeout(() => {
-        isProcessingRef.current = false;
-      }, 250);
+      if (!keepProcessingLocked) {
+        setTimeout(() => {
+          isProcessingRef.current = false;
+        }, 250);
+      }
       setTimeout(() => {
         setRecentScanFeedback(null);
       }, 2600);
@@ -237,8 +261,8 @@ export default function MobileIDScanner({
   };
 
   // 6. Manual Entry Submission
-  const handleManualSubmit = async (e) => {
-    e.preventDefault();
+  const handleManualSubmit = async (e, forceOverride = false) => {
+    if (e) e.preventDefault();
     setManualError('');
     unlockScannerAudio();
 
@@ -251,24 +275,83 @@ export default function MobileIDScanner({
 
     try {
       if (onStudentScanned && typeof onStudentScanned === 'function') {
-        const res = await onStudentScanned(clean, 'Manual Entry');
-        if (res && res.isDuplicate) {
+        const res = await onStudentScanned(clean, forceOverride ? 'Manual OD Override' : 'Manual Entry', {
+          bypassRosterCheck: forceOverride
+        });
+        if (res && res.notRegistered) {
           playScanWarningSound();
+          setManualPendingOverrideReg(clean);
+          setManualError(res.message || `${clean} is not registered in this event.`);
+        } else if (res && res.isDuplicate) {
+          playScanWarningSound();
+          setManualPendingOverrideReg(null);
           setManualError(res.message || 'Student is already marked present.');
         } else if (res && res.success) {
           playScanSuccessSound();
+          setManualPendingOverrideReg(null);
           setManualRegNo('');
           setManualEntryOpen(false);
+          const nameSub = res.record?.studentName && res.record.studentName !== 'VIT Student'
+            ? `${res.record.studentName} • `
+            : '';
           setRecentScanFeedback({
             type: 'success',
             text: `Marked Present: ${clean}`,
-            sub: `${res.record?.attendanceDate || ''} ${res.record?.attendanceTime || ''}`.trim() || 'Manual Entry Recorded'
+            sub: `${nameSub}${res.record?.attendanceDate || ''} ${res.record?.attendanceTime || ''}`.trim() || 'Manual Entry Recorded'
           });
           setTimeout(() => setRecentScanFeedback(null), 2600);
         }
       }
     } catch (err) {
       setManualError(err.message || 'Failed to record attendance.');
+    }
+  };
+
+  // 7. Handle Unregistered Prompt Actions (Decline vs Provide OD Manually)
+  const handleDeclineUnregistered = () => {
+    setUnregisteredPrompt(null);
+    setShowOverrideInput(false);
+    setOverrideRegInput('');
+    setOverrideError('');
+    setTimeout(() => {
+      isProcessingRef.current = false;
+    }, 300);
+  };
+
+  const handleConfirmManualOverride = async (e) => {
+    e.preventDefault();
+    setOverrideError('');
+    unlockScannerAudio();
+
+    const clean = String(overrideRegInput || '').trim().toUpperCase();
+    if (!isValidVitRegNo(clean)) {
+      playScanWarningSound();
+      setOverrideError('Please enter a valid 9-character VIT Registration Number (e.g. 24MIS0319).');
+      return;
+    }
+
+    try {
+      const res = await onStudentScanned(clean, 'Manual OD Override', { bypassRosterCheck: true });
+      if (res && res.isDuplicate) {
+        playScanWarningSound();
+        setOverrideError(res.message || `${clean} is already marked present.`);
+      } else if (res && res.success) {
+        playScanSuccessSound();
+        setUnregisteredPrompt(null);
+        setShowOverrideInput(false);
+        setOverrideRegInput('');
+        setRecentScanFeedback({
+          type: 'success',
+          text: `OD Granted Manually: ${clean}`,
+          sub: `${res.record?.attendanceDate || ''} ${res.record?.attendanceTime || ''}`.trim() || 'Recorded'
+        });
+        setTimeout(() => {
+          isProcessingRef.current = false;
+        }, 300);
+        setTimeout(() => setRecentScanFeedback(null), 2600);
+      }
+    } catch (err) {
+      setOverrideError(err.message || 'Failed to grant manual OD.');
     }
   };
 
@@ -474,6 +557,7 @@ export default function MobileIDScanner({
                   onChange={(e) => {
                     setManualRegNo(e.target.value.toUpperCase());
                     setManualError('');
+                    setManualPendingOverrideReg(null);
                   }}
                   autoFocus
                 />
@@ -491,20 +575,139 @@ export default function MobileIDScanner({
                 <button
                   type="button"
                   className="btn-cancel-modal"
-                  onClick={() => setManualEntryOpen(false)}
+                  onClick={() => {
+                    setManualEntryOpen(false);
+                    setManualPendingOverrideReg(null);
+                    setManualError('');
+                  }}
                 >
-                  Cancel
+                  {manualPendingOverrideReg ? 'Decline' : 'Cancel'}
                 </button>
-                <button
-                  type="submit"
-                  className="btn-submit-attendance-purple"
-                  disabled={manualRegNo.length < 9}
-                >
-                  <CheckCircle2 size={16} />
-                  <span>Mark Present</span>
-                </button>
+                {manualPendingOverrideReg ? (
+                  <button
+                    type="button"
+                    className="btn-submit-manual"
+                    onClick={() => handleManualSubmit(null, true)}
+                  >
+                    <CheckCircle2 size={16} />
+                    <span>Provide OD Manually</span>
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="btn-submit-manual"
+                    disabled={manualRegNo.length < 9}
+                  >
+                    <CheckCircle2 size={16} />
+                    <span>Mark Present</span>
+                  </button>
+                )}
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Unregistered Student Decision Modal (Decline or Provide OD Manually) */}
+      {unregisteredPrompt && (
+        <div className="manual-entry-modal-backdrop">
+          <div className="manual-entry-modal-content">
+            <div className="manual-modal-header">
+              <div className="modal-title-left">
+                <AlertCircle size={20} color="#dc2626" />
+                <h4 className="modal-title-text" style={{ color: '#991b1b' }}>
+                  Student Not Registered in Event
+                </h4>
+              </div>
+              <button
+                type="button"
+                className="btn-close-modal"
+                onClick={handleDeclineUnregistered}
+                aria-label="Decline unregistered student"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="unregistered-alert-box">
+              <p className="unregistered-msg-main">
+                <strong>
+                  {unregisteredPrompt.studentName
+                    ? `${unregisteredPrompt.studentName} (${unregisteredPrompt.regNo})`
+                    : unregisteredPrompt.regNo}
+                </strong>{' '}
+                is not registered in this event's uploaded participant Excel list.
+              </p>
+              <p className="unregistered-msg-sub">
+                Choose whether to decline this entry or provide On-Duty (OD) manually by entering their registration number.
+              </p>
+            </div>
+
+            {!showOverrideInput ? (
+              <div className="manual-modal-actions" style={{ marginTop: 18 }}>
+                <button
+                  type="button"
+                  className="btn-decline-unregistered"
+                  onClick={handleDeclineUnregistered}
+                >
+                  Decline
+                </button>
+                <button
+                  type="button"
+                  className="btn-submit-manual"
+                  onClick={() => setShowOverrideInput(true)}
+                >
+                  <Edit3 size={15} />
+                  <span>Provide OD Manually</span>
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleConfirmManualOverride} className="manual-entry-form" style={{ marginTop: 14 }}>
+                <label className="manual-override-label">
+                  Type Registration Number to Grant Manual OD:
+                </label>
+                <div className="manual-input-wrapper">
+                  <input
+                    type="text"
+                    className="manual-reg-input"
+                    placeholder="e.g. 24MIS0319"
+                    maxLength={9}
+                    value={overrideRegInput}
+                    onChange={(e) => {
+                      setOverrideRegInput(e.target.value.toUpperCase());
+                      setOverrideError('');
+                    }}
+                    autoFocus
+                  />
+                  <span className="input-char-counter">{overrideRegInput.length}/9</span>
+                </div>
+
+                {overrideError && (
+                  <div className="manual-error-banner">
+                    <AlertCircle size={15} />
+                    <span>{overrideError}</span>
+                  </div>
+                )}
+
+                <div className="manual-modal-actions">
+                  <button
+                    type="button"
+                    className="btn-decline-unregistered"
+                    onClick={handleDeclineUnregistered}
+                  >
+                    Decline
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-submit-manual"
+                    disabled={overrideRegInput.length < 9}
+                  >
+                    <CheckCircle2 size={15} />
+                    <span>Confirm & Grant OD</span>
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

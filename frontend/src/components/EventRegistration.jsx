@@ -17,8 +17,9 @@
 
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
-import { CheckCircle2, Calendar, MapPin, Clock, User, Phone, Building, Layers, X } from 'lucide-react';
+import { CheckCircle2, Calendar, MapPin, Clock, User, Phone, Building, Layers, X, Upload, FileSpreadsheet } from 'lucide-react';
 import { addEvent, EVENT_TYPES, SCHOOL_OPTIONS } from '../services/dataService';
+import { parseEventRosterExcel, saveEventRoster } from '../services/eventAttendanceService';
 
 // Format YYYY-MM-DD to DD-MM-YYYY
 function formatDateDDMMYYYY(dateStr) {
@@ -86,6 +87,10 @@ export default function EventRegistration({ onEventCreated }) {
 
   // Success Modal State
   const [successModalEvent, setSuccessModalEvent] = useState(null);
+
+  // Optional Registered Students Excel Roster State
+  const [rosterData, setRosterData] = useState(null);
+  const [rosterError, setRosterError] = useState('');
 
   const hoursList = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
   const minutesList = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
@@ -224,6 +229,13 @@ export default function EventRegistration({ onEventCreated }) {
 
       const saved = await addEvent(newEvent);
 
+      // Save optional registered student Excel roster to Firebase Firestore
+      if (rosterData && rosterData.students?.length > 0 && saved?.id) {
+        await saveEventRoster(saved.id, rosterData.students, rosterData.filename).catch((err) => {
+          console.warn('Could not save event roster:', err);
+        });
+      }
+
       // Trigger Confetti Celebration
       confetti({
         particleCount: 80,
@@ -244,6 +256,8 @@ export default function EventRegistration({ onEventCreated }) {
       setIsMultiDay(false);
       setEventDate('');
       setEventVenue('');
+      setRosterData(null);
+      setRosterError('');
       setMultiDays([
         {
           id: 1,
@@ -588,6 +602,63 @@ export default function EventRegistration({ onEventCreated }) {
             </button>
           </div>
         )}
+
+        {/* Optional Registered Participants Excel Upload */}
+        <div className="exact-form-group" style={{ marginTop: 14 }}>
+          <label className="exact-form-label">
+            Registered Students Excel (Optional — Reg. No, Name, Email)
+          </label>
+          <div className="reg-roster-upload-box">
+            <input
+              id="event-reg-roster-input"
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              style={{ display: 'none' }}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                setRosterError('');
+                if (!file) return;
+                try {
+                  const parsed = await parseEventRosterExcel(file);
+                  setRosterData(parsed);
+                } catch (err) {
+                  setRosterData(null);
+                  setRosterError(err.message || 'Failed to parse participant Excel.');
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn-reg-roster-choose"
+              onClick={() => document.getElementById('event-reg-roster-input')?.click()}
+            >
+              <Upload size={14} />
+              <span>{rosterData ? 'Change Participant Excel' : 'Choose Excel File'}</span>
+            </button>
+            <span className="reg-roster-filename">
+              {rosterData ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#190059', fontWeight: 600 }}>
+                  <FileSpreadsheet size={14} />
+                  {rosterData.totalParsed} student(s) loaded ({rosterData.filename})
+                  <button
+                    type="button"
+                    onClick={() => setRosterData(null)}
+                    style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: 700 }}
+                    title="Clear uploaded list"
+                  >
+                    <X size={14} />
+                  </button>
+                </span>
+              ) : (
+                'Used by ID Scanner to verify registered students'
+              )}
+            </span>
+          </div>
+          {rosterError && (
+            <div style={{ fontSize: 12, color: '#dc2626', marginTop: 4 }}>{rosterError}</div>
+          )}
+        </div>
 
         {/* Submit Button */}
         <div className="exact-submit-wrapper">
