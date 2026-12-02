@@ -951,6 +951,36 @@ export function subscribeToEventRoster(eventId, callback) {
 }
 
 /**
+ * Remove a single student from an event's uploaded participant roster
+ */
+export async function removeStudentFromEventRoster(eventId, regNo) {
+  if (!eventId || !regNo) return null;
+  const cleanTarget = extractRegNoFromScannedText(regNo) || String(regNo).trim().toUpperCase();
+
+  let current = getEventRosterSync(eventId);
+  if (!current) {
+    current = await getEventRoster(eventId);
+  }
+  if (!current) return null;
+
+  const currentList = Array.isArray(current.students)
+    ? current.students
+    : Object.values(current.studentsMap || {});
+
+  const remaining = currentList.filter((s) => {
+    const code = extractRegNoFromScannedText(s.regNo || s.registrationNumber) || String(s.regNo || '').trim().toUpperCase();
+    return code !== cleanTarget;
+  });
+
+  if (remaining.length === 0) {
+    await clearEventRoster(eventId);
+    return null;
+  }
+
+  return saveEventRoster(eventId, remaining, current.filename || 'Registered_Students.xlsx');
+}
+
+/**
  * Clear an event's uploaded participant roster
  */
 export async function clearEventRoster(eventId) {

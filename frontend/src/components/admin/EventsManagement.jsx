@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Trash2, MapPin, Download, Upload, FileSpreadsheet } from 'lucide-react';
+import { Trash2, MapPin, Download, Upload, FileSpreadsheet, Users } from 'lucide-react';
 import { getEvents, getEventsSync, deleteEvent, EVENT_TYPES } from '../../services/dataService';
 import {
   getAllScannedAttendanceSummary,
@@ -20,6 +20,7 @@ import {
   parseEventRosterExcel,
   saveEventRoster
 } from '../../services/eventAttendanceService';
+import RosterManagerModal from '../scanner/RosterManagerModal';
 
 // Format YYYY-MM-DD to DD-MM-YYYY
 function formatDateDDMMYYYY(dateStr) {
@@ -54,6 +55,7 @@ export default function EventsManagement() {
   const [scannedMap, setScannedMap] = useState({});
   const [rosterMap, setRosterMap] = useState({});
   const [rosterBanner, setRosterBanner] = useState(null);
+  const [managingRosterEvent, setManagingRosterEvent] = useState(null);
 
   const loadEvents = async () => {
     try {
@@ -329,13 +331,23 @@ export default function EventsManagement() {
                         <button
                           type="button"
                           className="btn-admin-roster-mini"
-                          onClick={() => document.getElementById(`admin-roster-input-${ev.id}`)?.click()}
-                          title="Upload Registered Students Excel (Reg No, Name, Email)"
+                          onClick={() => {
+                            if (rosterMap[ev.id]?.totalStudents > 0) {
+                              setManagingRosterEvent(ev);
+                            } else {
+                              document.getElementById(`admin-roster-input-${ev.id}`)?.click();
+                            }
+                          }}
+                          title={
+                            rosterMap[ev.id]?.totalStudents > 0
+                              ? 'View, delete individual students, delete all, or upload new roster Excel'
+                              : 'Upload Registered Students Excel (Reg No, Name, Email)'
+                          }
                         >
-                          <Upload size={12} />
+                          {rosterMap[ev.id]?.totalStudents > 0 ? <Users size={12} /> : <Upload size={12} />}
                           <span>
                             {rosterMap[ev.id]?.totalStudents > 0
-                              ? `Roster (${rosterMap[ev.id].totalStudents})`
+                              ? `Manage Roster (${rosterMap[ev.id].totalStudents})`
                               : 'Upload Roster'}
                           </span>
                         </button>
@@ -381,6 +393,23 @@ export default function EventsManagement() {
           </tbody>
         </table>
       </div>
+
+      {/* Manage Registered Participants Modal */}
+      {managingRosterEvent && (
+        <RosterManagerModal
+          event={managingRosterEvent}
+          roster={rosterMap[managingRosterEvent.id] || null}
+          onRosterUpdated={(updated) => {
+            setRosterMap(prev => {
+              const next = { ...prev };
+              if (updated) next[managingRosterEvent.id] = updated;
+              else delete next[managingRosterEvent.id];
+              return next;
+            });
+          }}
+          onClose={() => setManagingRosterEvent(null)}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       {deleteCandidate && (

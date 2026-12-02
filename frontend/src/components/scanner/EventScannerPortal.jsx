@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import MobileIDScanner from './MobileIDScanner';
 import LiveAttendanceDashboard from './LiveAttendanceDashboard';
+import RosterManagerModal from './RosterManagerModal';
 import {
   getEvents,
   getEventsSync
@@ -72,6 +73,7 @@ export default function EventScannerPortal({ onBackToLogin }) {
   const [rosterSummaryMap, setRosterSummaryMap] = useState({});
   const [searchEventQuery, setSearchEventQuery] = useState('');
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [isRosterModalOpen, setIsRosterModalOpen] = useState(false);
 
   // Load registered events + scanned attendance & roster summary from Firebase
   const loadEventsList = async () => {
@@ -487,18 +489,38 @@ export default function EventScannerPortal({ onBackToLogin }) {
                 </span>
               </button>
               {eventRoster && eventRoster.totalStudents > 0 && (
-                <button
-                  type="button"
-                  className="btn-clear-roster-outline"
-                  onClick={handleClearRoster}
-                  title="Remove participant list and switch to Open Scan Mode"
-                >
-                  <Trash2 size={14} />
-                  <span>Clear</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn-view-roster-outline"
+                    onClick={() => setIsRosterModalOpen(true)}
+                    title="View or delete individual registered students"
+                  >
+                    <Users size={14} />
+                    <span>View / Edit List ({eventRoster.totalStudents})</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-clear-roster-outline"
+                    onClick={handleClearRoster}
+                    title="Delete entire participant list and switch to Open Scan Mode"
+                  >
+                    <Trash2 size={14} />
+                    <span>Delete All</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
+
+          {isRosterModalOpen && selectedEvent && (
+            <RosterManagerModal
+              event={selectedEvent}
+              roster={eventRoster}
+              onRosterUpdated={(updated) => setEventRoster(updated)}
+              onClose={() => setIsRosterModalOpen(false)}
+            />
+          )}
 
           {rosterStatusMsg && (
             <div className={`roster-feedback-banner type-${rosterStatusMsg.type}`}>
