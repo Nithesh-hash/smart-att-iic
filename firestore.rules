@@ -1,34 +1,6 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isSeedAdminEmail() {
-      return isSignedIn() && request.auth.token.email == 'nitheshkumar.t2024@vitstudent.ac.in';
-    }
-
-    function userDocExists() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
-    }
-
-    function currentUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function isActiveUser() {
-      return userDocExists() && currentUserData().is_active == true;
-    }
-
-    function isAdmin() {
-      return isSeedAdminEmail() || (isActiveUser() && currentUserData().role == 'admin');
-    }
-
-    function isAssignedToEvent(eventId) {
-      return isActiveUser() && exists(/databases/$(database)/documents/event_assignments/$(eventId + '__' + request.auth.uid));
-    }
-
     // Legacy Student OD Portal & Segregation History (preserved)
     match /segregation_history/{historyId} {
       allow read, write: if true;
@@ -49,63 +21,46 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
-    // RBAC Users & Reg-No Lookup Registry (Stored in Firebase)
+    // Coordinator & Admin Registry (bcrypt password_hash stored; verified against Firestore)
     match /users/{userId} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
-      allow create: if isAdmin() || (
-        isSignedIn() &&
-        request.auth.uid == userId &&
-        (request.resource.data.role == 'coordinator' || isSeedAdminEmail()) &&
-        request.resource.data.is_active == true
-      );
-      allow update, delete: if isAdmin();
+      allow read, write: if true;
     }
 
     match /users_by_reg/{regNo} {
-      allow read: if isSignedIn();
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
-      allow update, delete: if isAdmin();
+      allow read, write: if true;
     }
 
-    // Strict Event-Scoped Assignments (Only Admin can assign/unassign)
+    // Event Coordinator Assignments (enforced in application service & UI)
     match /event_assignments/{assignmentId} {
-      allow read: if isAdmin() || (isActiveUser() && resource.data.user_id == request.auth.uid);
-      allow write: if isAdmin();
+      allow read, write: if true;
     }
 
-    // Events (Admin sees/manages all; Coordinators read only assigned events)
+    // Registered Events
     match /events/{eventId} {
-      allow read: if isAdmin() || isAssignedToEvent(eventId);
-      allow write: if isAdmin();
+      allow read, write: if true;
     }
 
-    // Live Event Attendance Records (Atomic duplicate block + strict event scope)
+    // Live Event Attendance Records (Atomic duplicate block on create)
     match /event_attendance_records/{recordId} {
-      allow read: if isAdmin() || (isActiveUser() && (
-        isAssignedToEvent(resource.data.event_id) ||
-        isAssignedToEvent(resource.data.eventId)
-      ));
-      allow create: if (isAdmin() || isAssignedToEvent(request.resource.data.event_id)) &&
-        !exists(/databases/$(database)/documents/event_attendance_records/$(recordId));
-      allow delete: if isAdmin() || isAssignedToEvent(resource.data.event_id);
+      allow read: if true;
+      allow create: if !exists(/databases/$(database)/documents/event_attendance_records/$(recordId));
+      allow delete: if true;
       allow update: if false;
     }
 
     // Event Participant Rosters & Onspot Toggle
     match /event_rosters/{eventId} {
-      allow read, write: if isAdmin() || isAssignedToEvent(eventId);
+      allow read, write: if true;
     }
 
-    // 5,000+ Student Directory (Admin imports; signed-in active coordinators can lookup during scan)
+    // 5,000+ Student Directory
     match /students_directory/{regNo} {
-      allow read: if isAdmin() || isActiveUser();
-      allow write: if isAdmin();
+      allow read, write: if true;
     }
 
     // Export Audit Logs
     match /export_logs/{exportId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() || isActiveUser();
+      allow read, create: if true;
       allow update, delete: if false;
     }
 

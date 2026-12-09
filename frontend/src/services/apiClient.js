@@ -162,10 +162,6 @@ export async function logoutSession() {
   return apiRequest('/api/auth/logout', { method: 'POST' });
 }
 
-export async function sendAccountPasswordReset(email) {
-  return fb.firebaseSendPasswordReset(email);
-}
-
 export async function getCurrentSession() {
   return apiRequest('/api/auth/me');
 }

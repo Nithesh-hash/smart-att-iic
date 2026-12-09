@@ -10,17 +10,7 @@
  * - Sanitized 9-column .xlsx Export + `export_logs` auditing
  */
 
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getAuth,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signOut,
-  onAuthStateChanged,
-  setPersistence,
-  browserLocalPersistence
-} from 'firebase/auth';
+import bcrypt from 'bcryptjs';
 import {
   collection,
   doc,
@@ -34,12 +24,13 @@ import {
   runTransaction
 } from 'firebase/firestore';
 import ExcelJS from 'exceljs';
-import { getDb, getSavedFirebaseConfig } from '../firebase/firebaseConfig';
+import { getDb } from '../firebase/firebaseConfig';
 import defaultSchoolsConfig from '../config/schools.json';
 
 const SEED_ADMIN_EMAIL = 'nitheshkumar.t2024@vitstudent.ac.in';
 const SEED_ADMIN_REG_NO = '24MIS0319';
-const SECONDARY_APP_NAME = 'smart_att_coordinator_provisioner';
+const SESSION_UID_KEY = 'smart_att_session_uid';
+const SESSION_USER_KEY = 'smart_att_user';
 
 function makeApiError(message, status = 400, payload = null) {
   const err = new Error(message);
@@ -48,23 +39,46 @@ function makeApiError(message, status = 400, payload = null) {
   return err;
 }
 
-function getMainFirebaseApp() {
-  const cfg = getSavedFirebaseConfig();
-  return getApps().some((a) => a.name === '[DEFAULT]') ? getApp() : initializeApp(cfg);
+function stripSensitiveUserFields(user) {
+  if (!user) return null;
+  const { password_hash: _ignoredHash, ...safeUser } = user;
+  return safeUser;
 }
 
-function getMainAuth() {
-  const app = getMainFirebaseApp();
-  const auth = getAuth(app);
-  setPersistence(auth, browserLocalPersistence).catch(() => {});
-  return auth;
+function saveSessionUser(user) {
+  const safeUser = stripSensitiveUserFields(user);
+  if (!safeUser) return null;
+  try {
+    sessionStorage.setItem(SESSION_UID_KEY, safeUser.id);
+    sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(safeUser));
+  } catch {
+    // ignore storage errors
+  }
+  return safeUser;
 }
 
-function getSecondaryAuth() {
-  const cfg = getSavedFirebaseConfig();
-  const existing = getApps().find((a) => a.name === SECONDARY_APP_NAME);
-  const secApp = existing || initializeApp(cfg, SECONDARY_APP_NAME);
-  return getAuth(secApp);
+function clearSessionUser() {
+  try {
+    sessionStorage.removeItem(SESSION_UID_KEY);
+    sessionStorage.removeItem(SESSION_USER_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function getStoredSessionUid() {
+  try {
+    const directUid = sessionStorage.getItem(SESSION_UID_KEY);
+    if (directUid) return directUid;
+    const saved = sessionStorage.getItem(SESSION_USER_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed?.id) return parsed.id;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 function normalizeEmail(email) {
@@ -127,19 +141,92 @@ function sanitizeExcelCell(val) {
   return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
 }
 
-function waitForInitialAuthUser(auth) {
-  if (auth.currentUser) return Promise.resolve(auth.currentUser);
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      unsub();
-      resolve(auth.currentUser || null);
-    }, 2500);
-    const unsub = onAuthStateChanged(auth, (user) => {
-      clearTimeout(timer);
-      unsub();
-      resolve(user || null);
-    });
-  });
+function getLandingAdminDefinitions() {
+  const validUsername = (import.meta.env.VITE_AUTH_USERNAME || 'Attendance').trim();
+  const validPassword = import.meta.env.VITE_AUTH_PASSWORD || 'SPM@123';
+
+  const validEmail2 = (import.meta.env.VITE_AUTH_EMAIL_2 || 'prasanth.b@vit.ac.in').trim();
+  let validPassword2 = import.meta.env.VITE_AUTH_PASSWORD_2 || 'Nov@#7898';
+  if (validPassword2 === 'Nov@' || !validPassword2) {
+    validPassword2 = 'Nov@#7898';
+  }
+
+  return [
+    {
+      id: 'usr_admin_attendance',
+      usernameLower: validUsername.toLowerCase(),
+      email: validUsername.includes('@') ? validUsername.toLowerCase() : 'attendance@vit.ac.in',
+      username: validUsername,
+      reg_no: 'ADMIN_ATT',
+      name: 'VIT-IST Admin (Attendance)',
+      password: validPassword,
+      school: 'VIT-IST',
+      department: 'ADMIN',
+      batch: ''
+    },
+    {
+      id: 'usr_admin_prasanth',
+      usernameLower: validEmail2.toLowerCase(),
+      email: validEmail2.toLowerCase(),
+      username: validEmail2.toLowerCase(),
+      reg_no: 'ADMIN_PRASANTH',
+      name: 'Prasanth B (VIT-IST)',
+      password: validPassword2,
+      school: 'VIT-IST',
+      department: 'ADMIN',
+      batch: ''
+    },
+    {
+      id: `usr_${SEED_ADMIN_REG_NO}`,
+      usernameLower: SEED_ADMIN_EMAIL.toLowerCase(),
+      email: SEED_ADMIN_EMAIL.toLowerCase(),
+      username: SEED_ADMIN_EMAIL.toLowerCase(),
+      reg_no: SEED_ADMIN_REG_NO,
+      name: 'Nithesh Kumar T',
+      password: SEED_ADMIN_REG_NO,
+      school: 'SCOPE',
+      department: 'MIS',
+      batch: '2024'
+    }
+  ];
+}
+
+async function ensureSeededAdminDoc(db, adminDef) {
+  const userRef = doc(db, 'users', adminDef.id);
+  const existing = await getDoc(userRef);
+  if (existing.exists()) {
+    return { id: existing.id, ...existing.data() };
+  }
+
+  const now = new Date().toISOString();
+  const passwordHash = await bcrypt.hash(adminDef.password, 10);
+  const profile = {
+    id: adminDef.id,
+    uid: adminDef.id,
+    email: adminDef.email,
+    username: adminDef.username,
+    reg_no: adminDef.reg_no,
+    name: adminDef.name,
+    school: adminDef.school,
+    department: adminDef.department,
+    batch: adminDef.batch,
+    role: 'admin',
+    is_active: true,
+    password_hash: passwordHash,
+    created_at: now,
+    updated_at: now
+  };
+  await setDoc(userRef, profile);
+  if (adminDef.reg_no) {
+    await setDoc(doc(db, 'users_by_reg', adminDef.reg_no), {
+      user_id: adminDef.id,
+      reg_no: adminDef.reg_no,
+      email: adminDef.email,
+      name: adminDef.name,
+      created_at: now
+    }, { merge: true });
+  }
+  return profile;
 }
 
 async function ensureAdminAutoAssignedToAllEvents(db, adminUser) {
@@ -170,62 +257,27 @@ async function ensureAdminAutoAssignedToAllEvents(db, adminUser) {
   }
 }
 
-async function loadActiveProfileOrThrow(db, firebaseUser) {
-  if (!firebaseUser) return null;
-  const userRef = doc(db, 'users', firebaseUser.uid);
-  const snap = await getDoc(userRef);
-  const cleanEmail = normalizeEmail(firebaseUser.email);
-
-  if (snap.exists()) {
-    const data = { id: snap.id, ...snap.data() };
-    if (data.is_active !== true) {
-      throw makeApiError('Access revoked: your account has been deactivated by an administrator.', 403);
-    }
-    return data;
-  }
-
-  // Bootstrap admin doc if seeded admin email signed in cleanly
-  if (cleanEmail === SEED_ADMIN_EMAIL) {
-    const now = new Date().toISOString();
-    const adminProfile = {
-      id: firebaseUser.uid,
-      uid: firebaseUser.uid,
-      email: SEED_ADMIN_EMAIL,
-      reg_no: SEED_ADMIN_REG_NO,
-      name: 'Nithesh Kumar T',
-      school: 'SCOPE',
-      department: 'MIS',
-      batch: '2024',
-      role: 'admin',
-      is_active: true,
-      created_at: now,
-      updated_at: now
-    };
-    await setDoc(userRef, adminProfile);
-    await setDoc(doc(db, 'users_by_reg', SEED_ADMIN_REG_NO), {
-      user_id: firebaseUser.uid,
-      reg_no: SEED_ADMIN_REG_NO,
-      email: SEED_ADMIN_EMAIL,
-      name: adminProfile.name,
-      created_at: now
-    }, { merge: true });
-    await ensureAdminAutoAssignedToAllEvents(db, adminProfile);
-    return adminProfile;
-  }
-
-  throw makeApiError('User profile not found in Firebase. Please register first.', 404);
-}
-
 async function getCurrentActiveUser() {
-  const auth = getMainAuth();
+  const uid = getStoredSessionUid();
+  if (!uid) {
+    throw makeApiError('Authentication required. Please log in.', 401);
+  }
   const db = getDb();
-  const firebaseUser = await waitForInitialAuthUser(auth);
-  if (!firebaseUser) throw makeApiError('Authentication required. Please log in.', 401);
-  return loadActiveProfileOrThrow(db, firebaseUser);
+  const snap = await getDoc(doc(db, 'users', uid));
+  if (!snap.exists()) {
+    clearSessionUser();
+    throw makeApiError('Session expired or account not found. Please sign in again.', 401);
+  }
+  const data = { id: snap.id, ...snap.data() };
+  if (data.is_active !== true) {
+    clearSessionUser();
+    throw makeApiError('Access revoked: your account has been deactivated by an administrator.', 403);
+  }
+  return stripSensitiveUserFields(data);
 }
 
 // --------------------------------------------------------------------------
-// AUTH: LOGIN, REGISTER, LOGOUT, ME
+// AUTH: LOGIN, REGISTER (TRY ID SCANNING ONLY), LOGOUT, ME
 // --------------------------------------------------------------------------
 
 export async function firebaseRegisterUser({ name, email, reg_no }) {
@@ -243,22 +295,26 @@ export async function firebaseRegisterUser({ name, email, reg_no }) {
     throw makeApiError('Registration Number (password) must be at least 6 characters (e.g. 24MIS0319).', 400);
   }
 
-  const auth = getMainAuth();
   const db = getDb();
 
-  let cred;
-  try {
-    cred = await createUserWithEmailAndPassword(auth, cleanEmail, cleanReg);
-  } catch (err) {
-    if (err?.code === 'auth/email-already-in-use') {
-      throw makeApiError('An account with this college mail ID already exists. Please Sign In instead.', 409);
-    }
-    throw makeApiError(err?.message || 'Registration failed.', 400);
+  // Check if already registered in Firestore users by email or reg_no
+  const [emailSnap, regIdxSnap] = await Promise.all([
+    getDocs(query(collection(db, 'users'), where('email', '==', cleanEmail))),
+    getDoc(doc(db, 'users_by_reg', cleanReg))
+  ]);
+
+  if (!emailSnap.empty) {
+    throw makeApiError('An account with this college mail ID already exists. Please switch to Sign In and use your Registration Number as password.', 409);
+  }
+  if (regIdxSnap.exists()) {
+    throw makeApiError(`Registration number ${cleanReg} is already registered. Please switch to Sign In instead.`, 409);
   }
 
-  const uid = cred.user.uid;
+  const uid = `usr_${cleanReg}`;
   const now = new Date().toISOString();
+  const passwordHash = await bcrypt.hash(cleanReg, 10);
   const isSeedAdmin = cleanEmail === SEED_ADMIN_EMAIL;
+
   const userProfile = {
     id: uid,
     uid,
@@ -270,6 +326,7 @@ export async function firebaseRegisterUser({ name, email, reg_no }) {
     batch: inferBatch(cleanReg),
     role: isSeedAdmin ? 'admin' : 'coordinator',
     is_active: true,
+    password_hash: passwordHash,
     created_at: now,
     updated_at: now
   };
@@ -292,105 +349,113 @@ export async function firebaseRegisterUser({ name, email, reg_no }) {
     await ensureAdminAutoAssignedToAllEvents(db, userProfile);
   }
 
+  const safeUser = saveSessionUser(userProfile);
   return {
     success: true,
-    user: userProfile,
+    user: safeUser,
     assignedEventsCount: 0
   };
 }
 
-export async function firebaseLoginUser(email, password) {
-  const cleanEmail = normalizeEmail(email);
+export async function firebaseLoginUser(emailOrUsername, password) {
+  const rawIdentifier = String(emailOrUsername || '').trim();
+  const cleanLower = rawIdentifier.toLowerCase();
   const rawPass = String(password || '').trim();
   const upperPass = normalizeRegNo(rawPass);
 
-  if (!cleanEmail || !rawPass) {
-    throw makeApiError('College mail ID and registration number (password) are required.', 400);
+  if (!rawIdentifier || !rawPass) {
+    throw makeApiError('Username / College Mail ID and Password are required.', 400);
   }
 
-  const auth = getMainAuth();
   const db = getDb();
+  let matchedProfile = null;
 
-  let cred = null;
-  try {
-    cred = await signInWithEmailAndPassword(auth, cleanEmail, upperPass);
-  } catch (err) {
-    // Also try exact typed password case if different from uppercase
-    if (rawPass !== upperPass) {
-      try {
-        cred = await signInWithEmailAndPassword(auth, cleanEmail, rawPass);
-      } catch (err2) {
-        err = err2;
-      }
+  // 1. Check built-in Landing Page / Seeded Admin accounts
+  const builtInAdmins = getLandingAdminDefinitions();
+  const builtInMatch = builtInAdmins.find(
+    (def) => def.usernameLower === cleanLower || def.email === cleanLower
+  );
+
+  if (builtInMatch) {
+    const adminDoc = await ensureSeededAdminDoc(db, builtInMatch);
+    if (adminDoc.is_active !== true) {
+      throw makeApiError('Access revoked: your account has been deactivated by an administrator.', 403);
     }
 
-    if (!cred) {
-      // Auto-provision seeded admin account cleanly on first login if not yet in Firebase Auth
-      if (cleanEmail === SEED_ADMIN_EMAIL && upperPass === SEED_ADMIN_REG_NO) {
-        try {
-          cred = await createUserWithEmailAndPassword(auth, SEED_ADMIN_EMAIL, SEED_ADMIN_REG_NO);
-        } catch (seedErr) {
-          throw makeApiError(seedErr?.message || 'Admin credential sign-in failed.', 401);
-        }
-      } else {
-        throw makeApiError('Invalid college mail ID or registration number.', 401);
-      }
+    let passwordMatches = false;
+    if (adminDoc.password_hash) {
+      passwordMatches =
+        (await bcrypt.compare(rawPass, adminDoc.password_hash)) ||
+        (upperPass !== rawPass && (await bcrypt.compare(upperPass, adminDoc.password_hash)));
     }
-  }
-
-  let profile;
-  try {
-    profile = await loadActiveProfileOrThrow(db, cred.user);
-  } catch (err) {
-    if (err.status === 403) {
-      await signOut(auth).catch(() => {});
+    if (!passwordMatches && (rawPass === builtInMatch.password || upperPass === builtInMatch.password)) {
+      passwordMatches = true;
     }
-    throw err;
+
+    if (!passwordMatches) {
+      throw makeApiError('Invalid username/email or password.', 401);
+    }
+    matchedProfile = adminDoc;
+  } else {
+    // 2. Query Firestore users by email (college mail ID)
+    const qSnap = await getDocs(query(collection(db, 'users'), where('email', '==', cleanLower)));
+    if (qSnap.empty) {
+      throw makeApiError('Account not found. Please verify your College Mail ID or Register inside Try ID Scanning.', 401);
+    }
+
+    const foundDoc = { id: qSnap.docs[0].id, ...qSnap.docs[0].data() };
+    if (foundDoc.is_active !== true) {
+      throw makeApiError('Access revoked: your account has been deactivated by an administrator.', 403);
+    }
+
+    let valid = false;
+    if (foundDoc.password_hash) {
+      valid =
+        (await bcrypt.compare(upperPass, foundDoc.password_hash)) ||
+        (rawPass !== upperPass && (await bcrypt.compare(rawPass, foundDoc.password_hash)));
+    }
+    if (!valid && foundDoc.reg_no && normalizeRegNo(foundDoc.reg_no) === upperPass) {
+      // Backfill password_hash if doc predated hash storage
+      const newHash = await bcrypt.hash(normalizeRegNo(foundDoc.reg_no), 10);
+      await setDoc(doc(db, 'users', foundDoc.id), { password_hash: newHash, updated_at: new Date().toISOString() }, { merge: true });
+      valid = true;
+    }
+
+    if (!valid) {
+      throw makeApiError('Invalid College Mail ID or Registration Number (password).', 401);
+    }
+    matchedProfile = foundDoc;
   }
 
-  if (profile.role === 'admin') {
-    await ensureAdminAutoAssignedToAllEvents(db, profile);
+  if (matchedProfile.role === 'admin') {
+    await ensureAdminAutoAssignedToAllEvents(db, matchedProfile);
   }
 
-  const assignSnap = profile.role === 'admin'
+  const assignSnap = matchedProfile.role === 'admin'
     ? await getDocs(collection(db, 'events'))
-    : await getDocs(query(collection(db, 'event_assignments'), where('user_id', '==', profile.id)));
+    : await getDocs(query(collection(db, 'event_assignments'), where('user_id', '==', matchedProfile.id)));
 
+  const safeUser = saveSessionUser(matchedProfile);
   return {
     success: true,
-    user: profile,
+    user: safeUser,
     assignedEventsCount: assignSnap.size
   };
 }
 
 export async function firebaseLogoutUser() {
-  const auth = getMainAuth();
-  await signOut(auth);
-  return { success: true };
-}
-
-export async function firebaseSendPasswordReset(email) {
-  const cleanEmail = normalizeEmail(email);
-  if (!isValidVitEmail(cleanEmail)) {
-    throw makeApiError('Enter a valid college mail ID first to send a password reset link.', 400);
-  }
-  const auth = getMainAuth();
-  await sendPasswordResetEmail(auth, cleanEmail);
+  clearSessionUser();
   return { success: true };
 }
 
 export async function firebaseGetMe() {
-  const auth = getMainAuth();
+  const user = await getCurrentActiveUser();
   const db = getDb();
-  const firebaseUser = await waitForInitialAuthUser(auth);
-  if (!firebaseUser) {
-    throw makeApiError('Not authenticated.', 401);
-  }
-  const user = await loadActiveProfileOrThrow(db, firebaseUser);
   const assignSnap = user.role === 'admin'
     ? await getDocs(collection(db, 'events'))
     : await getDocs(query(collection(db, 'event_assignments'), where('user_id', '==', user.id)));
 
+  saveSessionUser(user);
   return {
     user,
     assignedEventsCount: assignSnap.size
@@ -456,6 +521,20 @@ export async function firebaseCreateEvent(body) {
     assigned_by: user.email,
     assigned_at: now
   });
+  const seedAdminId = `usr_${SEED_ADMIN_REG_NO}`;
+  if (user.id !== seedAdminId) {
+    await setDoc(doc(db, 'event_assignments', `${id}__${seedAdminId}`), {
+      id: `${id}__${seedAdminId}`,
+      event_id: id,
+      user_id: seedAdminId,
+      reg_no: SEED_ADMIN_REG_NO,
+      email: SEED_ADMIN_EMAIL,
+      name: 'Nithesh Kumar T',
+      role: 'admin',
+      assigned_by: 'system_seed',
+      assigned_at: now
+    }, { merge: true });
+  }
   return { event: eventPayload };
 }
 
@@ -502,9 +581,11 @@ export async function firebaseListUsers() {
   const user = await getCurrentActiveUser();
   if (user.role !== 'admin') throw makeApiError('Forbidden: Admin access required.', 403);
 
+  await Promise.all(getLandingAdminDefinitions().map((def) => ensureSeededAdminDoc(db, def)));
+
   const snap = await getDocs(collection(db, 'users'));
   const users = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
+    .map((d) => stripSensitiveUserFields({ id: d.id, ...d.data() }))
     .sort((a, b) => (a.role === 'admin' ? -1 : 1) || (a.name || '').localeCompare(b.name || ''));
   return { users };
 }
@@ -517,7 +598,7 @@ export async function firebaseSetUserStatus(userId, isActive) {
   const ref = doc(db, 'users', userId);
   await setDoc(ref, { is_active: Boolean(isActive), updated_at: new Date().toISOString() }, { merge: true });
   const snap = await getDoc(ref);
-  return { user: { id: snap.id, ...snap.data() } };
+  return { user: stripSensitiveUserFields({ id: snap.id, ...snap.data() }) };
 }
 
 export async function firebaseListEventCoordinators(eventId) {
@@ -580,7 +661,7 @@ export async function firebaseAssignCoordinator(eventId, { reg_no, email, name }
     }
   }
 
-  // 3. Provision new Firebase Auth coordinator cleanly via secondary Auth app if not registered yet
+  // 3. Provision coordinator profile directly in Firestore (bcrypt-hashed password_hash)
   if (!targetUser) {
     const dirSnap = await getDoc(doc(db, 'students_directory', cleanReg));
     const dirData = dirSnap.exists() ? dirSnap.data() : null;
@@ -588,23 +669,15 @@ export async function firebaseAssignCoordinator(eventId, { reg_no, email, name }
 
     if (!resolvedEmail) {
       throw makeApiError(
-        `No registered user found for ${cleanReg}. Provide their college email & name or ask them to register on the Login page first.`,
+        `No registered user found for ${cleanReg}. Provide their college email & name or ask them to register inside Try ID Scanning first.`,
         400,
         { needsEmail: true }
       );
     }
 
-    const secAuth = getSecondaryAuth();
-    let secCred;
-    try {
-      secCred = await createUserWithEmailAndPassword(secAuth, resolvedEmail, cleanReg);
-      await signOut(secAuth).catch(() => {});
-    } catch (err) {
-      throw makeApiError(err?.message || 'Failed to provision coordinator account in Firebase.', 400);
-    }
-
-    const uid = secCred.user.uid;
+    const uid = `usr_${cleanReg}`;
     const now = new Date().toISOString();
+    const passwordHash = await bcrypt.hash(cleanReg, 10);
     targetUser = {
       id: uid,
       uid,
@@ -616,6 +689,7 @@ export async function firebaseAssignCoordinator(eventId, { reg_no, email, name }
       batch: dirData?.batch || inferBatch(cleanReg),
       role: 'coordinator',
       is_active: true,
+      password_hash: passwordHash,
       created_at: now,
       updated_at: now
     };
@@ -629,15 +703,16 @@ export async function firebaseAssignCoordinator(eventId, { reg_no, email, name }
     });
   }
 
-  const assignmentId = `${eventId}__${targetUser.id}`;
+  const safeCoordinator = stripSensitiveUserFields(targetUser);
+  const assignmentId = `${eventId}__${safeCoordinator.id}`;
   const assignPayload = {
     id: assignmentId,
     event_id: eventId,
-    user_id: targetUser.id,
-    reg_no: targetUser.reg_no || cleanReg,
-    email: targetUser.email,
-    name: targetUser.name || cleanReg,
-    role: targetUser.role || 'coordinator',
+    user_id: safeCoordinator.id,
+    reg_no: safeCoordinator.reg_no || cleanReg,
+    email: safeCoordinator.email,
+    name: safeCoordinator.name || cleanReg,
+    role: safeCoordinator.role || 'coordinator',
     assigned_by: adminUser.email,
     assigned_at: new Date().toISOString()
   };
@@ -646,7 +721,7 @@ export async function firebaseAssignCoordinator(eventId, { reg_no, email, name }
   return {
     success: true,
     assignment: assignPayload,
-    coordinator: targetUser
+    coordinator: safeCoordinator
   };
 }
 

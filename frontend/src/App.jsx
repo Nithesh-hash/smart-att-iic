@@ -25,6 +25,7 @@ import QuickSegregation from './components/QuickSegregation';
 import AdminPanel from './components/admin/AdminPanel';
 import StudentPortal from './components/student/StudentPortal';
 import EventScannerPortal from './components/scanner/EventScannerPortal';
+import ScannerAuthScreen from './components/scanner/ScannerAuthScreen';
 import ErrorBoundary from './components/ErrorBoundary';
 import { getCurrentSession, logoutSession } from './services/apiClient';
 
@@ -281,16 +282,28 @@ export default function App() {
         </ErrorBoundary>
       ) : (
         <>
-          {/* 2. Credential Login Screen (Admin or Try ID Scanning — No OTP) */}
-          {!currentUser && (
-            <LoginModal
-              loginIntent={portalMode === 'scanner' ? 'scanner' : 'admin'}
+          {/* 2. Scanner Auth vs Clean Admin Login Screen */}
+          {!currentUser && portalMode === 'scanner' && (
+            <ScannerAuthScreen
               onLoginSuccess={handleLoginSuccess}
-              onCancelScannerIntent={() => {
+              onBackToMainLogin={() => {
                 setPortalMode('admin');
                 sessionStorage.setItem('smart_att_portal_mode', 'admin');
                 try {
                   window.history.pushState({}, '', '/');
+                } catch (e) {}
+              }}
+            />
+          )}
+
+          {!currentUser && portalMode !== 'scanner' && (
+            <LoginModal
+              onLoginSuccess={handleLoginSuccess}
+              onSwitchToScanner={() => {
+                setPortalMode('scanner');
+                sessionStorage.setItem('smart_att_portal_mode', 'scanner');
+                try {
+                  window.history.pushState({}, '', '/scanner');
                 } catch (e) {}
               }}
               onSwitchToStudent={() => {
