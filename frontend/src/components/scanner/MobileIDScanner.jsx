@@ -299,9 +299,9 @@ export default function MobileIDScanner({
             ? `${res.record.studentName} • `
             : '';
           setRecentScanFeedback({
-            type: 'success',
-            text: `Marked Present: ${clean}`,
-            sub: `${nameSub}${res.record?.attendanceDate || ''} ${res.record?.attendanceTime || ''}`.trim() || 'Manual Entry Recorded'
+            type: 'duplicate',
+            text: `Manual Entry Noted: ${clean}`,
+            sub: `${nameSub}Logged separately for future Admin verification`
           });
           setTimeout(() => setRecentScanFeedback(null), 2600);
         }
@@ -345,9 +345,9 @@ export default function MobileIDScanner({
         setShowOverrideInput(false);
         setOverrideRegInput('');
         setRecentScanFeedback({
-          type: 'success',
-          text: `OD Granted Manually: ${clean}`,
-          sub: `${res.record?.attendanceDate || ''} ${res.record?.attendanceTime || ''}`.trim() || 'Recorded'
+          type: 'duplicate',
+          text: `Manual OD Noted: ${clean}`,
+          sub: 'Noted separately — Pending future Admin verification'
         });
         setTimeout(() => {
           isProcessingRef.current = false;
@@ -547,8 +547,27 @@ export default function MobileIDScanner({
             </div>
 
             <p className="manual-modal-sub">
-              If the student's ID card barcode is scratched or smudged, type their 9-character VIT registration number below:
+              If the student&apos;s Reg. No is not scanning or not listed, type their 9-character VIT registration number below:
             </p>
+
+            <div style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 8,
+              background: '#fffbeb',
+              border: '1px solid #fcd34d',
+              borderRadius: 8,
+              padding: '10px 12px',
+              marginBottom: 14,
+              fontSize: 12.5,
+              color: '#92400e',
+              lineHeight: 1.45
+            }}>
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2, color: '#d97706' }} />
+              <span>
+                <strong>Verification Disclaimer:</strong> Manual entries are noted separately (with your coordinator ID &amp; timestamp) so they will be verified by Admin in the future.
+              </span>
+            </div>
 
             <form onSubmit={handleManualSubmit} className="manual-entry-form">
               <div className="manual-input-wrapper">
@@ -645,6 +664,25 @@ export default function MobileIDScanner({
               <p className="unregistered-msg-sub">
                 Choose whether to decline this entry or provide On-Duty (OD) manually by entering their registration number.
               </p>
+            </div>
+
+            <div style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 8,
+              background: '#fffbeb',
+              border: '1px solid #fcd34d',
+              borderRadius: 8,
+              padding: '10px 12px',
+              marginTop: 12,
+              fontSize: 12.5,
+              color: '#92400e',
+              lineHeight: 1.45
+            }}>
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2, color: '#d97706' }} />
+              <span>
+                <strong>Verification Disclaimer:</strong> Manual entries / OD grants are noted separately from verified barcode scans for future Admin verification.
+              </span>
             </div>
 
             {!showOverrideInput ? (

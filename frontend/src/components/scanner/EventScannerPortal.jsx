@@ -52,7 +52,8 @@ const SESSION_STAGES = {
   SUMMARY: 'SUMMARY'
 };
 
-export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmin }) {
+export default function EventScannerPortal({ currentUser, onLogout }) {
+  const isAdmin = currentUser?.role === 'admin';
   const [stage, setStage] = useState(SESSION_STAGES.SELECT_EVENT);
   const [events, setEvents] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -221,20 +222,10 @@ export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmi
       <header className="scanner-standalone-header">
         <div className="scanner-topbar-nav">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {onBackToAdmin && (
-              <button
-                type="button"
-                className="btn-back-to-login-pill"
-                onClick={onBackToAdmin}
-              >
-                <ArrowLeft size={15} />
-                <span>Admin Portal</span>
-              </button>
-            )}
             <span className="scanner-no-auth-pill">
               <ShieldCheck size={14} />
               <span>
-                {currentUser?.name || currentUser?.email} • {currentUser?.role === 'admin' ? 'Admin' : 'Coordinator'}
+                {currentUser?.name || currentUser?.email} • {isAdmin ? 'Admin' : 'Coordinator'}
               </span>
             </span>
           </div>
@@ -483,18 +474,29 @@ export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmi
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                <label htmlFor="scanner-session-input" style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                  Session:
-                </label>
-                <input
-                  id="scanner-session-input"
-                  type="text"
-                  className="exact-form-input"
-                  style={{ height: 32, width: 220, fontSize: 12.5, padding: '4px 10px' }}
-                  value={sessionLabel}
-                  onChange={(e) => setSessionLabel(e.target.value)}
-                  placeholder="e.g. Morning Session / 9:00 AM - 12:00 PM"
-                />
+                <span style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Clock size={13} />
+                  <span>Timing / Session:</span>
+                </span>
+                {isAdmin ? (
+                  <input
+                    id="scanner-session-input"
+                    type="text"
+                    className="exact-form-input"
+                    style={{ height: 32, width: 220, fontSize: 12.5, padding: '4px 10px' }}
+                    value={sessionLabel}
+                    onChange={(e) => setSessionLabel(e.target.value)}
+                    placeholder="e.g. Morning Session / 9:00 AM - 12:00 PM"
+                  />
+                ) : (
+                  <span
+                    className="meta-tag"
+                    style={{ background: '#f5f3ff', color: '#190059', border: '1px solid #ddd6fe', fontWeight: 600 }}
+                    title="Event timing can only be edited by an Admin"
+                  >
+                    {sessionLabel || 'Main Session'}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -503,7 +505,7 @@ export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmi
                 type="button"
                 className="btn-student-list-above"
                 onClick={() => setIsRosterModalOpen(true)}
-                title="Upload, view, or delete registered students"
+                title={isAdmin ? 'Upload, view, or delete registered students' : 'View registered students and Onspot status (Admin controls edits)'}
               >
                 <Users size={16} />
                 <span>
@@ -530,6 +532,7 @@ export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmi
             <RosterManagerModal
               event={selectedEvent}
               roster={eventRoster}
+              isAdmin={isAdmin}
               onRosterUpdated={(updated) => setEventRoster(updated)}
               onClose={() => setIsRosterModalOpen(false)}
             />
@@ -549,6 +552,7 @@ export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmi
                 selectedEvent={selectedEvent}
                 attendanceRecords={attendanceRecords}
                 eventRoster={eventRoster}
+                isAdmin={isAdmin}
                 onFinishSession={handleFinishScanning}
               />
             </div>
@@ -624,6 +628,16 @@ export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmi
                 <span className="lb-label">Registered - Didn&apos;t Attend</span>
                 <span className="lb-val">{summaryBreakdown.counts.registeredAbsent}</span>
               </button>
+              {summaryBreakdown.counts.manualEntries > 0 && (
+                <button
+                  type="button"
+                  className="live-breakdown-pill pill-amber"
+                  onClick={() => setSummaryBreakdownTab('manualEntries')}
+                >
+                  <span className="lb-label">Manual Entries (Verify)</span>
+                  <span className="lb-val">{summaryBreakdown.counts.manualEntries}</span>
+                </button>
+              )}
             </div>
 
             {summaryBreakdownTab && (

@@ -128,6 +128,7 @@ router.get('/attendance.xlsx', requireAuth, async (req, res) => {
     headerRow.commit();
 
     const CHUNK_SIZE = 500;
+    const manualRows = [];
     for (let i = 0; i < filtered.length; i += CHUNK_SIZE) {
       const chunk = filtered.slice(i, i + CHUNK_SIZE);
       for (const r of chunk) {
@@ -139,6 +140,19 @@ router.get('/attendance.xlsx', requireAuth, async (req, res) => {
           ? `${r.school || 'VIT'} / ${r.department}`
           : r.school || r.branch || 'VIT';
 
+        const isManual =
+          Boolean(r.is_manual_entry) ||
+          Boolean(r.isManualOverride) ||
+          String(r.source || r.method || '').toLowerCase().includes('manual');
+
+        let statusText = r.is_unknown_student ? 'Unlisted' : (r.status || 'Present');
+        if (isManual) {
+          statusText = r.is_unknown_student
+            ? 'Manual Entry - Unlisted (Pending Verification)'
+            : 'Manual Entry (Pending Verification)';
+          manualRows.push({ r, scannedBy });
+        }
+
         const row = worksheet.addRow({
           timestamp: sanitizeExcelCell(r.scanned_at || r.scannedAt || `${r.attendanceDate || ''} ${r.attendanceTime || ''}`.trim()),
           eventName: sanitizeExcelCell(r.event_name || r.eventName || ''),
@@ -147,10 +161,41 @@ router.get('/attendance.xlsx', requireAuth, async (req, res) => {
           name: sanitizeExcelCell(r.studentName || ''),
           schoolDept: sanitizeExcelCell(schoolDept),
           batch: sanitizeExcelCell(r.batch || ''),
-          status: sanitizeExcelCell(r.is_unknown_student ? 'Unlisted' : (r.status || 'Present')),
+          status: sanitizeExcelCell(statusText),
           scannedBy: sanitizeExcelCell(scannedBy)
         });
         row.commit();
+      }
+    }
+
+    if (manualRows.length > 0) {
+      const manualWs = workbook.addWorksheet('Manual Entries (Verification)');
+      manualWs.columns = [
+        { header: 'Timestamp', key: 'timestamp', width: 24 },
+        { header: 'Event Name', key: 'eventName', width: 34 },
+        { header: 'Session', key: 'session', width: 22 },
+        { header: 'Student ID / Reg No', key: 'regNo', width: 18 },
+        { header: 'Name', key: 'name', width: 26 },
+        { header: 'Entry Method', key: 'entryMethod', width: 24 },
+        { header: 'Verification Status', key: 'verificationStatus', width: 24 },
+        { header: 'Entered By', key: 'scannedBy', width: 28 }
+      ];
+      const mHeader = manualWs.getRow(1);
+      mHeader.font = { name: 'Calibri', size: 11, bold: true };
+      mHeader.commit();
+
+      for (const { r, scannedBy } of manualRows) {
+        const mRow = manualWs.addRow({
+          timestamp: sanitizeExcelCell(r.scanned_at || r.scannedAt || `${r.attendanceDate || ''} ${r.attendanceTime || ''}`.trim()),
+          eventName: sanitizeExcelCell(r.event_name || r.eventName || ''),
+          session: sanitizeExcelCell(r.session || 'Main Session'),
+          regNo: sanitizeExcelCell(r.reg_no || r.regNo || r.student_id || ''),
+          name: sanitizeExcelCell(r.studentName || ''),
+          entryMethod: sanitizeExcelCell(r.source || r.method || 'Manual Entry'),
+          verificationStatus: sanitizeExcelCell(r.verification_status || 'Pending Verification'),
+          scannedBy: sanitizeExcelCell(scannedBy)
+        });
+        mRow.commit();
       }
     }
 

@@ -177,6 +177,48 @@ async function runTests() {
     });
     assert.strictEqual(unauthCreateEv.status, 403);
 
+    const unauthEditTiming = await httpReq(baseUrl, '/api/events/ev_inno_1', {
+      method: 'PATCH',
+      cookie: coordCookie,
+      body: { eventName: 'Hacked Timing' }
+    });
+    assert.strictEqual(unauthEditTiming.status, 403, 'Coordinators cannot edit event timings');
+
+    const unauthToggleOnspot = await httpReq(baseUrl, '/api/scanner/events/ev_inno_1/onspot', {
+      method: 'PATCH',
+      cookie: coordCookie,
+      body: { onspotMode: true }
+    });
+    assert.strictEqual(unauthToggleOnspot.status, 403, 'Coordinators cannot toggle Onspot mode');
+
+    const unauthDeleteRoster = await httpReq(baseUrl, '/api/scanner/events/ev_inno_1/roster', {
+      method: 'DELETE',
+      cookie: coordCookie
+    });
+    assert.strictEqual(unauthDeleteRoster.status, 403, 'Coordinators cannot delete registered student list');
+
+    const unauthPutRoster = await httpReq(baseUrl, '/api/scanner/events/ev_inno_1/roster', {
+      method: 'PUT',
+      cookie: coordCookie,
+      body: { students: [] }
+    });
+    assert.strictEqual(unauthPutRoster.status, 403, 'Coordinators cannot modify/delete roster students');
+
+    const manualScanRes = await httpReq(baseUrl, '/api/scanner/events/ev_inno_1/scan', {
+      method: 'POST',
+      cookie: coordCookie,
+      body: { regNo: '24MIS0399', source: 'Manual Entry', isManualEntry: true }
+    });
+    assert.strictEqual(manualScanRes.status, 200);
+    assert.strictEqual(manualScanRes.json.record.is_manual_entry, true);
+    assert.strictEqual(manualScanRes.json.record.verification_status, 'Pending Verification');
+
+    const unauthDelScan = await httpReq(baseUrl, '/api/scanner/events/ev_inno_1/attendance/ev_inno_1__24MIS0399', {
+      method: 'DELETE',
+      cookie: coordCookie
+    });
+    assert.strictEqual(unauthDelScan.status, 403, 'Coordinators cannot delete scanned attendance records');
+
     // 8. Instant revocation via is_active = false
     const revokeRes = await httpReq(baseUrl, `/api/users/${coordId}/status`, {
       method: 'PATCH',

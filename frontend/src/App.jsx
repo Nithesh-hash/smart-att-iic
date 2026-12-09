@@ -271,13 +271,6 @@ export default function App() {
           <EventScannerPortal
             currentUser={currentUser}
             onLogout={handleLogout}
-            onBackToAdmin={currentUser.role === 'admin' ? () => {
-              setPortalMode('admin');
-              sessionStorage.setItem('smart_att_portal_mode', 'admin');
-              try {
-                window.history.pushState({}, '', '/');
-              } catch (e) {}
-            } : null}
           />
         </ErrorBoundary>
       ) : (

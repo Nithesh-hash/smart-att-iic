@@ -13,6 +13,7 @@ import {
   UserCheck,
   UserPlus,
   UserX,
+  Edit3,
   Search,
   Download,
   X
@@ -26,7 +27,8 @@ const TABS = [
   { id: 'registeredAttended', label: 'Registered Attended', icon: UserCheck },
   { id: 'onspotAttended', label: 'Onspot Attended', icon: UserPlus },
   { id: 'registeredAbsent', label: "Didn't Attend", icon: UserX },
-  { id: 'registeredList', label: 'All Registered', icon: Users }
+  { id: 'registeredList', label: 'All Registered', icon: Users },
+  { id: 'manualEntries', label: 'Manual Entries (Verify)', icon: Edit3 }
 ];
 
 export default function AttendanceBreakdownModal({
@@ -68,8 +70,9 @@ export default function AttendanceBreakdownModal({
     }
   };
 
-  const showScanCols = activeTab === 'registeredAttended' || activeTab === 'onspotAttended';
+  const showScanCols = activeTab === 'registeredAttended' || activeTab === 'onspotAttended' || activeTab === 'manualEntries';
   const showStatusCol = activeTab === 'registeredList';
+  const showManualCols = activeTab === 'manualEntries';
 
   return (
     <div className="manual-entry-modal-backdrop" onClick={onClose}>
@@ -195,6 +198,19 @@ export default function AttendanceBreakdownModal({
 
         {/* List Table */}
         <div className="roster-modal-table-wrap">
+          {showManualCols && (
+            <div style={{
+              background: '#fffbeb',
+              border: '1px solid #fcd34d',
+              borderRadius: 8,
+              padding: '8px 12px',
+              marginBottom: 10,
+              fontSize: 12.5,
+              color: '#92400e'
+            }}>
+              Manual entries are noted separately below for future Admin verification.
+            </div>
+          )}
           {currentList.length > 0 ? (
             <table className="exact-admin-table roster-modal-table">
               <thead>
@@ -202,7 +218,9 @@ export default function AttendanceBreakdownModal({
                   <th style={{ width: '44px' }}>#</th>
                   <th>Reg. No</th>
                   <th>Student Name</th>
-                  <th>Email ID</th>
+                  {!showManualCols && <th>Email ID</th>}
+                  {showManualCols && <th>Entry / Verification</th>}
+                  {showManualCols && <th>Entered By</th>}
                   {showStatusCol && <th>Status</th>}
                   {showScanCols && <th>Scan Time</th>}
                 </tr>
@@ -215,7 +233,18 @@ export default function AttendanceBreakdownModal({
                       <span className="reg-badge-purple">{stu.regNo}</span>
                     </td>
                     <td style={{ fontWeight: 600, color: '#111827' }}>{stu.name || 'VIT Student'}</td>
-                    <td style={{ color: '#4b5563', fontSize: 12.5 }}>{stu.email || '—'}</td>
+                    {!showManualCols && <td style={{ color: '#4b5563', fontSize: 12.5 }}>{stu.email || '—'}</td>}
+                    {showManualCols && (
+                      <td style={{ fontSize: 12 }}>
+                        <span className="breakdown-status-badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}>
+                          {stu.verificationStatus || 'Pending Verification'}
+                        </span>
+                        <div style={{ color: '#6b7280', marginTop: 2 }}>{stu.method || 'Manual Entry'}</div>
+                      </td>
+                    )}
+                    {showManualCols && (
+                      <td style={{ fontSize: 12.5, color: '#374151', fontWeight: 600 }}>{stu.recordedBy || 'Coordinator'}</td>
+                    )}
                     {showStatusCol && (
                       <td>
                         <span className={`breakdown-status-badge ${stu.attended ? 'st-attended' : 'st-absent'}`}>

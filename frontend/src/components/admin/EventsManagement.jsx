@@ -442,6 +442,7 @@ export default function EventsManagement() {
         <RosterManagerModal
           event={managingRosterEvent}
           roster={rosterMap[managingRosterEvent.id] || null}
+          isAdmin={true}
           onRosterUpdated={(updated) => {
             setRosterMap(prev => {
               const next = { ...prev };

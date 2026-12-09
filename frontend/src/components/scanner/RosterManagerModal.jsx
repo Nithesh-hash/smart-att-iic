@@ -13,7 +13,8 @@ import {
   X,
   FileSpreadsheet,
   AlertCircle,
-  UserCheck
+  UserCheck,
+  Lock
 } from 'lucide-react';
 import {
   parseEventRosterExcel,
@@ -26,6 +27,7 @@ import {
 export default function RosterManagerModal({
   event,
   roster,
+  isAdmin = false,
   onRosterUpdated,
   onClose
 }) {
@@ -55,6 +57,7 @@ export default function RosterManagerModal({
   }, [studentsList, searchQuery]);
 
   const handleUploadNew = async (e) => {
+    if (!isAdmin) return;
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !event?.id) return;
@@ -81,7 +84,7 @@ export default function RosterManagerModal({
   };
 
   const handleDeleteOne = async (student) => {
-    if (!event?.id || !student?.regNo) return;
+    if (!isAdmin || !event?.id || !student?.regNo) return;
     setIsBusy(true);
     setStatusMsg(null);
     try {
@@ -102,7 +105,7 @@ export default function RosterManagerModal({
   };
 
   const handleToggleOnspot = async () => {
-    if (!event?.id || isBusy) return;
+    if (!isAdmin || !event?.id || isBusy) return;
     setIsBusy(true);
     setStatusMsg(null);
     setConfirmClearAll(false);
@@ -127,7 +130,7 @@ export default function RosterManagerModal({
   };
 
   const handleDeleteAll = async () => {
-    if (!event?.id) return;
+    if (!isAdmin || !event?.id) return;
     setIsBusy(true);
     setStatusMsg(null);
     try {
@@ -159,7 +162,9 @@ export default function RosterManagerModal({
           <div className="modal-title-left">
             <Users size={20} className="modal-icon-purple" />
             <div>
-              <h4 className="modal-title-text">Manage Registered Students</h4>
+              <h4 className="modal-title-text">
+                {isAdmin ? 'Manage Registered Students' : 'Registered Student List (View Only)'}
+              </h4>
               <p className="roster-modal-event-sub">
                 {event?.eventName || 'Event'}
                 {roster?.filename ? ` • ${roster.filename}` : ''}
@@ -176,7 +181,7 @@ export default function RosterManagerModal({
           </button>
         </div>
 
-        {/* Onspot Mode Toggle Bar */}
+        {/* Onspot Mode Toggle Bar (Admin Only) */}
         <div className={`onspot-toggle-card ${isOnspot ? 'is-active' : ''}`}>
           <div className="onspot-toggle-info">
             <div className="onspot-toggle-title-row">
@@ -184,24 +189,55 @@ export default function RosterManagerModal({
               <span className={`onspot-state-pill ${isOnspot ? 'pill-on' : 'pill-off'}`}>
                 {isOnspot ? 'ON' : 'OFF'}
               </span>
+              {!isAdmin && (
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: '#6b7280',
+                  background: '#f3f4f6',
+                  padding: '2px 8px',
+                  borderRadius: 999
+                }}>
+                  <Lock size={11} /> Admin Only
+                </span>
+              )}
             </div>
             <p className="onspot-toggle-desc">
               {isOnspot
                 ? 'Active — Scan any student ID card directly without verifying or uploading an Excel list.'
                 : 'Off — Scans are verified against the uploaded Excel student list below.'}
+              {!isAdmin && ' (Only Admins can switch Onspot mode or delete students.)'}
             </p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isOnspot}
-            aria-label="Toggle Onspot mode"
-            className={`onspot-toggle-switch ${isOnspot ? 'is-on' : ''}`}
-            disabled={isBusy}
-            onClick={handleToggleOnspot}
-          >
-            <span className="onspot-toggle-thumb" />
-          </button>
+          {isAdmin ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isOnspot}
+              aria-label="Toggle Onspot mode"
+              className={`onspot-toggle-switch ${isOnspot ? 'is-on' : ''}`}
+              disabled={isBusy}
+              onClick={handleToggleOnspot}
+            >
+              <span className="onspot-toggle-thumb" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isOnspot}
+              aria-label="Onspot mode managed by Admin"
+              className={`onspot-toggle-switch ${isOnspot ? 'is-on' : ''}`}
+              disabled={true}
+              style={{ opacity: 0.55, cursor: 'not-allowed' }}
+              title="Only Admins can switch Onspot ON or OFF"
+            >
+              <span className="onspot-toggle-thumb" />
+            </button>
+          )}
         </div>
 
         {/* Status Message */}
@@ -256,36 +292,38 @@ export default function RosterManagerModal({
                 )}
               </div>
 
-              <div className="roster-modal-btns">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  style={{ display: 'none' }}
-                  onChange={handleUploadNew}
-                />
-                <button
-                  type="button"
-                  className="btn-upload-roster-purple"
-                  disabled={isBusy}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={14} />
-                  <span>{studentsList.length > 0 ? 'Upload New Excel' : 'Upload Excel'}</span>
-                </button>
-
-                {studentsList.length > 0 && !confirmClearAll && (
+              {isAdmin && (
+                <div className="roster-modal-btns">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    style={{ display: 'none' }}
+                    onChange={handleUploadNew}
+                  />
                   <button
                     type="button"
-                    className="btn-clear-roster-outline"
+                    className="btn-upload-roster-purple"
                     disabled={isBusy}
-                    onClick={() => setConfirmClearAll(true)}
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <Trash2 size={14} />
-                    <span>Delete All</span>
+                    <Upload size={14} />
+                    <span>{studentsList.length > 0 ? 'Upload New Excel' : 'Upload Excel'}</span>
                   </button>
-                )}
-              </div>
+
+                  {studentsList.length > 0 && !confirmClearAll && (
+                    <button
+                      type="button"
+                      className="btn-clear-roster-outline"
+                      disabled={isBusy}
+                      onClick={() => setConfirmClearAll(true)}
+                    >
+                      <Trash2 size={14} />
+                      <span>Delete All</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Delete All Confirmation Bar */}
@@ -325,7 +363,7 @@ export default function RosterManagerModal({
                       <th>Reg. No</th>
                       <th>Student Name</th>
                       <th>Email ID</th>
-                      <th style={{ width: '70px', textAlign: 'center' }}>Delete</th>
+                      {isAdmin && <th style={{ width: '70px', textAlign: 'center' }}>Delete</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -338,22 +376,24 @@ export default function RosterManagerModal({
                           </td>
                           <td style={{ fontWeight: 600, color: '#111827' }}>{stu.name || 'VIT Student'}</td>
                           <td style={{ color: '#4b5563', fontSize: 12.5 }}>{stu.email || '—'}</td>
-                          <td style={{ textAlign: 'center' }}>
-                            <button
-                              type="button"
-                              className="btn-delete-row-att"
-                              disabled={isBusy}
-                              onClick={() => handleDeleteOne(stu)}
-                              title={`Remove ${stu.regNo}`}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </td>
+                          {isAdmin && (
+                            <td style={{ textAlign: 'center' }}>
+                              <button
+                                type="button"
+                                className="btn-delete-row-att"
+                                disabled={isBusy}
+                                onClick={() => handleDeleteOne(stu)}
+                                title={`Remove ${stu.regNo}`}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={5} style={{ textAlign: 'center', padding: 28, color: '#6b7280' }}>
+                        <td colSpan={isAdmin ? 5 : 4} style={{ textAlign: 'center', padding: 28, color: '#6b7280' }}>
                           No matching students found for "{searchQuery}".
                         </td>
                       </tr>
@@ -365,7 +405,9 @@ export default function RosterManagerModal({
                   <FileSpreadsheet size={38} color="#9ca3af" style={{ marginBottom: 10 }} />
                   <h5>No Registered Student Excel Uploaded</h5>
                   <p>
-                    Click <strong>Upload Excel</strong> above to add a sheet containing Registration Number, Name, and Email ID, or toggle <strong>Onspot</strong> ON to scan any ID card.
+                    {isAdmin
+                      ? <>Click <strong>Upload Excel</strong> above to add a sheet containing Registration Number, Name, and Email ID, or toggle <strong>Onspot</strong> ON to scan any ID card.</>
+                      : 'Ask an Admin to upload the registered participant Excel list or switch Onspot mode ON.'}
                   </p>
                 </div>
               )}

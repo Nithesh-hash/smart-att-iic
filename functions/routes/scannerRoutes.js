@@ -13,7 +13,7 @@ const {
   isValidVitRegNo,
   extractRegNoFromText
 } = require('../auth/password');
-const { requireAuth, requireEventAccess } = require('../auth/middleware');
+const { requireAuth, requireAdmin, requireEventAccess } = require('../auth/middleware');
 const defaultSchoolsConfig = require('../config/schools.json');
 
 const router = express.Router();
@@ -62,6 +62,11 @@ async function processSingleScan(db, { eventId, eventData, reqUser, body }) {
 
   const bypassRosterCheck = Boolean(body?.bypassRosterCheck);
   const source = String(body?.source || body?.method || 'Mobile Barcode Scanner').trim();
+  const isManualEntry =
+    Boolean(body?.isManualEntry) ||
+    bypassRosterCheck ||
+    source.toLowerCase().includes('manual');
+  const verificationStatus = isManualEntry ? 'Pending Verification' : 'Verified Scan';
   const sessionLabel = String(
     body?.session ||
       (eventData?.days?.[0]?.startTime
@@ -134,6 +139,9 @@ async function processSingleScan(db, { eventId, eventData, reqUser, body }) {
     is_unknown_student: isUnknownStudent,
     source,
     method: source,
+    is_manual_entry: isManualEntry,
+    entry_type: isManualEntry ? 'Manual Entry' : 'ID Card Barcode',
+    verification_status: verificationStatus,
     isManualOverride: Boolean(bypassRosterCheck),
     scanned_by_user_id: reqUser.id,
     scanned_by_email: reqUser.email,
@@ -354,7 +362,7 @@ router.post('/events/:eventId/scan-batch', requireAuth, requireEventAccess(), as
 /**
  * DELETE /api/scanner/events/:eventId/attendance/:recordId
  */
-router.delete('/events/:eventId/attendance/:recordId', requireAuth, requireEventAccess(), async (req, res) => {
+router.delete('/events/:eventId/attendance/:recordId', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { eventId, recordId } = req.params;
     const db = getDb();
@@ -374,7 +382,7 @@ router.delete('/events/:eventId/attendance/:recordId', requireAuth, requireEvent
 /**
  * Roster & Onspot controls (event-scoped)
  */
-router.put('/events/:eventId/roster', requireAuth, requireEventAccess(), async (req, res) => {
+router.put('/events/:eventId/roster', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { eventId } = req.params;
     const students = Array.isArray(req.body?.students) ? req.body.students : [];
@@ -416,7 +424,7 @@ router.put('/events/:eventId/roster', requireAuth, requireEventAccess(), async (
   }
 });
 
-router.patch('/events/:eventId/onspot', requireAuth, requireEventAccess(), async (req, res) => {
+router.patch('/events/:eventId/onspot', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { eventId } = req.params;
     const onspotMode = Boolean(req.body?.onspotMode);
@@ -443,7 +451,7 @@ router.patch('/events/:eventId/onspot', requireAuth, requireEventAccess(), async
   }
 });
 
-router.delete('/events/:eventId/roster', requireAuth, requireEventAccess(), async (req, res) => {
+router.delete('/events/:eventId/roster', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { eventId } = req.params;
     const db = getDb();

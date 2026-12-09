@@ -41,6 +41,7 @@ export default function LiveAttendanceDashboard({
   selectedEvent,
   attendanceRecords = [],
   eventRoster = null,
+  isAdmin = false,
   onFinishSession,
   onRefresh
 }) {
@@ -87,7 +88,7 @@ export default function LiveAttendanceDashboard({
   };
 
   const handleDeleteConfirm = async () => {
-    if (!deleteCandidate) return;
+    if (!isAdmin || !deleteCandidate) return;
     try {
       await deleteAttendanceRecord(deleteCandidate.id, selectedEvent.id);
       setDeleteCandidate(null);
@@ -184,6 +185,16 @@ export default function LiveAttendanceDashboard({
           <span className="lb-label">Registered - Didn&apos;t Attend</span>
           <span className="lb-val">{breakdown.counts.registeredAbsent}</span>
         </button>
+        {breakdown.counts.manualEntries > 0 && (
+          <button
+            type="button"
+            className="live-breakdown-pill pill-amber"
+            onClick={() => setBreakdownTab('manualEntries')}
+          >
+            <span className="lb-label">Manual Entries (Verify)</span>
+            <span className="lb-val">{breakdown.counts.manualEntries}</span>
+          </button>
+        )}
       </div>
 
       {/* Table Section Card */}
@@ -240,12 +251,17 @@ export default function LiveAttendanceDashboard({
                 <th>Reg. No</th>
                 <th>Date</th>
                 <th>Time</th>
-                <th style={{ width: '58px', textAlign: 'center' }}>Action</th>
+                {isAdmin && <th style={{ width: '58px', textAlign: 'center' }}>Action</th>}
               </tr>
             </thead>
             <tbody>
               {filteredRecords.length > 0 ? (
-                filteredRecords.map((item, idx) => (
+                filteredRecords.map((item, idx) => {
+                  const isManual =
+                    Boolean(item.is_manual_entry) ||
+                    Boolean(item.isManualOverride) ||
+                    String(item.source || item.method || '').toLowerCase().includes('manual');
+                  return (
                   <tr key={item.id || item.regNo} className="live-scan-row">
                     <td className="cell-rank">{idx + 1}</td>
                     <td className="cell-regno">
@@ -253,6 +269,15 @@ export default function LiveAttendanceDashboard({
                         <span className="reg-badge-purple">{item.regNo || item.reg_no}</span>
                         {item.is_unknown_student && (
                           <span className="breakdown-status-badge st-absent">Unlisted</span>
+                        )}
+                        {isManual && (
+                          <span
+                            className="breakdown-status-badge"
+                            style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}
+                            title="Manual entry noted separately for future verification"
+                          >
+                            Manual Entry • Verify
+                          </span>
                         )}
                         {item.pendingSync && (
                           <span className="breakdown-status-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>Queued</span>
@@ -264,21 +289,24 @@ export default function LiveAttendanceDashboard({
                     </td>
                     <td className="cell-date">{formatRecordDate(item)}</td>
                     <td className="cell-time">{item.attendanceTime || 'Just now'}</td>
-                    <td className="cell-action" style={{ textAlign: 'center' }}>
-                      <button
-                        type="button"
-                        className="btn-delete-row-att"
-                        onClick={() => setDeleteCandidate(item)}
-                        title="Remove attendance record"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
+                    {isAdmin && (
+                      <td className="cell-action" style={{ textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn-delete-row-att"
+                          onClick={() => setDeleteCandidate(item)}
+                          title="Remove attendance record"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    )}
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan={5} className="empty-table-cell">
+                  <td colSpan={isAdmin ? 5 : 4} className="empty-table-cell">
                     <div className="empty-scans-state">
                       <User size={32} className="empty-sparkle-icon" />
                       <p className="empty-state-title">
@@ -298,8 +326,8 @@ export default function LiveAttendanceDashboard({
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
-      {deleteCandidate && (
+      {/* Delete Confirmation Modal (Admin Only) */}
+      {isAdmin && deleteCandidate && (
         <div className="manual-entry-modal-backdrop">
           <div className="manual-entry-modal-content" style={{ maxWidth: '420px' }}>
             <h4 style={{ color: '#991b1b', marginBottom: '8px', fontSize: '16px', fontWeight: 'bold' }}>

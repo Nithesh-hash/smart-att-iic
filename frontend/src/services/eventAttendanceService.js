@@ -424,6 +424,9 @@ export async function recordStudentAttendance({
   }
 
   const clientScanId = `cs_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const isManualEntry =
+    Boolean(bypassRosterCheck) ||
+    String(method || '').toLowerCase().includes('manual');
 
   try {
     const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(event.id)}/scan`, {
@@ -433,6 +436,7 @@ export async function recordStudentAttendance({
         source: method,
         method,
         session,
+        isManualEntry,
         bypassRosterCheck: Boolean(bypassRosterCheck),
         client_scan_id: clientScanId
       }
@@ -509,6 +513,8 @@ export async function recordStudentAttendance({
       status: 'Present',
       method,
       source: method,
+      is_manual_entry: isManualEntry,
+      verification_status: isManualEntry ? 'Pending Verification' : 'Verified Scan',
       pendingSync: true,
       recordedBy
     };
@@ -520,6 +526,7 @@ export async function recordStudentAttendance({
       session,
       source: method,
       method,
+      isManualEntry,
       bypassRosterCheck: Boolean(bypassRosterCheck)
     });
 
@@ -1064,7 +1071,27 @@ export function computeEventAttendanceBreakdown(roster, attendanceRecords = []) 
   });
 
   const onspotAttended = [];
+  const manualEntries = [];
   attendedMap.forEach((rec, regNo) => {
+    const isManual =
+      Boolean(rec.is_manual_entry) ||
+      Boolean(rec.isManualOverride) ||
+      String(rec.source || rec.method || '').toLowerCase().includes('manual');
+
+    if (isManual) {
+      manualEntries.push({
+        regNo,
+        name: rec.studentName && rec.studentName !== 'VIT Student' ? rec.studentName : (registeredMap.get(regNo)?.name || 'VIT Student'),
+        email: rec.studentEmail || registeredMap.get(regNo)?.email || '',
+        attendanceDate: rec.attendanceDate || '',
+        attendanceTime: rec.attendanceTime || '',
+        method: rec.source || rec.method || 'Manual Entry',
+        recordedBy: rec.scanned_by_name || rec.recordedBy || 'Coordinator',
+        verificationStatus: rec.verification_status || 'Pending Verification',
+        isManualOverride: Boolean(rec.isManualOverride)
+      });
+    }
+
     if (!registeredMap.has(regNo)) {
       onspotAttended.push({
         regNo,
@@ -1083,11 +1110,13 @@ export function computeEventAttendanceBreakdown(roster, attendanceRecords = []) 
     registeredAttended,
     onspotAttended,
     registeredAbsent,
+    manualEntries,
     counts: {
       totalRegistered: registeredList.length,
       registeredAttended: registeredAttended.length,
       onspotAttended: onspotAttended.length,
       registeredAbsent: registeredAbsent.length,
+      manualEntries: manualEntries.length,
       totalAttended: registeredAttended.length + onspotAttended.length
     }
   };
@@ -1120,6 +1149,7 @@ export async function generateAttendanceBreakdownExcel(event, roster, attendance
   summarySheet.addRow(['Registered & Attended', breakdown.counts.registeredAttended]);
   summarySheet.addRow(['Onspot Attended (Not in Excel)', breakdown.counts.onspotAttended]);
   summarySheet.addRow(["Registered - Didn't Attend", breakdown.counts.registeredAbsent]);
+  summarySheet.addRow(['Manual Entries (Pending Verification)', breakdown.counts.manualEntries]);
   summarySheet.addRow(['Total Attended (Overall)', breakdown.counts.totalAttended]);
   summarySheet.getColumn(1).width = 36;
   summarySheet.getColumn(2).width = 14;
@@ -1155,6 +1185,34 @@ export async function generateAttendanceBreakdownExcel(event, roster, attendance
   appendListSheet('Onspot Attended', breakdown.onspotAttended, true, false);
   appendListSheet('Not Attended', breakdown.registeredAbsent, false, false);
   appendListSheet('All Registered', breakdown.registeredList, true, true);
+  if (breakdown.manualEntries.length > 0) {
+    const manualSheet = workbook.addWorksheet('Manual Entries (Verify)');
+    manualSheet.addRow(['#', 'Registration Number', 'Student Name', 'Entry Method', 'Verification Status', 'Entered By', 'Date', 'Time']).font = {
+      name: 'Calibri',
+      size: 11,
+      bold: true
+    };
+    breakdown.manualEntries.forEach((stu, idx) => {
+      manualSheet.addRow([
+        idx + 1,
+        stu.regNo || '',
+        stu.name || '',
+        stu.method || 'Manual Entry',
+        stu.verificationStatus || 'Pending Verification',
+        stu.recordedBy || '',
+        stu.attendanceDate || '',
+        stu.attendanceTime || ''
+      ]);
+    });
+    manualSheet.getColumn(1).width = 6;
+    manualSheet.getColumn(2).width = 20;
+    manualSheet.getColumn(3).width = 28;
+    manualSheet.getColumn(4).width = 22;
+    manualSheet.getColumn(5).width = 22;
+    manualSheet.getColumn(6).width = 24;
+    manualSheet.getColumn(7).width = 14;
+    manualSheet.getColumn(8).width = 14;
+  }
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

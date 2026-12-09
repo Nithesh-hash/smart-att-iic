@@ -838,6 +838,11 @@ export async function firebaseRecordScan(eventId, body) {
   const { attendanceDate, attendanceTime } = formatDateTimeParts(now);
   const firstDay = eventData?.days?.[0] || {};
   const source = String(body?.source || body?.method || 'Mobile Barcode Scanner').trim();
+  const isManualEntry =
+    Boolean(body?.isManualEntry) ||
+    Boolean(body?.bypassRosterCheck) ||
+    source.toLowerCase().includes('manual');
+  const verificationStatus = isManualEntry ? 'Pending Verification' : 'Verified Scan';
   const sessionLabel = String(
     body?.session || (firstDay.startTime ? `${firstDay.startTime} - ${firstDay.endTime || ''}`.trim() : 'Main Session')
   ).trim();
@@ -867,6 +872,9 @@ export async function firebaseRecordScan(eventId, body) {
     is_unknown_student: isUnknownStudent,
     source,
     method: source,
+    is_manual_entry: isManualEntry,
+    entry_type: isManualEntry ? 'Manual Entry' : 'ID Card Barcode',
+    verification_status: verificationStatus,
     isManualOverride: Boolean(body?.bypassRosterCheck),
     scanned_by_user_id: user.id,
     scanned_by_email: user.email,
@@ -943,7 +951,9 @@ export async function firebaseRecordScanBatch(eventId, scans = []) {
 export async function firebaseDeleteScan(eventId, recordId) {
   const db = getDb();
   const user = await getCurrentActiveUser();
-  await assertEventAuthorized(db, user, eventId);
+  if (user.role !== 'admin') {
+    throw makeApiError('Forbidden: Only Admins can delete scanned attendance records.', 403);
+  }
   await deleteDoc(doc(db, 'event_attendance_records', recordId));
   return { success: true };
 }
@@ -951,7 +961,9 @@ export async function firebaseDeleteScan(eventId, recordId) {
 export async function firebaseSaveRoster(eventId, { students = [], filename = 'Registered_Students.xlsx' }) {
   const db = getDb();
   const user = await getCurrentActiveUser();
-  await assertEventAuthorized(db, user, eventId);
+  if (user.role !== 'admin') {
+    throw makeApiError('Forbidden: Only Admins can modify or delete students in the registered list.', 403);
+  }
 
   const studentsMap = {};
   const cleanStudents = [];
@@ -985,7 +997,9 @@ export async function firebaseSaveRoster(eventId, { students = [], filename = 'R
 export async function firebaseSetOnspot(eventId, onspotMode) {
   const db = getDb();
   const user = await getCurrentActiveUser();
-  await assertEventAuthorized(db, user, eventId);
+  if (user.role !== 'admin') {
+    throw makeApiError('Forbidden: Only Admins can switch Onspot mode ON or OFF.', 403);
+  }
 
   const ref = doc(db, 'event_rosters', eventId);
   const snap = await getDoc(ref);
@@ -1006,7 +1020,9 @@ export async function firebaseSetOnspot(eventId, onspotMode) {
 export async function firebaseDeleteRoster(eventId) {
   const db = getDb();
   const user = await getCurrentActiveUser();
-  await assertEventAuthorized(db, user, eventId);
+  if (user.role !== 'admin') {
+    throw makeApiError('Forbidden: Only Admins can delete students from the registered list.', 403);
+  }
 
   const ref = doc(db, 'event_rosters', eventId);
   const snap = await getDoc(ref);
@@ -1293,11 +1309,24 @@ export async function firebaseDownloadExcelExport(params = {}) {
   ];
   ws.getRow(1).font = { name: 'Calibri', size: 11, bold: true };
 
+  const manualEntries = [];
   records.forEach((r) => {
     const scannedBy = r.scanned_by_reg_no
       ? `${r.scanned_by_name || r.scanned_by_email} (${r.scanned_by_reg_no})`
       : r.scanned_by_name || r.scanned_by_email || r.recordedBy || '';
     const schoolDept = r.department ? `${r.school || 'VIT'} / ${r.department}` : r.school || 'VIT';
+    const isManual =
+      Boolean(r.is_manual_entry) ||
+      Boolean(r.isManualOverride) ||
+      String(r.source || r.method || '').toLowerCase().includes('manual');
+
+    let statusText = r.is_unknown_student ? 'Unlisted' : (r.status || 'Present');
+    if (isManual) {
+      statusText = r.is_unknown_student
+        ? 'Manual Entry - Unlisted (Pending Verification)'
+        : 'Manual Entry (Pending Verification)';
+      manualEntries.push({ r, scannedBy, schoolDept });
+    }
 
     ws.addRow({
       timestamp: sanitizeExcelCell(r.scanned_at || r.scannedAt || `${r.attendanceDate || ''} ${r.attendanceTime || ''}`.trim()),
@@ -1307,10 +1336,37 @@ export async function firebaseDownloadExcelExport(params = {}) {
       name: sanitizeExcelCell(r.studentName || ''),
       schoolDept: sanitizeExcelCell(schoolDept),
       batch: sanitizeExcelCell(r.batch || ''),
-      status: sanitizeExcelCell(r.is_unknown_student ? 'Unlisted' : (r.status || 'Present')),
+      status: sanitizeExcelCell(statusText),
       scannedBy: sanitizeExcelCell(scannedBy)
     });
   });
+
+  if (manualEntries.length > 0) {
+    const manualWs = workbook.addWorksheet('Manual Entries (Verification)');
+    manualWs.columns = [
+      { header: 'Timestamp', key: 'timestamp', width: 24 },
+      { header: 'Event Name', key: 'eventName', width: 34 },
+      { header: 'Session', key: 'session', width: 22 },
+      { header: 'Student ID / Reg No', key: 'regNo', width: 18 },
+      { header: 'Name', key: 'name', width: 26 },
+      { header: 'Entry Method', key: 'entryMethod', width: 24 },
+      { header: 'Verification Status', key: 'verificationStatus', width: 24 },
+      { header: 'Entered By', key: 'scannedBy', width: 28 }
+    ];
+    manualWs.getRow(1).font = { name: 'Calibri', size: 11, bold: true };
+    manualEntries.forEach(({ r, scannedBy }) => {
+      manualWs.addRow({
+        timestamp: sanitizeExcelCell(r.scanned_at || r.scannedAt || `${r.attendanceDate || ''} ${r.attendanceTime || ''}`.trim()),
+        eventName: sanitizeExcelCell(r.event_name || r.eventName || ''),
+        session: sanitizeExcelCell(r.session || 'Main Session'),
+        regNo: sanitizeExcelCell(r.reg_no || r.regNo || r.student_id || ''),
+        name: sanitizeExcelCell(r.studentName || ''),
+        entryMethod: sanitizeExcelCell(r.source || r.method || 'Manual Entry'),
+        verificationStatus: sanitizeExcelCell(r.verification_status || 'Pending Verification'),
+        scannedBy: sanitizeExcelCell(scannedBy)
+      });
+    });
+  }
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
