@@ -168,8 +168,8 @@ export default function StudentDashboard({ studentProfile, onLogout, onSwitchToA
                 backgroundColor: '#eff6ff',
                 color: '#1d4ed8',
                 borderRadius: '6px',
-                fontFamily: 'monospace',
-                fontWeight: 'bold',
+                fontWeight: '600',
+                fontVariantNumeric: 'tabular-nums',
                 fontSize: '13px',
                 border: '1px solid #bfdbfe'
               }}>

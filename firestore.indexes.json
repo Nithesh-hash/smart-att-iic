@@ -1,0 +1,77 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "event_attendance_records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "event_id", "order": "ASCENDING" },
+        { "fieldPath": "reg_no", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "event_attendance_records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "event_id", "order": "ASCENDING" },
+        { "fieldPath": "scanned_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "event_attendance_records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "reg_no", "order": "ASCENDING" },
+        { "fieldPath": "scanned_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "event_attendance_records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "scanned_by_user_id", "order": "ASCENDING" },
+        { "fieldPath": "scanned_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "event_assignments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "user_id", "order": "ASCENDING" },
+        { "fieldPath": "assigned_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "event_assignments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "event_id", "order": "ASCENDING" },
+        { "fieldPath": "assigned_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "students_directory",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "school", "order": "ASCENDING" },
+        { "fieldPath": "reg_no", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "students_directory",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "batch", "order": "ASCENDING" },
+        { "fieldPath": "reg_no", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "students_directory",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "department", "order": "ASCENDING" },
+        { "fieldPath": "reg_no", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

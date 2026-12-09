@@ -339,8 +339,8 @@ export default function StudentManagement() {
                         backgroundColor: '#eff6ff',
                         color: '#1d4ed8',
                         borderRadius: '4px',
-                        fontFamily: 'monospace',
-                        fontWeight: 'bold',
+                        fontWeight: '600',
+                        fontVariantNumeric: 'tabular-nums',
                         fontSize: '12px'
                       }}>
                         {student.registrationNumber}

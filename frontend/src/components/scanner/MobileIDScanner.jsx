@@ -112,8 +112,12 @@ export default function MobileIDScanner({
             ? `${result.record.studentName} • `
             : '';
           setRecentScanFeedback({
-            type: 'success',
-            text: `Marked Present: ${extractedRegNo}`,
+            type: result.is_unknown_student ? 'duplicate' : 'success',
+            text: result.is_unknown_student
+              ? `Unlisted ID Flagged: ${extractedRegNo}`
+              : result.queued
+                ? `Queued for Sync: ${extractedRegNo}`
+                : `Marked Present: ${extractedRegNo}`,
             sub: `${nameSub}${result.record?.attendanceDate || ''} ${result.record?.attendanceTime || ''}`.trim() || 'Attendance Recorded'
           });
         } else {

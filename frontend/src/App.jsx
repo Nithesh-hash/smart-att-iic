@@ -26,6 +26,7 @@ import AdminPanel from './components/admin/AdminPanel';
 import StudentPortal from './components/student/StudentPortal';
 import EventScannerPortal from './components/scanner/EventScannerPortal';
 import ErrorBoundary from './components/ErrorBoundary';
+import { getCurrentSession, logoutSession } from './services/apiClient';
 
 const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes (300,000 ms)
 
@@ -44,7 +45,7 @@ export default function App() {
     return 'admin';
   });
 
-  // Authentication State
+  // Authentication State (hydrated & validated from server HttpOnly session cookie)
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = sessionStorage.getItem('smart_att_user');
@@ -53,6 +54,37 @@ export default function App() {
       return null;
     }
   });
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCurrentSession()
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.user) {
+          setCurrentUser(res.user);
+          sessionStorage.setItem('smart_att_user', JSON.stringify(res.user));
+          if (res.user.role !== 'admin' && portalMode === 'admin') {
+            setPortalMode('scanner');
+            sessionStorage.setItem('smart_att_portal_mode', 'scanner');
+          }
+        } else {
+          setCurrentUser(null);
+          sessionStorage.removeItem('smart_att_user');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCurrentUser(null);
+        sessionStorage.removeItem('smart_att_user');
+      })
+      .finally(() => {
+        if (!cancelled) setIsCheckingAuth(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Welcome Modal (Shows on initial session if not previously acknowledged)
   const [showWelcome, setShowWelcome] = useState(() => {
@@ -166,10 +198,20 @@ export default function App() {
     };
   }, [currentUser]);
 
-  const handleLoginSuccess = (user) => {
+  const handleLoginSuccess = (user, destination = 'admin') => {
     setCurrentUser(user);
-    setActiveTab(TABS.REGISTRATION);
-    setShowWelcome(true);
+    if (user?.role !== 'admin' || destination === 'scanner') {
+      setPortalMode('scanner');
+      sessionStorage.setItem('smart_att_portal_mode', 'scanner');
+      try {
+        window.history.pushState({}, '', '/scanner');
+      } catch (e) {}
+    } else {
+      setPortalMode('admin');
+      sessionStorage.setItem('smart_att_portal_mode', 'admin');
+      setActiveTab(TABS.REGISTRATION);
+      setShowWelcome(true);
+    }
   };
 
   const handleAcknowledgeWelcome = () => {
@@ -178,7 +220,10 @@ export default function App() {
     setActiveTab(TABS.REGISTRATION);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutSession();
+    } catch (e) {}
     sessionStorage.removeItem('smart_att_user');
     sessionStorage.removeItem('smart_att_seen_welcome');
     try {
@@ -191,23 +236,23 @@ export default function App() {
       // ignore
     }
     setCurrentUser(null);
+    if (portalMode === 'scanner') {
+      sessionStorage.setItem('smart_att_portal_mode', 'admin');
+      setPortalMode('admin');
+      try {
+        window.history.pushState({}, '', '/');
+      } catch (e) {}
+    }
   };
 
   return (
     <div className="exact-portal-wrapper">
-      {/* 0. Standalone ID Scanner Portal (No Login Authentication Required) */}
-      {portalMode === 'scanner' ? (
-        <ErrorBoundary key="standalone-scanner" title="Failed to load ID Scanner">
-          <EventScannerPortal
-            onBackToLogin={() => {
-              setPortalMode('admin');
-              sessionStorage.setItem('smart_att_portal_mode', 'admin');
-              try {
-                window.history.pushState({}, '', '/');
-              } catch (e) {}
-            }}
-          />
-        </ErrorBoundary>
+      {isCheckingAuth && portalMode !== 'student' ? (
+        <div className="login-page-screen" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '70vh' }}>
+          <div style={{ textAlign: 'center', color: '#190059', fontWeight: 600 }}>
+            Verifying session...
+          </div>
+        </div>
       ) : portalMode === 'student' ? (
         /* 1. Student OD Tracking Portal (Separate, Independent Module) */
         <StudentPortal
@@ -219,12 +264,35 @@ export default function App() {
             } catch (e) {}
           }}
         />
+      ) : portalMode === 'scanner' && currentUser ? (
+        /* 0. Authenticated Event-Scoped ID Scanner Portal */
+        <ErrorBoundary key="standalone-scanner" title="Failed to load ID Scanner">
+          <EventScannerPortal
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            onBackToAdmin={currentUser.role === 'admin' ? () => {
+              setPortalMode('admin');
+              sessionStorage.setItem('smart_att_portal_mode', 'admin');
+              try {
+                window.history.pushState({}, '', '/');
+              } catch (e) {}
+            } : null}
+          />
+        </ErrorBoundary>
       ) : (
         <>
-          {/* 2. Admin Login Screen */}
+          {/* 2. Credential Login Screen (Admin or Try ID Scanning — No OTP) */}
           {!currentUser && (
             <LoginModal
+              loginIntent={portalMode === 'scanner' ? 'scanner' : 'admin'}
               onLoginSuccess={handleLoginSuccess}
+              onCancelScannerIntent={() => {
+                setPortalMode('admin');
+                sessionStorage.setItem('smart_att_portal_mode', 'admin');
+                try {
+                  window.history.pushState({}, '', '/');
+                } catch (e) {}
+              }}
               onSwitchToStudent={() => {
                 setPortalMode('student');
                 sessionStorage.setItem('smart_att_portal_mode', 'student');
@@ -232,18 +300,11 @@ export default function App() {
                   window.history.pushState({}, '', '/student');
                 } catch (e) {}
               }}
-              onSwitchToScanner={() => {
-                setPortalMode('scanner');
-                sessionStorage.setItem('smart_att_portal_mode', 'scanner');
-                try {
-                  window.history.pushState({}, '', '/scanner');
-                } catch (e) {}
-              }}
             />
           )}
 
-          {/* 3. Authenticated Admin Portal View */}
-          {currentUser && (
+          {/* 3. Authenticated Admin Portal View (Admin role only) */}
+          {currentUser && currentUser.role === 'admin' && (
             <div className="portal-page-container">
               {/* Official Institutional Header */}
               <Header
@@ -252,6 +313,13 @@ export default function App() {
                 onOpenCloudSettings={() => setIsCloudSettingsOpen(true)}
                 onSelectTab={(tab) => setActiveTab(tab)}
                 onLogout={handleLogout}
+                onOpenScanner={() => {
+                  setPortalMode('scanner');
+                  sessionStorage.setItem('smart_att_portal_mode', 'scanner');
+                  try {
+                    window.history.pushState({}, '', '/scanner');
+                  } catch (e) {}
+                }}
                 onOpenStudentPortal={() => {
                   setPortalMode('student');
                   sessionStorage.setItem('smart_att_portal_mode', 'student');

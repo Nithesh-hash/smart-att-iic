@@ -12,15 +12,18 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Trash2, MapPin, Download, Upload, FileSpreadsheet, Users } from 'lucide-react';
-import { getEvents, getEventsSync, deleteEvent, EVENT_TYPES } from '../../services/dataService';
+import { Trash2, MapPin, Download, Upload, FileSpreadsheet, Users, Pencil, BarChart3, ShieldCheck } from 'lucide-react';
+import { getEvents, getEventsSync, deleteEvent, subscribeToEvents, EVENT_TYPES } from '../../services/dataService';
 import {
   getAllScannedAttendanceSummary,
-  generateEventAttendanceExcel,
   parseEventRosterExcel,
   saveEventRoster
 } from '../../services/eventAttendanceService';
+import { downloadAuthenticatedExcelExport } from '../../services/apiClient';
 import RosterManagerModal from '../scanner/RosterManagerModal';
+import AttendanceBreakdownModal from '../scanner/AttendanceBreakdownModal';
+import AssignCoordinatorsModal from './AssignCoordinatorsModal';
+import EditEventModal from './EditEventModal';
 
 // Format YYYY-MM-DD to DD-MM-YYYY
 function formatDateDDMMYYYY(dateStr) {
@@ -56,6 +59,9 @@ export default function EventsManagement() {
   const [rosterMap, setRosterMap] = useState({});
   const [rosterBanner, setRosterBanner] = useState(null);
   const [managingRosterEvent, setManagingRosterEvent] = useState(null);
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [breakdownEvent, setBreakdownEvent] = useState(null);
+  const [assigningEvent, setAssigningEvent] = useState(null);
 
   const loadEvents = async () => {
     try {
@@ -75,19 +81,25 @@ export default function EventsManagement() {
 
   useEffect(() => {
     loadEvents();
-    const handleEventsChanged = () => {
-      setEvents(getEventsSync());
-      loadEvents();
+    const unsubEvents = subscribeToEvents((list) => {
+      setEvents(list);
+    });
+    const handleSummaryChanged = () => {
+      getAllScannedAttendanceSummary()
+        .then((summary) => {
+          setScannedMap(summary.attendanceByEvent || {});
+          setRosterMap(summary.rostersByEvent || {});
+        })
+        .catch(() => {});
     };
-    window.addEventListener('smart_att_events_changed', handleEventsChanged);
-    window.addEventListener('smart_att_attendance_updated', handleEventsChanged);
-    window.addEventListener('smart_att_roster_updated', handleEventsChanged);
-    window.addEventListener('storage', handleEventsChanged);
+    window.addEventListener('smart_att_attendance_updated', handleSummaryChanged);
+    window.addEventListener('smart_att_roster_updated', handleSummaryChanged);
+    window.addEventListener('storage', handleSummaryChanged);
     return () => {
-      window.removeEventListener('smart_att_events_changed', handleEventsChanged);
-      window.removeEventListener('smart_att_attendance_updated', handleEventsChanged);
-      window.removeEventListener('smart_att_roster_updated', handleEventsChanged);
-      window.removeEventListener('storage', handleEventsChanged);
+      if (unsubEvents) unsubEvents();
+      window.removeEventListener('smart_att_attendance_updated', handleSummaryChanged);
+      window.removeEventListener('smart_att_roster_updated', handleSummaryChanged);
+      window.removeEventListener('storage', handleSummaryChanged);
     };
   }, []);
 
@@ -274,7 +286,7 @@ export default function EventsManagement() {
                     <td className="cell-event-name">{ev.eventName}</td>
                     <td className="cell-coord-name">{ev.coordinatorName}</td>
                     <td className="cell-school">{ev.school}</td>
-                    <td className="cell-phone">{ev.coordinatorContact || '–'}</td>
+                    <td className="cell-phone">{ev.coordinatorContact || ev.phoneNumber || '–'}</td>
                     <td>
                       <span className="exact-event-type-badge">{ev.eventType}</span>
                     </td>
@@ -356,7 +368,7 @@ export default function EventsManagement() {
                           <button
                             type="button"
                             className="btn-admin-scanned-dl"
-                            onClick={() => generateEventAttendanceExcel(ev, scannedMap[ev.id])}
+                            onClick={() => downloadAuthenticatedExcelExport({ eventId: ev.id })}
                             title="Download Scanned Registration Numbers Excel for Segregation"
                           >
                             <Download size={12} />
@@ -367,18 +379,49 @@ export default function EventsManagement() {
                             <FileSpreadsheet size={12} /> 0 scanned
                           </span>
                         )}
+
+                        <button
+                          type="button"
+                          className="btn-admin-breakdown"
+                          onClick={() => setBreakdownEvent(ev)}
+                          title="View Registered, Attended, Onspot & Absent breakdown lists"
+                        >
+                          <BarChart3 size={12} />
+                          <span>Breakdown</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn-admin-breakdown"
+                          onClick={() => setAssigningEvent(ev)}
+                          title="Assign or unassign coordinators by Registration Number"
+                        >
+                          <ShieldCheck size={12} />
+                          <span>Coordinators</span>
+                        </button>
                       </div>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="exact-btn-delete-red"
-                        onClick={() => setDeleteCandidate(ev)}
-                        title="Delete Event"
-                      >
-                        <Trash2 size={13} />
-                        <span>Delete</span>
-                      </button>
+                      <div className="admin-row-actions-group">
+                        <button
+                          type="button"
+                          className="btn-admin-edit-blue"
+                          onClick={() => setEditingEvent(ev)}
+                          title="Edit Event Timing & Details"
+                        >
+                          <Pencil size={13} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="exact-btn-delete-red"
+                          onClick={() => setDeleteCandidate(ev)}
+                          title="Delete Event"
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -408,6 +451,39 @@ export default function EventsManagement() {
             });
           }}
           onClose={() => setManagingRosterEvent(null)}
+        />
+      )}
+
+      {/* Attendance & Registration Breakdown Modal */}
+      {breakdownEvent && (
+        <AttendanceBreakdownModal
+          event={breakdownEvent}
+          roster={rosterMap[breakdownEvent.id] || null}
+          attendanceRecords={scannedMap[breakdownEvent.id] || []}
+          onClose={() => setBreakdownEvent(null)}
+        />
+      )}
+
+      {/* Edit Event Modal */}
+      {editingEvent && (
+        <EditEventModal
+          event={editingEvent}
+          onSaved={(updatedEv) => {
+            setEvents(prev => prev.map(e => (e.id === updatedEv.id ? updatedEv : e)));
+            setRosterBanner({
+              type: 'success',
+              text: `Updated "${updatedEv.eventName}" successfully.`
+            });
+          }}
+          onClose={() => setEditingEvent(null)}
+        />
+      )}
+
+      {/* Assign Coordinators Modal */}
+      {assigningEvent && (
+        <AssignCoordinatorsModal
+          event={assigningEvent}
+          onClose={() => setAssigningEvent(null)}
         />
       )}
 

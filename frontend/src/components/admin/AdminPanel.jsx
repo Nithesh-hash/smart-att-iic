@@ -8,14 +8,16 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { FileText, History, BarChart3, GraduationCap } from 'lucide-react';
+import { FileText, History, BarChart3, GraduationCap, Users } from 'lucide-react';
 import EventsManagement from './EventsManagement';
 import SegregationHistory from './SegregationHistory';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import StudentManagement from './StudentManagement';
+import LiveStudentPortal from './LiveStudentPortal';
 
 const ADMIN_SUBTABS = {
   EVENTS: 'events',
+  LIVE_PORTAL: 'live_portal',
   HISTORY: 'history',
   ANALYTICS: 'analytics',
   STUDENTS: 'students'
@@ -61,6 +63,15 @@ export default function AdminPanel() {
 
           <button
             type="button"
+            className={`exact-admin-subtab-btn ${activeSubTab === ADMIN_SUBTABS.LIVE_PORTAL ? 'subtab-active' : ''}`}
+            onClick={() => setActiveSubTab(ADMIN_SUBTABS.LIVE_PORTAL)}
+          >
+            <Users size={15} />
+            <span>Live Student Portal</span>
+          </button>
+
+          <button
+            type="button"
             className={`exact-admin-subtab-btn ${activeSubTab === ADMIN_SUBTABS.HISTORY ? 'subtab-active' : ''}`}
             onClick={() => setActiveSubTab(ADMIN_SUBTABS.HISTORY)}
           >
@@ -92,6 +103,7 @@ export default function AdminPanel() {
       {/* Tab Content */}
       <div className="exact-admin-body-content mt-4">
         {activeSubTab === ADMIN_SUBTABS.EVENTS && <EventsManagement />}
+        {activeSubTab === ADMIN_SUBTABS.LIVE_PORTAL && <LiveStudentPortal />}
         {activeSubTab === ADMIN_SUBTABS.HISTORY && <SegregationHistory />}
         {activeSubTab === ADMIN_SUBTABS.ANALYTICS && <AnalyticsDashboard />}
         {activeSubTab === ADMIN_SUBTABS.STUDENTS && <StudentManagement />}

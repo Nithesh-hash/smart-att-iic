@@ -6,6 +6,7 @@
 
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const multer = require('multer');
 const archiver = require('archiver');
 const { onRequest } = require('firebase-functions/v2/https');
@@ -15,11 +16,25 @@ const { segregateAttendance } = require('./segregate');
 const { generateSchoolWorkbook } = require('./excelWriter');
 const { generateSummaryText } = require('./summary');
 
+const authRoutes = require('./routes/authRoutes');
+const eventRoutes = require('./routes/eventRoutes');
+const scannerRoutes = require('./routes/scannerRoutes');
+const studentDirectoryRoutes = require('./routes/studentDirectoryRoutes');
+const exportRoutes = require('./routes/exportRoutes');
+const { ensureAdminSeeded } = require('./seed/seedAdmin');
+
 const app = express();
 
-// Enable CORS
-app.use(cors({ origin: true }));
-app.use(express.json());
+// Enable CORS with credentials for HttpOnly session cookies
+app.use(cors({ origin: true, credentials: true }));
+app.use(cookieParser());
+app.use(express.json({ limit: '15mb' }));
+
+app.use('/api/auth', authRoutes);
+app.use('/api', eventRoutes);
+app.use('/api/scanner', scannerRoutes);
+app.use('/api/students', studentDirectoryRoutes);
+app.use('/api/exports', exportRoutes);
 
 // In-memory Multer configuration (20 MB limit)
 const storage = multer.memoryStorage();
@@ -266,10 +281,18 @@ exports.api = onRequest(
   app
 );
 
-// Local standalone server support (for development without emulator)
-if (process.env.NODE_ENV !== 'production' && !process.env.FIREBASE_CONFIG) {
+// Local standalone server support (for development without emulator; skipped when imported by tests)
+if (require.main === module && process.env.NODE_ENV !== 'production' && !process.env.FIREBASE_CONFIG) {
   const PORT = process.env.PORT || 5000;
+  ensureAdminSeeded()
+    .then((res) => console.log('Admin seed ready:', res.email))
+    .catch((err) => console.warn('Admin seed deferred:', err.message));
   app.listen(PORT, () => {
     console.log(`Backend server running locally on http://localhost:${PORT}`);
   });
 }
+
+module.exports = {
+  app,
+  api: exports.api
+};

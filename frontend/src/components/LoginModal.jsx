@@ -1,67 +1,110 @@
 /**
- * Exact Institutional Login Screen Component
- * Matches Image 1 from screenshots:
- * - Centered institutional branding (VIT + IIC logos)
- * - Office of Innovation, Startup and Technology Transfer (VIT-IST)
- * - SMART ATTENDANCE SEGREGATOR
- * - White Card with "Login", Username, Password, and "Sign In" button
+ * Institutional Login & Registration Screen Component
+ * - Supports No-OTP Credential Sign In (`College Mail ID` + `Registration Number`)
+ * - Supports New User Registration (`Name`, `College Mail ID`, `Registration Number` as password) saved in Firebase
+ * - Supports "Try ID Scanning" flow returning directly to the Scanner after sign-in/registration
  */
 
-import React, { useState } from 'react';
-import { GraduationCap, Camera } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { GraduationCap, Camera, Download, ArrowLeft, ShieldCheck, UserPlus } from 'lucide-react';
+import { isRunningAsStandalonePWA, triggerPWAInstall } from '../utils/pwaInstall';
+import { loginWithCredentials, registerUserAccount, sendAccountPasswordReset } from '../services/apiClient';
 
-export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitchToScanner }) {
-  const [username, setUsername] = useState('');
+export default function LoginModal({
+  loginIntent = 'admin',
+  onLoginSuccess,
+  onSwitchToStudent,
+  onCancelScannerIntent
+}) {
+  const [authTab, setAuthTab] = useState('login'); // 'login' | 'register'
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [targetMode, setTargetMode] = useState(loginIntent);
+  const [isStandalone, setIsStandalone] = useState(() => isRunningAsStandalonePWA());
+  const emailInputRef = useRef(null);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    setTargetMode(loginIntent);
+  }, [loginIntent]);
+
+  useEffect(() => {
+    const onInstalled = () => setIsStandalone(true);
+    window.addEventListener('pwa_installed', onInstalled);
+    return () => window.removeEventListener('pwa_installed', onInstalled);
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    const trimmedInput = username.trim();
-    if (!trimmedInput || !password.trim()) {
-      setError('Please enter both username/email and password.');
+    const cleanEmail = email.trim().toLowerCase();
+    const trimmedPassword = password.trim();
+
+    if (authTab === 'register') {
+      const cleanName = name.trim();
+      if (!cleanName || !cleanEmail || !trimmedPassword) {
+        setError('Please enter your Name, College Mail ID, and Registration Number.');
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        const res = await registerUserAccount({
+          name: cleanName,
+          email: cleanEmail,
+          reg_no: trimmedPassword
+        });
+        const user = res?.user;
+        if (!user) throw new Error('Registration did not return a user profile.');
+        sessionStorage.setItem('smart_att_user', JSON.stringify(user));
+        const destination = user.role !== 'admin' ? 'scanner' : targetMode;
+        onLoginSuccess(user, destination);
+      } catch (err) {
+        setError(err?.message || 'Registration failed.');
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
-    const validUsername = (import.meta.env.VITE_AUTH_USERNAME || 'Attendance').trim();
-    const validPassword = import.meta.env.VITE_AUTH_PASSWORD || 'SPM@123';
-
-    const validEmail2 = (import.meta.env.VITE_AUTH_EMAIL_2 || 'prasanth.b@vit.ac.in').trim();
-    let validPassword2 = import.meta.env.VITE_AUTH_PASSWORD_2 || 'Nov@#7898';
-    if (validPassword2 === 'Nov@' || !validPassword2) {
-      validPassword2 = 'Nov@#7898';
+    if (!cleanEmail || !trimmedPassword) {
+      setError('Please enter both College Mail ID and Registration Number (password).');
+      return;
     }
 
-    if (trimmedInput.toLowerCase() === validUsername.toLowerCase() && password === validPassword) {
-      const user = {
-        username: validUsername,
-        name: 'Attendance',
-        email: 'attendance@vit.ac.in',
-        role: 'VIT-IST Admin',
-        loggedInAt: new Date().toISOString()
-      };
+    setIsSubmitting(true);
+    try {
+      const res = await loginWithCredentials(cleanEmail, trimmedPassword);
+      const user = res?.user;
+      if (!user) {
+        throw new Error('Authentication response missing user profile.');
+      }
+
       sessionStorage.setItem('smart_att_user', JSON.stringify(user));
-      onLoginSuccess(user);
-    } else if (trimmedInput.toLowerCase() === validEmail2.toLowerCase() && password === validPassword2) {
-      const user = {
-        username: validEmail2,
-        name: 'prasanth.b@vit.ac.in',
-        email: validEmail2,
-        role: 'VIT-IST Admin',
-        loggedInAt: new Date().toISOString()
-      };
-      sessionStorage.setItem('smart_att_user', JSON.stringify(user));
-      onLoginSuccess(user);
-    } else {
-      setError('Invalid username/email or password.');
+      const destination = user.role !== 'admin' ? 'scanner' : targetMode;
+      onLoginSuccess(user, destination);
+    } catch (err) {
+      setError(err?.message || 'Invalid College Mail ID or Registration Number.');
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const handleActivateScannerLogin = () => {
+    setError('');
+    setTargetMode('scanner');
+    setTimeout(() => {
+      emailInputRef.current?.focus();
+    }, 50);
   };
 
   return (
     <div className="login-page-screen">
-      {/* Top Institutional Header Banner (Image 3) */}
+      {/* Top Institutional Header Banner */}
       <div className="login-header-banner">
         <div className="logos-row-center">
           <img src="/vit-logo.png" alt="VIT Logo" className="official-vit-logo" />
@@ -75,10 +118,104 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
         </h1>
       </div>
 
-      {/* Centered Login Card Body (Image 3) */}
+      {/* Centered Login / Registration Card Body */}
       <div className="login-card-body-wrapper">
         <div className="exact-login-card">
-          <h2 className="login-card-title">Login</h2>
+          {targetMode === 'scanner' && (
+            <div style={{
+              marginBottom: '14px',
+              padding: '10px 12px',
+              backgroundColor: '#f5f3ff',
+              border: '1px solid #ddd6fe',
+              borderRadius: '8px',
+              fontSize: '12.5px',
+              color: '#190059',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px'
+            }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+                <ShieldCheck size={15} />
+                <span>Sign in to open ID Scanner</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetMode('admin');
+                  if (onCancelScannerIntent) onCancelScannerIntent();
+                }}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#4b5563',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px'
+                }}
+              >
+                <ArrowLeft size={12} /> Back
+              </button>
+            </div>
+          )}
+
+          {/* Switch between Login and New User Registration */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '18px', background: '#f3f4f6', padding: '4px', borderRadius: '8px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab('login');
+                setError('');
+              }}
+              style={{
+                padding: '8px 10px',
+                borderRadius: '6px',
+                border: 'none',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: authTab === 'login' ? '#190059' : 'transparent',
+                color: authTab === 'login' ? '#ffffff' : '#4b5563'
+              }}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab('register');
+                setError('');
+              }}
+              style={{
+                padding: '8px 10px',
+                borderRadius: '6px',
+                border: 'none',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '5px',
+                background: authTab === 'register' ? '#190059' : 'transparent',
+                color: authTab === 'register' ? '#ffffff' : '#4b5563'
+              }}
+            >
+              <UserPlus size={14} />
+              <span>Register</span>
+            </button>
+          </div>
+
+          <h2 className="login-card-title">
+            {authTab === 'register'
+              ? 'New User Registration'
+              : targetMode === 'scanner'
+                ? 'Try ID Scanning — Sign In'
+                : 'Login'}
+          </h2>
 
           {error && (
             <div className="login-error-text">
@@ -86,15 +223,37 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
             </div>
           )}
 
+          {resetMsg && (
+            <div className="roster-feedback-banner type-success" style={{ marginBottom: 12 }}>
+              <span>{resetMsg}</span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="login-form-inner">
+            {authTab === 'register' && (
+              <div className="login-input-group">
+                <input
+                  type="text"
+                  className="exact-form-input"
+                  placeholder="Full Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoFocus
+                  disabled={isSubmitting}
+                />
+              </div>
+            )}
+
             <div className="login-input-group">
               <input
-                type="text"
+                ref={emailInputRef}
+                type="email"
                 className="exact-form-input"
-                placeholder="Username / Email"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoFocus
+                placeholder="Username (College Mail ID)"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoFocus={authTab === 'login'}
+                disabled={isSubmitting}
               />
             </div>
 
@@ -102,15 +261,53 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
               <input
                 type="password"
                 className="exact-form-input"
-                placeholder="Password"
+                placeholder="Password (Registration Number)"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                disabled={isSubmitting}
               />
             </div>
 
-            <button type="submit" className="exact-btn-signin">
-              Sign In
+            <button type="submit" className="exact-btn-signin" disabled={isSubmitting}>
+              {isSubmitting
+                ? authTab === 'register'
+                  ? 'Creating Account...'
+                  : 'Signing In...'
+                : authTab === 'register'
+                  ? 'Register & Enter Portal'
+                  : targetMode === 'scanner'
+                    ? 'Sign In & Open ID Scanner'
+                    : 'Sign In'}
             </button>
+
+            {authTab === 'login' && (
+              <div style={{ textAlign: 'right', marginTop: '-6px' }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setError('');
+                    setResetMsg('');
+                    try {
+                      await sendAccountPasswordReset(email);
+                      setResetMsg(`Password reset email sent to ${email.trim().toLowerCase()}.`);
+                    } catch (err) {
+                      setError(err?.message || 'Could not send reset email.');
+                    }
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#190059',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textDecoration: 'underline'
+                  }}
+                >
+                  Forgot / Reset Password?
+                </button>
+              </div>
+            )}
           </form>
 
           {/* Student OD Portal Quick Access Pill */}
@@ -142,15 +339,15 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
             </button>
           </div>
 
-          {/* Standalone ID Scanner Quick Access (No Login Required) */}
-          {onSwitchToScanner && (
+          {/* Try ID Scanning Quick Access (Credential Login, No OTP) */}
+          {targetMode !== 'scanner' && (
             <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
               <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '8px' }}>
-                Event Coordinator? Record live event attendance without login:
+                Event Coordinator / Lead? Sign in or register to scan IDs:
               </p>
               <button
                 type="button"
-                onClick={onSwitchToScanner}
+                onClick={handleActivateScannerLogin}
                 style={{
                   width: '100%',
                   padding: '10px 14px',
@@ -158,7 +355,7 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
                   border: '1px solid #ddd6fe',
                   borderRadius: '6px',
                   color: '#190059',
-                  fontWeight: '700',
+                  fontWeight: '600',
                   fontSize: '13px',
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -168,7 +365,21 @@ export default function LoginModal({ onLoginSuccess, onSwitchToStudent, onSwitch
                 }}
               >
                 <Camera size={16} />
-                <span>Try ID Scanner →</span>
+                <span>Try ID Scanning →</span>
+              </button>
+            </div>
+          )}
+
+          {/* Direct Mobile/Desktop WebApp Install Button */}
+          {!isStandalone && (
+            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
+              <button
+                type="button"
+                className="btn-install-login-direct"
+                onClick={triggerPWAInstall}
+              >
+                <Download size={15} />
+                <span>Install as WebApp</span>
               </button>
             </div>
           )}

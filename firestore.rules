@@ -1,46 +1,116 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Existing institutional collections (Preserved without interruption)
-    match /events/{eventId} {
-      allow read, write: if true;
+    function isSignedIn() {
+      return request.auth != null;
     }
+
+    function isSeedAdminEmail() {
+      return isSignedIn() && request.auth.token.email == 'nitheshkumar.t2024@vitstudent.ac.in';
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return userDocExists() && currentUserData().is_active == true;
+    }
+
+    function isAdmin() {
+      return isSeedAdminEmail() || (isActiveUser() && currentUserData().role == 'admin');
+    }
+
+    function isAssignedToEvent(eventId) {
+      return isActiveUser() && exists(/databases/$(database)/documents/event_assignments/$(eventId + '__' + request.auth.uid));
+    }
+
+    // Legacy Student OD Portal & Segregation History (preserved)
     match /segregation_history/{historyId} {
       allow read, write: if true;
     }
     match /config/{configId} {
       allow read, write: if true;
     }
-
-    // Smart Attendance Segregator 2.0 - Student OD Tracking Portal Collections
     match /students/{studentId} {
-      // Student registration, profile lookup, and admin approval management
       allow read, write: if true;
     }
     match /unique_reg_numbers/{regNo} {
-      // Uniqueness lock for registration numbers
       allow read, write: if true;
     }
     match /student_od_records/{recordId} {
-      // Automatic background OD extraction engine and student OD tracking
       allow read, write: if true;
     }
     match /od_extraction_logs/{logId} {
-      // Extraction audit trail logs
       allow read, write: if true;
     }
 
-    // Mobile ID Scanner - Event-Based Smart Attendance System Collections
+    // RBAC Users & Reg-No Lookup Registry (Stored in Firebase)
+    match /users/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        (request.resource.data.role == 'coordinator' || isSeedAdminEmail()) &&
+        request.resource.data.is_active == true
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    match /users_by_reg/{regNo} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Strict Event-Scoped Assignments (Only Admin can assign/unassign)
+    match /event_assignments/{assignmentId} {
+      allow read: if isAdmin() || (isActiveUser() && resource.data.user_id == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // Events (Admin sees/manages all; Coordinators read only assigned events)
+    match /events/{eventId} {
+      allow read: if isAdmin() || isAssignedToEvent(eventId);
+      allow write: if isAdmin();
+    }
+
+    // Live Event Attendance Records (Atomic duplicate block + strict event scope)
     match /event_attendance_records/{recordId} {
-      allow read, write: if true;
-    }
-    match /event_rosters/{eventId} {
-      allow read, write: if true;
+      allow read: if isAdmin() || (isActiveUser() && (
+        isAssignedToEvent(resource.data.event_id) ||
+        isAssignedToEvent(resource.data.eventId)
+      ));
+      allow create: if (isAdmin() || isAssignedToEvent(request.resource.data.event_id)) &&
+        !exists(/databases/$(database)/documents/event_attendance_records/$(recordId));
+      allow delete: if isAdmin() || isAssignedToEvent(resource.data.event_id);
+      allow update: if false;
     }
 
-    // Fallback for system collections
+    // Event Participant Rosters & Onspot Toggle
+    match /event_rosters/{eventId} {
+      allow read, write: if isAdmin() || isAssignedToEvent(eventId);
+    }
+
+    // 5,000+ Student Directory (Admin imports; signed-in active coordinators can lookup during scan)
+    match /students_directory/{regNo} {
+      allow read: if isAdmin() || isActiveUser();
+      allow write: if isAdmin();
+    }
+
+    // Export Audit Logs
+    match /export_logs/{exportId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() || isActiveUser();
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }

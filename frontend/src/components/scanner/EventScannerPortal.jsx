@@ -25,24 +25,26 @@ import {
   RefreshCw,
   Smartphone,
   Users,
-  X
+  X,
+  LogOut,
+  AlertCircle
 } from 'lucide-react';
 import MobileIDScanner from './MobileIDScanner';
 import LiveAttendanceDashboard from './LiveAttendanceDashboard';
 import RosterManagerModal from './RosterManagerModal';
 import {
-  getEvents,
-  getEventsSync
-} from '../../services/dataService';
-import {
   getEventAttendance,
   subscribeToEventAttendance,
   recordStudentAttendance,
-  generateEventAttendanceExcel,
   getEventRoster,
   subscribeToEventRoster,
-  getAllScannedAttendanceSummary
+  getAllScannedAttendanceSummary,
+  computeEventAttendanceBreakdown
 } from '../../services/eventAttendanceService';
+import { apiRequest, downloadAuthenticatedExcelExport } from '../../services/apiClient';
+import { getPendingScansCount, flushPendingScanQueue } from '../../services/scanQueueService';
+import AttendanceBreakdownModal from './AttendanceBreakdownModal';
+import { isRunningAsStandalonePWA, triggerPWAInstall } from '../../utils/pwaInstall';
 
 const SESSION_STAGES = {
   SELECT_EVENT: 'SELECT_EVENT',
@@ -50,62 +52,108 @@ const SESSION_STAGES = {
   SUMMARY: 'SUMMARY'
 };
 
-export default function EventScannerPortal({ onBackToLogin }) {
+export default function EventScannerPortal({ currentUser, onLogout, onBackToAdmin }) {
   const [stage, setStage] = useState(SESSION_STAGES.SELECT_EVENT);
-  const [events, setEvents] = useState(() => {
-    try {
-      return getEventsSync();
-    } catch {
-      return [];
-    }
-  });
+  const [events, setEvents] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [sessionLabel, setSessionLabel] = useState('');
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [eventRoster, setEventRoster] = useState(null);
   const [scannedSummaryMap, setScannedSummaryMap] = useState({});
   const [rosterSummaryMap, setRosterSummaryMap] = useState({});
   const [searchEventQuery, setSearchEventQuery] = useState('');
-  const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [isLoadingEvents, setIsLoadingEvents] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [isRosterModalOpen, setIsRosterModalOpen] = useState(false);
+  const [summaryBreakdownTab, setSummaryBreakdownTab] = useState(null);
+  const [pendingQueueCount, setPendingQueueCount] = useState(() => getPendingScansCount());
+  const [isStandalone, setIsStandalone] = useState(() => isRunningAsStandalonePWA());
 
-  // Load registered events + scanned attendance & roster summary from Firebase
-  const loadEventsList = async () => {
+  useEffect(() => {
+    const onInstalled = () => setIsStandalone(true);
+    const onQueueUpdate = (e) => {
+      setPendingQueueCount(e?.detail?.count ?? getPendingScansCount());
+    };
+    window.addEventListener('pwa_installed', onInstalled);
+    window.addEventListener('smart_att_scan_queue_updated', onQueueUpdate);
+    flushPendingScanQueue().catch(() => {});
+    return () => {
+      window.removeEventListener('pwa_installed', onInstalled);
+      window.removeEventListener('smart_att_scan_queue_updated', onQueueUpdate);
+    };
+  }, []);
+
+  const summaryBreakdown = useMemo(
+    () => computeEventAttendanceBreakdown(eventRoster, attendanceRecords),
+    [eventRoster, attendanceRecords]
+  );
+
+  // Start attendance scanning for selected event
+  const handleStartAttendance = useCallback(async (event) => {
+    setSelectedEvent(event);
+    const firstDay = event?.days?.[0] || {};
+    const defaultSession = firstDay.startTime
+      ? `${firstDay.startTime} - ${firstDay.endTime || ''}`.trim()
+      : 'Main Session';
+    setSessionLabel(defaultSession);
+
+    const [existingAtt, existingRoster] = await Promise.all([
+      getEventAttendance(event.id),
+      getEventRoster(event.id)
+    ]);
+    setAttendanceRecords(existingAtt);
+    setEventRoster(existingRoster);
+    setStage(SESSION_STAGES.SCANNING);
+  }, []);
+
+  // Load ONLY events assigned to the authenticated user (or all for admin)
+  const loadEventsList = useCallback(async ({ allowAutoSelect = false } = {}) => {
     setIsLoadingEvents(true);
     try {
-      const [list, summary] = await Promise.all([
-        getEvents(),
+      const [res, summary] = await Promise.all([
+        apiRequest('/api/scanner/events'),
         getAllScannedAttendanceSummary().catch(() => ({ attendanceByEvent: {}, rostersByEvent: {} }))
       ]);
+      const list = Array.isArray(res?.events) ? res.events : [];
       setEvents(list);
       setScannedSummaryMap(summary.attendanceByEvent || {});
       setRosterSummaryMap(summary.rostersByEvent || {});
+      setHasLoadedOnce(true);
+
+      // Auto-select if exactly 1 event is assigned and currently on event selection
+      if (allowAutoSelect && list.length === 1) {
+        await handleStartAttendance(list[0]);
+      }
     } catch (err) {
-      console.warn('Failed to load events:', err);
+      console.warn('Failed to load assigned scanner events:', err);
+      setHasLoadedOnce(true);
     } finally {
       setIsLoadingEvents(false);
     }
-  };
+  }, [handleStartAttendance]);
 
   useEffect(() => {
-    loadEventsList();
+    loadEventsList({ allowAutoSelect: true });
 
-    const handleEventsChange = () => {
-      setEvents(getEventsSync());
-      loadEventsList();
+    const handleSummaryChange = () => {
+      getAllScannedAttendanceSummary()
+        .then((summary) => {
+          setScannedSummaryMap(summary.attendanceByEvent || {});
+          setRosterSummaryMap(summary.rostersByEvent || {});
+        })
+        .catch(() => {});
     };
 
-    window.addEventListener('smart_att_events_changed', handleEventsChange);
-    window.addEventListener('smart_att_attendance_updated', handleEventsChange);
-    window.addEventListener('smart_att_roster_updated', handleEventsChange);
-    window.addEventListener('storage', handleEventsChange);
+    window.addEventListener('smart_att_attendance_updated', handleSummaryChange);
+    window.addEventListener('smart_att_roster_updated', handleSummaryChange);
+    window.addEventListener('smart_att_events_changed', () => loadEventsList());
 
     return () => {
-      window.removeEventListener('smart_att_events_changed', handleEventsChange);
-      window.removeEventListener('smart_att_attendance_updated', handleEventsChange);
-      window.removeEventListener('smart_att_roster_updated', handleEventsChange);
-      window.removeEventListener('storage', handleEventsChange);
+      window.removeEventListener('smart_att_attendance_updated', handleSummaryChange);
+      window.removeEventListener('smart_att_roster_updated', handleSummaryChange);
+      window.removeEventListener('smart_att_events_changed', () => loadEventsList());
     };
-  }, []);
+  }, [loadEventsList]);
 
   // Subscribe to live attendance & participant roster when an event is active
   useEffect(() => {
@@ -136,18 +184,6 @@ export default function EventScannerPortal({ onBackToLogin }) {
     );
   }, [events, searchEventQuery]);
 
-  // Start attendance scanning for selected event
-  const handleStartAttendance = async (event) => {
-    setSelectedEvent(event);
-    const [existingAtt, existingRoster] = await Promise.all([
-      getEventAttendance(event.id),
-      getEventRoster(event.id)
-    ]);
-    setAttendanceRecords(existingAtt);
-    setEventRoster(existingRoster);
-    setStage(SESSION_STAGES.SCANNING);
-  };
-
   // Student scanned callback
   const handleStudentScanned = useCallback(async (regNo, method = 'Mobile Barcode Scanner', options = {}) => {
     if (!selectedEvent) return { success: false, message: 'No event selected' };
@@ -155,10 +191,12 @@ export default function EventScannerPortal({ onBackToLogin }) {
       event: selectedEvent,
       regNo,
       method,
+      session: sessionLabel,
+      recordedBy: currentUser?.name || currentUser?.email || 'Coordinator',
       bypassRosterCheck: Boolean(options?.bypassRosterCheck)
     });
     return res;
-  }, [selectedEvent]);
+  }, [selectedEvent, sessionLabel, currentUser]);
 
   // Finish scanning session
   const handleFinishScanning = () => {
@@ -182,20 +220,53 @@ export default function EventScannerPortal({ onBackToLogin }) {
       {/* Standalone Institutional Header Bar */}
       <header className="scanner-standalone-header">
         <div className="scanner-topbar-nav">
-          {onBackToLogin && (
-            <button
-              type="button"
-              className="btn-back-to-login-pill"
-              onClick={onBackToLogin}
-            >
-              <ArrowLeft size={15} />
-              <span>Back to Portal Login</span>
-            </button>
-          )}
-          <span className="scanner-no-auth-pill">
-            <ShieldCheck size={14} />
-            <span>Open Coordinator Scanner • No Login Required</span>
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {onBackToAdmin && (
+              <button
+                type="button"
+                className="btn-back-to-login-pill"
+                onClick={onBackToAdmin}
+              >
+                <ArrowLeft size={15} />
+                <span>Admin Portal</span>
+              </button>
+            )}
+            <span className="scanner-no-auth-pill">
+              <ShieldCheck size={14} />
+              <span>
+                {currentUser?.name || currentUser?.email} • {currentUser?.role === 'admin' ? 'Admin' : 'Coordinator'}
+              </span>
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {pendingQueueCount > 0 && (
+              <span className="saved-pill pill-scanned" title="Queued burst scans syncing to server">
+                Pending Sync ({pendingQueueCount})
+              </span>
+            )}
+            {!isStandalone && (
+              <button
+                type="button"
+                className="btn-install-topbar"
+                onClick={triggerPWAInstall}
+                title="Install Smart Attendance as WebApp"
+              >
+                <Download size={14} />
+                <span>Install WebApp</span>
+              </button>
+            )}
+            {onLogout && (
+              <button
+                type="button"
+                className="btn-back-to-login-pill"
+                onClick={onLogout}
+                title="Sign out"
+              >
+                <LogOut size={14} />
+                <span>Sign Out</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="center-institutional-branding">
@@ -305,9 +376,14 @@ export default function EventScannerPortal({ onBackToLogin }) {
                       </div>
                     </div>
 
-                    {(rosterSummaryMap[ev.id] || (scannedSummaryMap[ev.id]?.length > 0)) && (
+                    {(rosterSummaryMap[ev.id]?.totalStudents > 0 || rosterSummaryMap[ev.id]?.onspotMode || (scannedSummaryMap[ev.id]?.length > 0)) && (
                       <div className="event-card-saved-badges">
-                        {rosterSummaryMap[ev.id] && (
+                        {rosterSummaryMap[ev.id]?.onspotMode && (
+                          <span className="saved-pill pill-onspot">
+                            Onspot Mode
+                          </span>
+                        )}
+                        {rosterSummaryMap[ev.id]?.totalStudents > 0 && (
                           <span className="saved-pill pill-roster">
                             <Users size={12} /> {rosterSummaryMap[ev.id].totalStudents} Registered
                           </span>
@@ -335,7 +411,7 @@ export default function EventScannerPortal({ onBackToLogin }) {
                         <button
                           type="button"
                           className="btn-card-download-saved-excel"
-                          onClick={() => generateEventAttendanceExcel(ev, scannedSummaryMap[ev.id])}
+                          onClick={() => downloadAuthenticatedExcelExport({ eventId: ev.id })}
                         >
                           <Download size={14} />
                           <span>Download Scanned Excel ({scannedSummaryMap[ev.id].length})</span>
@@ -347,13 +423,25 @@ export default function EventScannerPortal({ onBackToLogin }) {
               })
             ) : (
               <div className="no-events-placeholder">
-                <Calendar size={48} className="empty-calendar-icon" />
-                <h4>No Events Found</h4>
-                <p>
-                  {searchEventQuery
-                    ? 'No registered events matched your search keywords.'
-                    : 'No registered events are currently in the system. Go to "Event Registration" to register an event first.'}
-                </p>
+                {hasLoadedOnce && events.length === 0 ? (
+                  <>
+                    <AlertCircle size={48} className="empty-calendar-icon" style={{ color: '#dc2626' }} />
+                    <h4>No Events Assigned to Your Account</h4>
+                    <p>
+                      You are signed in as <strong>{currentUser?.email}</strong>, but no events are assigned to you yet. Scanning is blocked until an administrator assigns an event to your registration number ({currentUser?.reg_no}).
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Calendar size={48} className="empty-calendar-icon" />
+                    <h4>{isLoadingEvents ? 'Loading Assigned Events...' : 'No Events Found'}</h4>
+                    <p>
+                      {searchEventQuery
+                        ? 'No assigned events matched your search keywords.'
+                        : 'Checking assigned events for your coordinator account...'}
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -368,15 +456,17 @@ export default function EventScannerPortal({ onBackToLogin }) {
           {/* Active Event Banner */}
           <div className="active-event-header-banner">
             <div className="header-banner-left">
-              <button
-                type="button"
-                className="btn-back-link"
-                onClick={handleBackToEvents}
-                title="Back to Event Selection"
-              >
-                <ArrowLeft size={16} />
-                <span>Switch Event</span>
-              </button>
+              {events.length > 1 && (
+                <button
+                  type="button"
+                  className="btn-back-link"
+                  onClick={handleBackToEvents}
+                  title="Back to Event Selection"
+                >
+                  <ArrowLeft size={16} />
+                  <span>Switch Event</span>
+                </button>
+              )}
               <h3 className="active-event-title">{selectedEvent.eventName}</h3>
               <div className="active-event-meta-tags">
                 <span className="meta-tag">
@@ -392,6 +482,20 @@ export default function EventScannerPortal({ onBackToLogin }) {
                   <span>{selectedEvent.coordinatorName || 'Coordinator'}</span>
                 </span>
               </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                <label htmlFor="scanner-session-input" style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+                  Session:
+                </label>
+                <input
+                  id="scanner-session-input"
+                  type="text"
+                  className="exact-form-input"
+                  style={{ height: 32, width: 220, fontSize: 12.5, padding: '4px 10px' }}
+                  value={sessionLabel}
+                  onChange={(e) => setSessionLabel(e.target.value)}
+                  placeholder="e.g. Morning Session / 9:00 AM - 12:00 PM"
+                />
+              </div>
             </div>
 
             <div className="header-banner-right header-banner-right-stack">
@@ -403,7 +507,12 @@ export default function EventScannerPortal({ onBackToLogin }) {
               >
                 <Users size={16} />
                 <span>
-                  Student list{eventRoster?.totalStudents > 0 ? ` (${eventRoster.totalStudents})` : ''}
+                  Student list
+                  {eventRoster?.onspotMode
+                    ? ' (Onspot)'
+                    : eventRoster?.totalStudents > 0
+                      ? ` (${eventRoster.totalStudents})`
+                      : ''}
                 </span>
               </button>
               <button
@@ -439,6 +548,7 @@ export default function EventScannerPortal({ onBackToLogin }) {
               <LiveAttendanceDashboard
                 selectedEvent={selectedEvent}
                 attendanceRecords={attendanceRecords}
+                eventRoster={eventRoster}
                 onFinishSession={handleFinishScanning}
               />
             </div>
@@ -480,12 +590,58 @@ export default function EventScannerPortal({ onBackToLogin }) {
               </div>
             </div>
 
+            {/* 4-Category Registration vs Attendance Breakdown (Clickable Lists) */}
+            <div className="live-breakdown-strip summary-breakdown-strip">
+              <button
+                type="button"
+                className="live-breakdown-pill"
+                onClick={() => setSummaryBreakdownTab('registeredList')}
+              >
+                <span className="lb-label">Registered</span>
+                <span className="lb-val">{summaryBreakdown.counts.totalRegistered}</span>
+              </button>
+              <button
+                type="button"
+                className="live-breakdown-pill pill-green"
+                onClick={() => setSummaryBreakdownTab('registeredAttended')}
+              >
+                <span className="lb-label">Registered Attended</span>
+                <span className="lb-val">{summaryBreakdown.counts.registeredAttended}</span>
+              </button>
+              <button
+                type="button"
+                className="live-breakdown-pill pill-blue"
+                onClick={() => setSummaryBreakdownTab('onspotAttended')}
+              >
+                <span className="lb-label">Onspot Attended</span>
+                <span className="lb-val">{summaryBreakdown.counts.onspotAttended}</span>
+              </button>
+              <button
+                type="button"
+                className="live-breakdown-pill pill-amber"
+                onClick={() => setSummaryBreakdownTab('registeredAbsent')}
+              >
+                <span className="lb-label">Registered - Didn&apos;t Attend</span>
+                <span className="lb-val">{summaryBreakdown.counts.registeredAbsent}</span>
+              </button>
+            </div>
+
+            {summaryBreakdownTab && (
+              <AttendanceBreakdownModal
+                event={selectedEvent}
+                roster={eventRoster}
+                attendanceRecords={attendanceRecords}
+                initialTab={summaryBreakdownTab}
+                onClose={() => setSummaryBreakdownTab(null)}
+              />
+            )}
+
             {/* Primary Action: Excel Report Download */}
             <div className="summary-actions-group">
               <button
                 type="button"
                 className="btn-download-final-excel"
-                onClick={() => generateEventAttendanceExcel(selectedEvent, attendanceRecords)}
+                onClick={() => downloadAuthenticatedExcelExport({ eventId: selectedEvent.id })}
                 disabled={attendanceRecords.length === 0}
               >
                 <FileSpreadsheet size={18} />

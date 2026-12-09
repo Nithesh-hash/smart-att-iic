@@ -12,13 +12,15 @@ import {
   Trash2,
   X,
   FileSpreadsheet,
-  AlertCircle
+  AlertCircle,
+  UserCheck
 } from 'lucide-react';
 import {
   parseEventRosterExcel,
   saveEventRoster,
   removeStudentFromEventRoster,
-  clearEventRoster
+  clearEventRoster,
+  setEventOnspotMode
 } from '../../services/eventAttendanceService';
 
 export default function RosterManagerModal({
@@ -32,6 +34,8 @@ export default function RosterManagerModal({
   const [statusMsg, setStatusMsg] = useState(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const fileInputRef = useRef(null);
+
+  const isOnspot = Boolean(roster?.onspotMode);
 
   const studentsList = useMemo(() => {
     if (!roster) return [];
@@ -97,6 +101,31 @@ export default function RosterManagerModal({
     }
   };
 
+  const handleToggleOnspot = async () => {
+    if (!event?.id || isBusy) return;
+    setIsBusy(true);
+    setStatusMsg(null);
+    setConfirmClearAll(false);
+    try {
+      const nextMode = !isOnspot;
+      const updated = await setEventOnspotMode(event.id, nextMode);
+      if (onRosterUpdated) onRosterUpdated(updated);
+      setStatusMsg({
+        type: 'info',
+        text: nextMode
+          ? 'Onspot enabled — Any valid student ID card can now be scanned directly without Excel verification.'
+          : 'Onspot disabled — Scans will now verify against your stored registered student Excel list.'
+      });
+    } catch (err) {
+      setStatusMsg({
+        type: 'error',
+        text: err.message || 'Failed to update Onspot setting.'
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const handleDeleteAll = async () => {
     if (!event?.id) return;
     setIsBusy(true);
@@ -147,6 +176,34 @@ export default function RosterManagerModal({
           </button>
         </div>
 
+        {/* Onspot Mode Toggle Bar */}
+        <div className={`onspot-toggle-card ${isOnspot ? 'is-active' : ''}`}>
+          <div className="onspot-toggle-info">
+            <div className="onspot-toggle-title-row">
+              <span className="onspot-toggle-label">Onspot</span>
+              <span className={`onspot-state-pill ${isOnspot ? 'pill-on' : 'pill-off'}`}>
+                {isOnspot ? 'ON' : 'OFF'}
+              </span>
+            </div>
+            <p className="onspot-toggle-desc">
+              {isOnspot
+                ? 'Active — Scan any student ID card directly without verifying or uploading an Excel list.'
+                : 'Off — Scans are verified against the uploaded Excel student list below.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isOnspot}
+            aria-label="Toggle Onspot mode"
+            className={`onspot-toggle-switch ${isOnspot ? 'is-on' : ''}`}
+            disabled={isBusy}
+            onClick={handleToggleOnspot}
+          >
+            <span className="onspot-toggle-thumb" />
+          </button>
+        </div>
+
         {/* Status Message */}
         {statusMsg && (
           <div className={`roster-feedback-banner type-${statusMsg.type}`} style={{ marginBottom: 12 }}>
@@ -157,148 +214,171 @@ export default function RosterManagerModal({
           </div>
         )}
 
-        {/* Controls Bar: Search + Upload New + Delete All */}
-        <div className="roster-modal-controls">
-          <div className="search-input-pill-box roster-modal-search">
-            <Search size={14} className="search-icon-gray" />
-            <input
-              type="text"
-              className="search-input-clean"
-              style={{ width: '100%' }}
-              placeholder="Search Reg. No, Name, or Email..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="btn-clear-search"
-                onClick={() => setSearchQuery('')}
-              >
-                <X size={14} />
-              </button>
+        {isOnspot ? (
+          <div className="onspot-active-panel">
+            <UserCheck size={38} color="#190059" style={{ marginBottom: 10 }} />
+            <h5>Onspot Mode Active</h5>
+            <p>
+              No Excel upload or roster verification is required. Any valid VIT student ID card can be scanned directly.
+            </p>
+            {studentsList.length > 0 && (
+              <div className="onspot-preserved-note">
+                <Users size={16} style={{ flexShrink: 0, marginTop: 1, color: '#190059' }} />
+                <span>
+                  Your stored Excel list (<strong>{studentsList.length} student{studentsList.length === 1 ? '' : 's'}</strong>
+                  {roster?.filename ? ` from "${roster.filename}"` : ''}) is safely preserved. Toggle <strong>Onspot</strong> OFF anytime to view and verify against it.
+                </span>
+              </div>
             )}
           </div>
-
-          <div className="roster-modal-btns">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              style={{ display: 'none' }}
-              onChange={handleUploadNew}
-            />
-            <button
-              type="button"
-              className="btn-upload-roster-purple"
-              disabled={isBusy}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload size={14} />
-              <span>{studentsList.length > 0 ? 'Upload New Excel' : 'Upload Excel'}</span>
-            </button>
-
-            {studentsList.length > 0 && !confirmClearAll && (
-              <button
-                type="button"
-                className="btn-clear-roster-outline"
-                disabled={isBusy}
-                onClick={() => setConfirmClearAll(true)}
-              >
-                <Trash2 size={14} />
-                <span>Delete All</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Delete All Confirmation Bar */}
-        {confirmClearAll && (
-          <div className="roster-confirm-clear-bar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#991b1b', fontSize: 13, fontWeight: 600 }}>
-              <AlertCircle size={16} />
-              <span>Delete all {studentsList.length} registered students from this event?</span>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                className="btn-cancel-modal"
-                onClick={() => setConfirmClearAll(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn-confirm-delete-all-red"
-                disabled={isBusy}
-                onClick={handleDeleteAll}
-              >
-                Yes, Delete All
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Students Table */}
-        <div className="roster-modal-table-wrap">
-          {studentsList.length > 0 ? (
-            <table className="exact-admin-table roster-modal-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '44px' }}>#</th>
-                  <th>Reg. No</th>
-                  <th>Student Name</th>
-                  <th>Email ID</th>
-                  <th style={{ width: '70px', textAlign: 'center' }}>Delete</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredStudents.length > 0 ? (
-                  filteredStudents.map((stu, idx) => (
-                    <tr key={stu.regNo}>
-                      <td>{idx + 1}</td>
-                      <td>
-                        <span className="reg-badge-purple">{stu.regNo}</span>
-                      </td>
-                      <td style={{ fontWeight: 600, color: '#111827' }}>{stu.name || 'VIT Student'}</td>
-                      <td style={{ color: '#4b5563', fontSize: 12.5 }}>{stu.email || '—'}</td>
-                      <td style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          className="btn-delete-row-att"
-                          disabled={isBusy}
-                          onClick={() => handleDeleteOne(stu)}
-                          title={`Remove ${stu.regNo}`}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', padding: 28, color: '#6b7280' }}>
-                      No matching students found for "{searchQuery}".
-                    </td>
-                  </tr>
+        ) : (
+          <>
+            {/* Controls Bar: Search + Upload New + Delete All */}
+            <div className="roster-modal-controls">
+              <div className="search-input-pill-box roster-modal-search">
+                <Search size={14} className="search-icon-gray" />
+                <input
+                  type="text"
+                  className="search-input-clean"
+                  style={{ width: '100%' }}
+                  placeholder="Search Reg. No, Name, or Email..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="btn-clear-search"
+                    onClick={() => setSearchQuery('')}
+                  >
+                    <X size={14} />
+                  </button>
                 )}
-              </tbody>
-            </table>
-          ) : (
-            <div className="roster-modal-empty">
-              <FileSpreadsheet size={38} color="#9ca3af" style={{ marginBottom: 10 }} />
-              <h5>No Registered Student Excel Uploaded</h5>
-              <p>
-                Click <strong>Upload Excel</strong> above to add a sheet containing Registration Number, Name, and Email ID.
-              </p>
+              </div>
+
+              <div className="roster-modal-btns">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  style={{ display: 'none' }}
+                  onChange={handleUploadNew}
+                />
+                <button
+                  type="button"
+                  className="btn-upload-roster-purple"
+                  disabled={isBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload size={14} />
+                  <span>{studentsList.length > 0 ? 'Upload New Excel' : 'Upload Excel'}</span>
+                </button>
+
+                {studentsList.length > 0 && !confirmClearAll && (
+                  <button
+                    type="button"
+                    className="btn-clear-roster-outline"
+                    disabled={isBusy}
+                    onClick={() => setConfirmClearAll(true)}
+                  >
+                    <Trash2 size={14} />
+                    <span>Delete All</span>
+                  </button>
+                )}
+              </div>
             </div>
-          )}
-        </div>
+
+            {/* Delete All Confirmation Bar */}
+            {confirmClearAll && (
+              <div className="roster-confirm-clear-bar">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#991b1b', fontSize: 13, fontWeight: 600 }}>
+                  <AlertCircle size={16} />
+                  <span>Delete all {studentsList.length} registered students from this event?</span>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn-cancel-modal"
+                    onClick={() => setConfirmClearAll(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-confirm-delete-all-red"
+                    disabled={isBusy}
+                    onClick={handleDeleteAll}
+                  >
+                    Yes, Delete All
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Students Table */}
+            <div className="roster-modal-table-wrap">
+              {studentsList.length > 0 ? (
+                <table className="exact-admin-table roster-modal-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '44px' }}>#</th>
+                      <th>Reg. No</th>
+                      <th>Student Name</th>
+                      <th>Email ID</th>
+                      <th style={{ width: '70px', textAlign: 'center' }}>Delete</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredStudents.length > 0 ? (
+                      filteredStudents.map((stu, idx) => (
+                        <tr key={stu.regNo}>
+                          <td>{idx + 1}</td>
+                          <td>
+                            <span className="reg-badge-purple">{stu.regNo}</span>
+                          </td>
+                          <td style={{ fontWeight: 600, color: '#111827' }}>{stu.name || 'VIT Student'}</td>
+                          <td style={{ color: '#4b5563', fontSize: 12.5 }}>{stu.email || '—'}</td>
+                          <td style={{ textAlign: 'center' }}>
+                            <button
+                              type="button"
+                              className="btn-delete-row-att"
+                              disabled={isBusy}
+                              onClick={() => handleDeleteOne(stu)}
+                              title={`Remove ${stu.regNo}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} style={{ textAlign: 'center', padding: 28, color: '#6b7280' }}>
+                          No matching students found for "{searchQuery}".
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="roster-modal-empty">
+                  <FileSpreadsheet size={38} color="#9ca3af" style={{ marginBottom: 10 }} />
+                  <h5>No Registered Student Excel Uploaded</h5>
+                  <p>
+                    Click <strong>Upload Excel</strong> above to add a sheet containing Registration Number, Name, and Email ID, or toggle <strong>Onspot</strong> ON to scan any ID card.
+                  </p>
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
         {/* Footer Count */}
         <div className="roster-modal-footer">
           <span style={{ fontSize: 12.5, color: '#6b7280' }}>
-            Showing {filteredStudents.length} of {studentsList.length} registered student(s)
+            {isOnspot
+              ? `Onspot active • Open scanning (${studentsList.length} stored in Excel)`
+              : `Showing ${filteredStudents.length} of ${studentsList.length} registered student(s)`}
           </span>
           <button type="button" className="btn-cancel-modal" onClick={onClose}>
             Done

@@ -17,9 +17,11 @@ import {
   X
 } from 'lucide-react';
 import {
-  generateEventAttendanceExcel,
-  deleteAttendanceRecord
+  deleteAttendanceRecord,
+  computeEventAttendanceBreakdown
 } from '../../services/eventAttendanceService';
+import { downloadAuthenticatedExcelExport } from '../../services/apiClient';
+import AttendanceBreakdownModal from './AttendanceBreakdownModal';
 
 function formatRecordDate(item) {
   if (item?.attendanceDate) return item.attendanceDate;
@@ -38,16 +40,22 @@ function formatRecordDate(item) {
 export default function LiveAttendanceDashboard({
   selectedEvent,
   attendanceRecords = [],
+  eventRoster = null,
   onFinishSession,
   onRefresh
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
+  const [breakdownTab, setBreakdownTab] = useState(null);
 
   // Statistics
   const totalScanned = attendanceRecords.length;
   const latestScan = attendanceRecords[0] || null;
+  const breakdown = useMemo(
+    () => computeEventAttendanceBreakdown(eventRoster, attendanceRecords),
+    [eventRoster, attendanceRecords]
+  );
 
   // Filtered table data (searches Reg No, Name, Date, or Time)
   const filteredRecords = useMemo(() => {
@@ -61,7 +69,7 @@ export default function LiveAttendanceDashboard({
     );
   }, [attendanceRecords, searchQuery]);
 
-  // Handle Excel Export
+  // Handle Authenticated Excel Export (.xlsx via Express server)
   const handleExportExcel = async () => {
     if (attendanceRecords.length === 0) {
       alert('No attendance records have been scanned yet for this event.');
@@ -69,7 +77,7 @@ export default function LiveAttendanceDashboard({
     }
     setIsExporting(true);
     try {
-      await generateEventAttendanceExcel(selectedEvent, attendanceRecords);
+      await downloadAuthenticatedExcelExport({ eventId: selectedEvent.id });
     } catch (err) {
       console.error('Excel export error:', err);
       alert('Failed to generate Excel report: ' + err.message);
@@ -142,6 +150,42 @@ export default function LiveAttendanceDashboard({
         </div>
       </div>
 
+      {/* Live Attendance vs Registration Breakdown Strip (Click any tile to view list) */}
+      <div className="live-breakdown-strip">
+        <button
+          type="button"
+          className="live-breakdown-pill"
+          onClick={() => setBreakdownTab('registeredList')}
+        >
+          <span className="lb-label">Registered</span>
+          <span className="lb-val">{breakdown.counts.totalRegistered}</span>
+        </button>
+        <button
+          type="button"
+          className="live-breakdown-pill pill-green"
+          onClick={() => setBreakdownTab('registeredAttended')}
+        >
+          <span className="lb-label">Registered Attended</span>
+          <span className="lb-val">{breakdown.counts.registeredAttended}</span>
+        </button>
+        <button
+          type="button"
+          className="live-breakdown-pill pill-blue"
+          onClick={() => setBreakdownTab('onspotAttended')}
+        >
+          <span className="lb-label">Onspot Attended</span>
+          <span className="lb-val">{breakdown.counts.onspotAttended}</span>
+        </button>
+        <button
+          type="button"
+          className="live-breakdown-pill pill-amber"
+          onClick={() => setBreakdownTab('registeredAbsent')}
+        >
+          <span className="lb-label">Registered - Didn&apos;t Attend</span>
+          <span className="lb-val">{breakdown.counts.registeredAbsent}</span>
+        </button>
+      </div>
+
       {/* Table Section Card */}
       <div className="live-table-outer-card">
         <div className="live-table-top-bar">
@@ -205,7 +249,15 @@ export default function LiveAttendanceDashboard({
                   <tr key={item.id || item.regNo} className="live-scan-row">
                     <td className="cell-rank">{idx + 1}</td>
                     <td className="cell-regno">
-                      <span className="reg-badge-purple">{item.regNo}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="reg-badge-purple">{item.regNo || item.reg_no}</span>
+                        {item.is_unknown_student && (
+                          <span className="breakdown-status-badge st-absent">Unlisted</span>
+                        )}
+                        {item.pendingSync && (
+                          <span className="breakdown-status-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>Queued</span>
+                        )}
+                      </div>
                       {item.studentName && item.studentName !== 'VIT Student' && (
                         <div className="cell-student-subname">{item.studentName}</div>
                       )}
@@ -283,6 +335,17 @@ export default function LiveAttendanceDashboard({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Attendance & Registration Breakdown Lists Modal */}
+      {breakdownTab && (
+        <AttendanceBreakdownModal
+          event={selectedEvent}
+          roster={eventRoster}
+          attendanceRecords={attendanceRecords}
+          initialTab={breakdownTab}
+          onClose={() => setBreakdownTab(null)}
+        />
       )}
     </div>
   );

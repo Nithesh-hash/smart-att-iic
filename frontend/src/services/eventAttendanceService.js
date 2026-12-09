@@ -19,6 +19,8 @@ import ExcelJS from 'exceljs';
 import * as XLSX from 'xlsx';
 import { getDb } from '../firebase/firebaseConfig';
 import { getSchoolMappings } from './dataService';
+import { apiRequest } from './apiClient';
+import { enqueueScanForRetry } from './scanQueueService';
 import defaultSchoolsConfig from '../config/schools.json';
 
 const ATTENDANCE_CACHE_PREFIX = 'smart_att_event_attendance_';
@@ -239,77 +241,61 @@ export function getEventAttendanceSync(eventId) {
 }
 
 /**
- * Fetch all attendance records for a specific event from Firestore & LocalStorage
+ * Fetch all attendance records for a specific event via authorized backend API
  */
 export async function getEventAttendance(eventId) {
   if (!eventId) return [];
   const localList = getEventAttendanceSync(eventId);
 
-  const db = getDb();
-  if (db) {
+  try {
+    const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/attendance`);
+    const remoteList = Array.isArray(res?.records) ? res.records : [];
+    remoteList.sort((a, b) => new Date(b.scanned_at || b.scannedAt || 0) - new Date(a.scanned_at || a.scannedAt || 0));
+
     try {
-      const q = query(
-        collection(db, 'event_attendance_records'),
-        where('eventId', '==', eventId)
-      );
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        const remoteList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        remoteList.sort((a, b) => new Date(b.scannedAt || 0) - new Date(a.scannedAt || 0));
-
-        // Update local cache
-        try {
-          localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${eventId}`, JSON.stringify(remoteList));
-        } catch (e) {}
-
-        return remoteList;
+      localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${eventId}`, JSON.stringify(remoteList));
+      if (res?.roster) {
+        localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(res.roster));
       }
-    } catch (err) {
-      console.warn('Firestore attendance fetch warning, using local cache:', err);
+    } catch (e) {}
+
+    return remoteList;
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403) {
+      throw err;
     }
+    console.warn('API attendance fetch warning, using local cache:', err.message);
   }
 
   return localList;
 }
 
 /**
- * Real-time subscriber for attendance updates of an active event
+ * Subscriber for attendance updates of an active event (local events + background refresh)
  */
 export function subscribeToEventAttendance(eventId, callback) {
   if (!eventId || !callback || typeof callback !== 'function') return () => {};
 
-  // 1. Emit current local cache immediately for 0ms delay
   const initial = getEventAttendanceSync(eventId);
   callback(initial);
 
-  let unsubFirestore = null;
-  const db = getDb();
-  if (db) {
-    try {
-      const q = query(
-        collection(db, 'event_attendance_records'),
-        where('eventId', '==', eventId)
-      );
-      unsubFirestore = onSnapshot(q, (snap) => {
-        const remoteList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        remoteList.sort((a, b) => new Date(b.scannedAt || 0) - new Date(a.scannedAt || 0));
+  getEventAttendance(eventId)
+    .then((list) => callback(list))
+    .catch(() => {});
 
-        try {
-          localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${eventId}`, JSON.stringify(remoteList));
-        } catch (e) {}
-
-        callback(remoteList);
-      }, (err) => {
-        console.warn('Attendance onSnapshot warning:', err);
-      });
-    } catch (err) {
-      console.warn('Failed to attach attendance onSnapshot:', err);
-    }
-  }
+  const refreshTimer = setInterval(() => {
+    getEventAttendance(eventId)
+      .then((list) => callback(list))
+      .catch(() => {});
+  }, 15000);
 
   const handleLocalChange = (e) => {
-    if (!e.detail || e.detail.eventId === eventId) {
-      callback(getEventAttendanceSync(eventId));
+    if (!e.detail || !e.detail.eventId || e.detail.eventId === eventId) {
+      if (e.detail?.syncedFromQueue) {
+        getEventAttendance(eventId).then((list) => callback(list)).catch(() => {});
+      } else {
+        callback(getEventAttendanceSync(eventId));
+      }
     }
   };
 
@@ -319,9 +305,7 @@ export function subscribeToEventAttendance(eventId, callback) {
   }
 
   return () => {
-    if (unsubFirestore) {
-      try { unsubFirestore(); } catch (e) {}
-    }
+    clearInterval(refreshTimer);
     if (typeof window !== 'undefined') {
       window.removeEventListener('smart_att_attendance_updated', handleLocalChange);
       window.removeEventListener('storage', handleLocalChange);
@@ -414,6 +398,7 @@ export async function recordStudentAttendance({
   event,
   regNo,
   method = 'Mobile Barcode Scanner',
+  session = '',
   recordedBy = 'Event Coordinator',
   bypassRosterCheck = false
 }) {
@@ -423,149 +408,151 @@ export async function recordStudentAttendance({
 
   const cleanRegNo = extractRegNoFromScannedText(regNo);
   if (!cleanRegNo || !isValidVitRegNo(cleanRegNo)) {
-    throw new Error(`Invalid registration number: "${regNo}". Must be a valid 9-character VIT ID (e.g. 24MIS0319).`);
+    throw new Error(`Invalid registration number: "${regNo}". Must be a 9-character VIT ID (e.g. 24MIS0319).`);
   }
 
-  const recordId = `${event.id}_${cleanRegNo}`;
-
-  // 1. Check local cache for immediate 0ms duplicate detection
+  const recordId = `${event.id}__${cleanRegNo}`;
   const currentLocal = getEventAttendanceSync(event.id);
-  const existingLocal = currentLocal.find(r => r.regNo === cleanRegNo || r.id === recordId);
+  const existingLocal = currentLocal.find(r => r.regNo === cleanRegNo || r.reg_no === cleanRegNo || r.id === recordId);
   if (existingLocal) {
     return {
       success: false,
       isDuplicate: true,
       existingRecord: existingLocal,
-      message: `Student ${cleanRegNo} is already marked present at ${existingLocal.attendanceTime || 'earlier today'}.`
+      message: `Already checked in: ${cleanRegNo} at ${existingLocal.attendanceTime || 'earlier today'}.`
     };
   }
 
-  // 2. Build record immediately without blocking on slow network lookups
-  const rosterData = getEventRosterSync(event.id);
-  const rosterStudentsMap = rosterData?.studentsMap || {};
-  const hasRoster = Object.keys(rosterStudentsMap).length > 0;
-  const rosterMatch = hasRoster ? rosterStudentsMap[cleanRegNo] : null;
+  const clientScanId = `cs_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-  if (hasRoster && !rosterMatch && !bypassRosterCheck) {
-    // Check global student directory quickly if available for friendly name display
-    let knownName = '';
-    try {
-      const info = await Promise.race([
-        lookupStudentByRegNo(cleanRegNo),
-        new Promise((resolve) => setTimeout(() => resolve(null), 1200))
-      ]);
-      if (info && info.name && info.name !== 'VIT Student') {
-        knownName = info.name;
+  try {
+    const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(event.id)}/scan`, {
+      method: 'POST',
+      body: {
+        regNo: cleanRegNo,
+        source: method,
+        method,
+        session,
+        bypassRosterCheck: Boolean(bypassRosterCheck),
+        client_scan_id: clientScanId
       }
-    } catch {}
+    });
+
+    if (res && res.notRegistered) {
+      return res;
+    }
+
+    if (res && res.success && res.record) {
+      const updatedList = [res.record, ...currentLocal.filter(r => r.id !== res.record.id && r.regNo !== cleanRegNo)];
+      try {
+        localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${event.id}`, JSON.stringify(updatedList));
+      } catch (e) {}
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('smart_att_attendance_updated', {
+          detail: { eventId: event.id, record: res.record }
+        }));
+      }
+      return res;
+    }
+
+    return res;
+  } catch (err) {
+    // 409 Conflict -> Duplicate check-in enforced transactionally on server
+    if (err?.status === 409) {
+      const existingRecord = err.payload?.existingRecord || null;
+      return {
+        success: false,
+        isDuplicate: true,
+        existingRecord,
+        message: err.payload?.message || `Already checked in: ${cleanRegNo}.`
+      };
+    }
+
+    // 401 / 403 / 400 -> Authorization or validation errors are strict, never queued
+    if (err?.status === 401 || err?.status === 403 || err?.status === 400) {
+      throw err;
+    }
+
+    // Transient network / offline / 5xx -> Buffer into client-side retry queue cleanly
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    let hours = now.getHours();
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    const attendanceDate = `${dd}-${mm}-${yyyy}`;
+    const attendanceTime = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+    const branchCode = cleanRegNo.substring(2, 5);
+    const firstDay = event.days?.[0] || {};
+
+    const optimisticRecord = {
+      id: recordId,
+      event_id: event.id,
+      eventId: event.id,
+      eventName: event.eventName || 'Event',
+      eventDate: firstDay.date || event.date || attendanceDate,
+      eventVenue: firstDay.venue || event.venue || 'Campus',
+      eventTime: firstDay.startTime ? `${firstDay.startTime} - ${firstDay.endTime || ''}` : 'Scheduled',
+      session: session || 'Main Session',
+      reg_no: cleanRegNo,
+      regNo: cleanRegNo,
+      studentName: 'VIT Student (Pending Sync)',
+      studentEmail: '',
+      school: resolveSchoolFromBranch(branchCode),
+      branch: branchCode,
+      scannedAt: now.toISOString(),
+      scanned_at: now.toISOString(),
+      attendanceDate,
+      attendanceTime,
+      status: 'Present',
+      method,
+      source: method,
+      pendingSync: true,
+      recordedBy
+    };
+
+    enqueueScanForRetry({
+      client_scan_id: clientScanId,
+      eventId: event.id,
+      regNo: cleanRegNo,
+      session,
+      source: method,
+      method,
+      bypassRosterCheck: Boolean(bypassRosterCheck)
+    });
+
+    const updatedList = [optimisticRecord, ...currentLocal.filter(r => r.id !== recordId)];
+    try {
+      localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${event.id}`, JSON.stringify(updatedList));
+    } catch (e) {}
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('smart_att_attendance_updated', {
+        detail: { eventId: event.id, record: optimisticRecord }
+      }));
+    }
 
     return {
-      success: false,
-      notRegistered: true,
-      regNo: cleanRegNo,
-      studentName: knownName,
-      message: `${knownName ? `${knownName} (${cleanRegNo})` : cleanRegNo} is not registered in this event.`
+      success: true,
+      queued: true,
+      isDuplicate: false,
+      record: optimisticRecord,
+      message: `Offline/Burst Sync Queued: ${cleanRegNo}`
     };
   }
-
-  const branchCode = cleanRegNo.substring(2, 5);
-  const detectedSchool = resolveSchoolFromBranch(branchCode);
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const year = now.getFullYear();
-  let hours = now.getHours();
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12 || 12;
-  const hoursStr = String(hours).padStart(2, '0');
-  const attendanceDate = `${day}-${month}-${year}`;
-  const attendanceTime = `${hoursStr}:${minutes} ${ampm}`;
-
-  const firstDay = event.days?.[0] || {};
-  const eventVenue = firstDay.venue || event.venue || 'Campus';
-  const eventDate = firstDay.date || event.date || attendanceDate;
-  const eventTime = firstDay.startTime ? `${firstDay.startTime} - ${firstDay.endTime || ''}` : 'Scheduled';
-
-  const resolvedName = rosterMatch?.name || 'VIT Student';
-  const resolvedEmail = rosterMatch?.email || '';
-
-  const newRecord = {
-    id: recordId,
-    eventId: event.id,
-    eventName: event.eventName || 'Event',
-    eventDate,
-    eventVenue,
-    eventTime,
-    regNo: cleanRegNo,
-    studentName: resolvedName,
-    studentEmail: resolvedEmail,
-    school: detectedSchool,
-    branch: branchCode,
-    scannedAt: now.toISOString(),
-    attendanceDate,
-    attendanceTime,
-    status: 'Present',
-    method,
-    isManualOverride: Boolean(bypassRosterCheck),
-    recordedBy
-  };
-
-  // 3. Save to local storage immediately for 0ms UI update
-  const updatedList = [newRecord, ...currentLocal.filter(r => r.id !== recordId)];
-  try {
-    localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${event.id}`, JSON.stringify(updatedList));
-  } catch (e) {
-    console.warn('LocalStorage save error:', e);
-  }
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('smart_att_attendance_updated', {
-      detail: { eventId: event.id, record: newRecord }
-    }));
-  }
-
-  // 4. Sync student info + save to Firestore in background without stalling next scan
-  const db = getDb();
-  if (db) {
-    (async () => {
-      try {
-        let finalRecord = newRecord;
-        if (!rosterMatch) {
-          const studentInfo = await lookupStudentByRegNo(cleanRegNo).catch(() => null);
-          if (studentInfo) {
-            finalRecord = {
-              ...newRecord,
-              studentName: studentInfo.name || newRecord.studentName,
-              studentEmail: studentInfo.email || newRecord.studentEmail,
-              school: studentInfo.school || detectedSchool
-            };
-          }
-        }
-        const docRef = doc(db, 'event_attendance_records', recordId);
-        const existingDoc = await getDoc(docRef);
-        if (!existingDoc.exists()) {
-          await setDoc(docRef, finalRecord);
-        }
-      } catch (err) {
-        console.warn('Background Firestore attendance sync warning:', err);
-      }
-    })();
-  }
-
-  return {
-    success: true,
-    isDuplicate: false,
-    record: newRecord,
-    message: `Marked present: ${cleanRegNo}${resolvedName !== 'VIT Student' ? ` (${resolvedName})` : ''}`
-  };
 }
 
 /**
- * Delete an attendance record
+ * Delete an attendance record via authorized backend API
  */
 export async function deleteAttendanceRecord(recordId, eventId) {
   if (!recordId || !eventId) return;
+
+  await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/attendance/${encodeURIComponent(recordId)}`, {
+    method: 'DELETE'
+  });
 
   const currentLocal = getEventAttendanceSync(eventId);
   const updatedList = currentLocal.filter(r => r.id !== recordId);
@@ -577,16 +564,6 @@ export async function deleteAttendanceRecord(recordId, eventId) {
     window.dispatchEvent(new CustomEvent('smart_att_attendance_updated', {
       detail: { eventId, deletedId: recordId }
     }));
-  }
-
-  const db = getDb();
-  if (db) {
-    try {
-      await deleteDoc(doc(db, 'event_attendance_records', recordId));
-      console.log('✅ Attendance record deleted from Cloud Firestore:', recordId);
-    } catch (err) {
-      console.warn('Firestore attendance delete warning:', err);
-    }
   }
 }
 
@@ -829,106 +806,64 @@ export function getEventRosterSync(eventId) {
 export async function saveEventRoster(eventId, students = [], filename = 'Registered_Students.xlsx') {
   if (!eventId) throw new Error('Event ID is required to save roster.');
 
-  const studentsMap = {};
-  const cleanStudents = [];
-  for (const s of students) {
-    const cleanReg = extractRegNoFromScannedText(s.regNo || s.registrationNumber);
-    if (!cleanReg) continue;
-    if (!studentsMap[cleanReg]) {
-      const item = {
-        regNo: cleanReg,
-        name: String(s.name || 'VIT Student').trim(),
-        email: String(s.email || '').trim()
-      };
-      studentsMap[cleanReg] = item;
-      cleanStudents.push(item);
-    }
-  }
-
-  const payload = {
-    eventId,
-    filename,
-    totalStudents: cleanStudents.length,
-    students: cleanStudents,
-    studentsMap,
-    updatedAt: new Date().toISOString()
-  };
-
-  try {
-    localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(payload));
-  } catch (e) {
-    console.warn('LocalStorage roster write error:', e);
-  }
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('smart_att_roster_updated', {
-      detail: { eventId, roster: payload }
-    }));
-  }
-
-  const db = getDb();
-  if (db) {
+  const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/roster`, {
+    method: 'PUT',
+    body: { students, filename }
+  });
+  const payload = res?.roster;
+  if (payload) {
     try {
-      await setDoc(doc(db, 'event_rosters', eventId), payload);
-    } catch (err) {
-      console.warn('Firestore roster save warning:', err);
+      localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(payload));
+    } catch (e) {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('smart_att_roster_updated', {
+        detail: { eventId, roster: payload }
+      }));
     }
   }
-
   return payload;
 }
 
 /**
- * Fetch registered student roster for an event from Firestore (with LocalStorage fallback)
+ * Fetch registered student roster for an event via authorized backend API
  */
 export async function getEventRoster(eventId) {
   if (!eventId) return null;
   const localRoster = getEventRosterSync(eventId);
 
-  const db = getDb();
-  if (db) {
-    try {
-      const snap = await getDoc(doc(db, 'event_rosters', eventId));
-      if (snap.exists()) {
-        const remote = snap.data();
+  try {
+    const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/attendance`);
+    if (res && 'roster' in res) {
+      if (res.roster) {
         try {
-          localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(remote));
+          localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(res.roster));
         } catch (e) {}
-        return remote;
+      } else {
+        try {
+          localStorage.removeItem(`${ROSTER_CACHE_PREFIX}${eventId}`);
+        } catch (e) {}
       }
-    } catch (err) {
-      console.warn('Firestore roster fetch warning:', err);
+      return res.roster;
     }
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403) throw err;
+    console.warn('API roster fetch warning:', err.message);
   }
 
   return localRoster;
 }
 
 /**
- * Real-time subscription to an event's registered student roster
+ * Subscription to an event's registered student roster
  */
 export function subscribeToEventRoster(eventId, callback) {
   if (!eventId || typeof callback !== 'function') return () => {};
 
   callback(getEventRosterSync(eventId));
 
-  let unsubFirestore = null;
-  const db = getDb();
-  if (db) {
-    try {
-      unsubFirestore = onSnapshot(doc(db, 'event_rosters', eventId), (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          try {
-            localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(data));
-          } catch (e) {}
-          callback(data);
-        } else {
-          callback(null);
-        }
-      }, () => {});
-    } catch (e) {}
-  }
+  getEventRoster(eventId)
+    .then((r) => callback(r))
+    .catch(() => {});
 
   const handleLocal = (e) => {
     if (!e.detail || e.detail.eventId === eventId) {
@@ -942,7 +877,6 @@ export function subscribeToEventRoster(eventId, callback) {
   }
 
   return () => {
-    if (unsubFirestore) try { unsubFirestore(); } catch (e) {}
     if (typeof window !== 'undefined') {
       window.removeEventListener('smart_att_roster_updated', handleLocal);
       window.removeEventListener('storage', handleLocal);
@@ -981,100 +915,264 @@ export async function removeStudentFromEventRoster(eventId, regNo) {
 }
 
 /**
- * Clear an event's uploaded participant roster
+ * Toggle Onspot Mode for an event while preserving any previously stored Excel roster.
+ */
+export async function setEventOnspotMode(eventId, onspotMode) {
+  if (!eventId) throw new Error('Event ID is required.');
+
+  const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/onspot`, {
+    method: 'PATCH',
+    body: { onspotMode: Boolean(onspotMode) }
+  });
+  const payload = res?.roster;
+  if (payload) {
+    try {
+      localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(payload));
+    } catch (e) {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('smart_att_roster_updated', {
+        detail: { eventId, roster: payload }
+      }));
+    }
+  }
+  return payload;
+}
+
+/**
+ * Clear an event's uploaded participant roster (preserving Onspot setting if enabled)
  */
 export async function clearEventRoster(eventId) {
   if (!eventId) return;
+
+  const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/roster`, {
+    method: 'DELETE'
+  });
+  const rosterAfter = res?.roster || null;
+
   try {
-    localStorage.removeItem(`${ROSTER_CACHE_PREFIX}${eventId}`);
+    if (rosterAfter) {
+      localStorage.setItem(`${ROSTER_CACHE_PREFIX}${eventId}`, JSON.stringify(rosterAfter));
+    } else {
+      localStorage.removeItem(`${ROSTER_CACHE_PREFIX}${eventId}`);
+    }
   } catch (e) {}
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('smart_att_roster_updated', {
-      detail: { eventId, roster: null }
+      detail: { eventId, roster: rosterAfter }
     }));
-  }
-
-  const db = getDb();
-  if (db) {
-    try {
-      await deleteDoc(doc(db, 'event_rosters', eventId));
-    } catch (err) {
-      console.warn('Firestore roster delete warning:', err);
-    }
   }
 }
 
 /**
- * Fetch summary of all scanned attendance records & uploaded rosters across all events
- * Allows Admin Panel & Portal event cards to display counts and download Excel reports anytime later.
+ * Fetch summary of all scanned attendance records & uploaded rosters across authorized events
  */
 export async function getAllScannedAttendanceSummary() {
   const attendanceByEvent = {};
   const rostersByEvent = {};
 
-  // 1. Seed from localStorage caches first
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(ATTENDANCE_CACHE_PREFIX)) {
-        const evId = k.substring(ATTENDANCE_CACHE_PREFIX.length);
-        const parsed = JSON.parse(localStorage.getItem(k) || '[]');
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          attendanceByEvent[evId] = parsed;
-        }
-      } else if (k && k.startsWith(ROSTER_CACHE_PREFIX)) {
-        const evId = k.substring(ROSTER_CACHE_PREFIX.length);
-        const parsed = JSON.parse(localStorage.getItem(k) || 'null');
-        if (parsed && parsed.studentsMap) {
-          rostersByEvent[evId] = parsed;
-        }
-      }
-    }
-  } catch (e) {}
-
-  // 2. Sync from Firestore
-  const db = getDb();
-  if (db) {
-    try {
-      const attSnap = await getDocs(collection(db, 'event_attendance_records'));
-      if (!attSnap.empty) {
-        const grouped = {};
-        attSnap.docs.forEach((d) => {
-          const rec = { id: d.id, ...d.data() };
-          if (!rec.eventId) return;
-          if (!grouped[rec.eventId]) grouped[rec.eventId] = [];
-          grouped[rec.eventId].push(rec);
-        });
-        Object.entries(grouped).forEach(([evId, list]) => {
-          list.sort((a, b) => new Date(b.scannedAt || 0) - new Date(a.scannedAt || 0));
-          attendanceByEvent[evId] = list;
-          try {
-            localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${evId}`, JSON.stringify(list));
-          } catch (e) {}
-        });
-      }
-    } catch (err) {
-      console.warn('Summary attendance fetch warning:', err);
-    }
-
-    try {
-      const rosterSnap = await getDocs(collection(db, 'event_rosters'));
-      if (!rosterSnap.empty) {
-        rosterSnap.docs.forEach((d) => {
-          const data = d.data();
-          if (data && data.eventId) {
-            rostersByEvent[data.eventId] = data;
+    const eventsRes = await apiRequest('/api/scanner/events');
+    const events = Array.isArray(eventsRes?.events) ? eventsRes.events : [];
+    await Promise.all(
+      events.map(async (ev) => {
+        try {
+          const detail = await apiRequest(`/api/scanner/events/${encodeURIComponent(ev.id)}/attendance`);
+          if (Array.isArray(detail?.records) && detail.records.length > 0) {
+            attendanceByEvent[ev.id] = detail.records;
             try {
-              localStorage.setItem(`${ROSTER_CACHE_PREFIX}${data.eventId}`, JSON.stringify(data));
+              localStorage.setItem(`${ATTENDANCE_CACHE_PREFIX}${ev.id}`, JSON.stringify(detail.records));
+            } catch (e) {}
+          } else {
+            try {
+              localStorage.removeItem(`${ATTENDANCE_CACHE_PREFIX}${ev.id}`);
             } catch (e) {}
           }
-        });
-      }
-    } catch (err) {
-      console.warn('Summary rosters fetch warning:', err);
-    }
+          if (detail?.roster) {
+            rostersByEvent[ev.id] = detail.roster;
+            try {
+              localStorage.setItem(`${ROSTER_CACHE_PREFIX}${ev.id}`, JSON.stringify(detail.roster));
+            } catch (e) {}
+          } else {
+            try {
+              localStorage.removeItem(`${ROSTER_CACHE_PREFIX}${ev.id}`);
+            } catch (e) {}
+          }
+        } catch (err) {
+          // Skip individual event on transient error
+        }
+      })
+    );
+  } catch (err) {
+    console.warn('Summary fetch warning:', err.message);
   }
 
   return { attendanceByEvent, rostersByEvent };
+}
+
+/**
+ * Compute Registered vs Attended / Onspot / Absent breakdown for an event
+ */
+export function computeEventAttendanceBreakdown(roster, attendanceRecords = []) {
+  const rawRosterList = Array.isArray(roster?.students)
+    ? roster.students
+    : Object.values(roster?.studentsMap || {});
+
+  const registeredMap = new Map();
+  rawRosterList.forEach((stu) => {
+    const regNo = extractRegNoFromScannedText(stu.regNo || stu.registrationNumber)
+      || String(stu.regNo || stu.registrationNumber || '').trim().toUpperCase();
+    if (!regNo || registeredMap.has(regNo)) return;
+    registeredMap.set(regNo, {
+      regNo,
+      name: String(stu.name || 'VIT Student').trim(),
+      email: String(stu.email || '').trim()
+    });
+  });
+
+  const attendedMap = new Map();
+  (attendanceRecords || []).forEach((rec) => {
+    const regNo = extractRegNoFromScannedText(rec.regNo)
+      || String(rec.regNo || '').trim().toUpperCase();
+    if (!regNo || attendedMap.has(regNo)) return;
+    attendedMap.set(regNo, {
+      ...rec,
+      regNo
+    });
+  });
+
+  const registeredList = [];
+  const registeredAttended = [];
+  const registeredAbsent = [];
+
+  registeredMap.forEach((stu, regNo) => {
+    const scanRec = attendedMap.get(regNo);
+    const attended = Boolean(scanRec);
+    const enriched = {
+      ...stu,
+      attended,
+      attendanceDate: scanRec?.attendanceDate || '',
+      attendanceTime: scanRec?.attendanceTime || '',
+      method: scanRec?.method || ''
+    };
+    registeredList.push(enriched);
+    if (attended) {
+      registeredAttended.push(enriched);
+    } else {
+      registeredAbsent.push(enriched);
+    }
+  });
+
+  const onspotAttended = [];
+  attendedMap.forEach((rec, regNo) => {
+    if (!registeredMap.has(regNo)) {
+      onspotAttended.push({
+        regNo,
+        name: rec.studentName && rec.studentName !== 'VIT Student' ? rec.studentName : 'VIT Student (Onspot)',
+        email: '',
+        attendanceDate: rec.attendanceDate || '',
+        attendanceTime: rec.attendanceTime || '',
+        method: rec.method || 'Mobile Barcode Scanner',
+        isManualOverride: Boolean(rec.isManualOverride)
+      });
+    }
+  });
+
+  return {
+    registeredList,
+    registeredAttended,
+    onspotAttended,
+    registeredAbsent,
+    counts: {
+      totalRegistered: registeredList.length,
+      registeredAttended: registeredAttended.length,
+      onspotAttended: onspotAttended.length,
+      registeredAbsent: registeredAbsent.length,
+      totalAttended: registeredAttended.length + onspotAttended.length
+    }
+  };
+}
+
+/**
+ * Export full multi-sheet Excel breakdown report (Summary, Registered Attended, Onspot Attended, Not Attended, All Registered)
+ */
+export async function generateAttendanceBreakdownExcel(event, roster, attendanceRecords = []) {
+  if (!event) throw new Error('No event specified for breakdown report.');
+
+  const breakdown = computeEventAttendanceBreakdown(roster, attendanceRecords);
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'VIT-IST Smart Attendance Segregator';
+  workbook.created = new Date();
+
+  const firstDay = event.days?.[0] || {};
+  const dateStr = firstDay.date || event.date || 'Scheduled';
+  const venueStr = firstDay.venue || event.venue || 'Campus';
+  const timeStr = firstDay.startTime ? `${firstDay.startTime} - ${firstDay.endTime || ''}` : (event.time || 'Scheduled');
+
+  // Sheet 1: Summary
+  const summarySheet = workbook.addWorksheet('Summary');
+  summarySheet.addRow([event.eventName || 'Event']).font = { name: 'Calibri', size: 13, bold: true };
+  summarySheet.addRow([`Date: ${dateStr} | Venue: ${venueStr} | Time: ${timeStr}`]);
+  summarySheet.addRow([]);
+  const sumHdr = summarySheet.addRow(['Category', 'Count']);
+  sumHdr.font = { name: 'Calibri', size: 11, bold: true };
+  summarySheet.addRow(['Total Registered Students', breakdown.counts.totalRegistered]);
+  summarySheet.addRow(['Registered & Attended', breakdown.counts.registeredAttended]);
+  summarySheet.addRow(['Onspot Attended (Not in Excel)', breakdown.counts.onspotAttended]);
+  summarySheet.addRow(["Registered - Didn't Attend", breakdown.counts.registeredAbsent]);
+  summarySheet.addRow(['Total Attended (Overall)', breakdown.counts.totalAttended]);
+  summarySheet.getColumn(1).width = 36;
+  summarySheet.getColumn(2).width = 14;
+
+  const appendListSheet = (title, rows, includeScanCols = true, includeStatusCol = false) => {
+    const ws = workbook.addWorksheet(title);
+    const headers = ['#', 'Registration Number', 'Student Name', 'Email ID'];
+    if (includeStatusCol) headers.push('Status');
+    if (includeScanCols) headers.push('Date', 'Time');
+
+    const hdrRow = ws.addRow(headers);
+    hdrRow.font = { name: 'Calibri', size: 11, bold: true };
+
+    rows.forEach((stu, i) => {
+      const vals = [i + 1, stu.regNo || '', stu.name || '', stu.email || ''];
+      if (includeStatusCol) vals.push(stu.attended ? 'Attended' : 'Not Attended');
+      if (includeScanCols) vals.push(stu.attendanceDate || '', stu.attendanceTime || '');
+      ws.addRow(vals);
+    });
+
+    ws.getColumn(1).width = 6;
+    ws.getColumn(2).width = 20;
+    ws.getColumn(3).width = 30;
+    ws.getColumn(4).width = 32;
+    if (includeStatusCol || includeScanCols) {
+      ws.getColumn(5).width = 16;
+      ws.getColumn(6).width = 16;
+      ws.getColumn(7).width = 16;
+    }
+  };
+
+  appendListSheet('Registered Attended', breakdown.registeredAttended, true, false);
+  appendListSheet('Onspot Attended', breakdown.onspotAttended, true, false);
+  appendListSheet('Not Attended', breakdown.registeredAbsent, false, false);
+  appendListSheet('All Registered', breakdown.registeredList, true, true);
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+
+  const cleanName = (event.eventName || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const safeDate = (dateStr || 'Report').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const fileName = `${cleanName}_${safeDate}_Breakdown.xlsx`;
+
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = downloadUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(downloadUrl);
+
+  return fileName;
 }

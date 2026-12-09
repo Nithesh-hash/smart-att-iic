@@ -14,30 +14,27 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Download, GraduationCap } from 'lucide-react';
+import { Download, GraduationCap, Camera } from 'lucide-react';
+import { isRunningAsStandalonePWA, triggerPWAInstall } from '../utils/pwaInstall';
 
 export default function Header({
   currentUser,
   onLogout,
+  onOpenScanner,
   onOpenStudentPortal
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(() => isRunningAsStandalonePWA());
   const dropdownRef = useRef(null);
 
-  const handleInstallPWA = async () => {
-    if (window.deferredPWAInstallPrompt) {
-      try {
-        window.deferredPWAInstallPrompt.prompt();
-        const choice = await window.deferredPWAInstallPrompt.userChoice;
-        if (choice.outcome === 'accepted') {
-          window.deferredPWAInstallPrompt = null;
-        }
-      } catch (e) {
-        console.warn('Install prompt error:', e);
-      }
-    } else {
-      alert('To install as WebApp:\n• Desktop: Click the Install icon in the URL address bar or Menu → "Install Smart Attendance"\n• Mobile: Tap Menu or Share → "Add to Home Screen"');
-    }
+  useEffect(() => {
+    const onInstalled = () => setIsStandalone(true);
+    window.addEventListener('pwa_installed', onInstalled);
+    return () => window.removeEventListener('pwa_installed', onInstalled);
+  }, []);
+
+  const handleInstallPWA = () => {
+    triggerPWAInstall();
   };
 
   // Close dropdown on outside click
@@ -53,14 +50,26 @@ export default function Header({
 
   return (
     <header className="exact-portal-header">
-      {/* Top-Right User Profile & Logout Dropdown (Matching Pic 3) */}
-      {currentUser && (
-        <div className="top-right-user-menu" ref={dropdownRef}>
+      {/* Top-Right User Profile, Install WebApp & Logout Dropdown (Matching Pic 3) */}
+      <div className="top-right-user-menu" ref={dropdownRef}>
+        {!isStandalone && (
           <button
             type="button"
-            className="user-profile-btn"
-            onClick={() => setDropdownOpen(!dropdownOpen)}
+            className="btn-install-topbar"
+            onClick={handleInstallPWA}
+            title="Install Smart Attendance as WebApp"
           >
+            <Download size={14} />
+            <span>Install WebApp</span>
+          </button>
+        )}
+        {currentUser && (
+          <>
+            <button
+              type="button"
+              className="user-profile-btn"
+              onClick={() => setDropdownOpen(!dropdownOpen)}
+            >
             <div className="user-circle-logo">
               <img src="/vit-emblem.webp" alt="VIT Emblem" className="vit-circle-img" />
             </div>
@@ -89,6 +98,37 @@ export default function Header({
                   <span>Install as WebApp</span>
                 </button>
               </div>
+
+              {/* Quick Switch to Authenticated ID Scanner */}
+              {onOpenScanner && (
+                <div style={{ padding: '0 16px', marginBottom: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      onOpenScanner();
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      backgroundColor: '#f5f3ff',
+                      color: '#190059',
+                      border: '1px solid #ddd6fe',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <Camera size={14} />
+                    <span>Try ID Scanning</span>
+                  </button>
+                </div>
+              )}
 
               {/* Quick Switch to Student OD Portal */}
               {onOpenStudentPortal && (
@@ -135,8 +175,9 @@ export default function Header({
               </div>
             </div>
           )}
-        </div>
-      )}
+          </>
+        )}
+      </div>
 
       {/* Centered Institutional Logos and Titles */}
       <div className="center-institutional-branding">

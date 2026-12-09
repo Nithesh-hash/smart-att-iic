@@ -12,10 +12,13 @@ import {
   setDoc,
   deleteDoc,
   doc,
-  onSnapshot
+  onSnapshot,
+  query,
+  where
 } from 'firebase/firestore';
 import { getDb } from '../firebase/firebaseConfig';
 import defaultSchoolsConfig from '../config/schools.json';
+import { apiRequest } from './apiClient';
 
 const EVENTS_KEY = 'smart_att_events_store';
 const HISTORY_KEY = 'smart_att_history_store';
@@ -143,66 +146,97 @@ export function getEventsSync() {
   return [];
 }
 
+const ROSTER_CACHE_PREFIX = 'smart_att_event_roster_';
+const ATTENDANCE_CACHE_PREFIX = 'smart_att_event_att_';
+
+/**
+ * Merge authoritative Firestore records with only explicitly pending offline local writes.
+ * Prevents deleted Firestore records from ever being resurrected out of stale localStorage.
+ */
+function mergeAuthoritativeRecords(cleanRemote, localList, enrichRemoteFn = null) {
+  const remoteIds = new Set(cleanRemote.map(item => item.id));
+  const pendingLocal = localList.filter(l => l && l._pendingSync === true && !remoteIds.has(l.id));
+  const finalRemote = enrichRemoteFn ? cleanRemote.map(enrichRemoteFn) : cleanRemote;
+  return [...pendingLocal, ...finalRemote];
+}
+
 export async function getEvents() {
   const localList = getEventsSync();
 
-  const db = getDb();
-  if (db) {
-    try {
-      const snap = await withTimeout(getDocs(collection(db, 'events')), 4000);
-      if (!snap.empty) {
-        const remoteList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-        // Purge any old demo records found in Firestore
-        remoteList.forEach(item => {
-          if (isDemoEvent(item)) {
-            deleteDoc(doc(db, 'events', item.id)).catch(() => {});
-          }
-        });
-
-        const cleanRemote = remoteList.filter(e => !isDemoEvent(e));
-
-        // CRITICAL MERGE: Merge cleanRemote with localList
-        const remoteIds = new Set(cleanRemote.map(e => e.id));
-        const unsyncedLocal = localList.filter(l => !remoteIds.has(l.id));
-
-        const merged = [...unsyncedLocal, ...cleanRemote];
-        merged.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-
-        try {
-          localStorage.setItem(EVENTS_KEY, JSON.stringify(merged));
-        } catch (e) {}
-
-        return merged;
-      } else {
-        return localList;
-      }
-    } catch (err) {
-      console.warn('Firestore getEvents failed, fallback to LocalStorage:', err);
-      return localList;
+  try {
+    const res = await apiRequest('/api/events');
+    if (res && Array.isArray(res.events)) {
+      const cleanRemote = res.events.filter(e => !isDemoEvent(e));
+      cleanRemote.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      try {
+        localStorage.setItem(EVENTS_KEY, JSON.stringify(cleanRemote));
+      } catch (e) {}
+      return cleanRemote;
     }
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403) {
+      try {
+        localStorage.removeItem(EVENTS_KEY);
+      } catch (e) {}
+      throw err;
+    }
+    console.warn('API getEvents failed, fallback to cached events:', err.message);
   }
 
   return localList;
 }
 
-export async function addEvent(eventData) {
-  const id = `ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  const saved = {
-    id,
-    ...eventData,
-    createdAt: new Date().toISOString()
-  };
-
-  const current = getEventsSync();
-  const updated = [saved, ...current.filter(e => e.id !== id && !isDemoEvent(e))];
-  try {
-    localStorage.setItem(EVENTS_KEY, JSON.stringify(updated));
-  } catch (e) {
-    console.warn('LocalStorage write error:', e);
+/**
+ * Real-time subscriber for Registered Events (polls server-scoped list + window events)
+ */
+export function subscribeToEvents(callback) {
+  const initial = getEventsSync();
+  if (callback && typeof callback === 'function') {
+    callback(initial);
   }
 
-  // Dispatch global event for instant UI reflection across tabs & components
+  getEvents()
+    .then((list) => {
+      if (callback && typeof callback === 'function') callback(list);
+    })
+    .catch(() => {});
+
+  const handleLocalChange = () => {
+    const list = getEventsSync();
+    if (callback && typeof callback === 'function') {
+      callback(list);
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('smart_att_events_changed', handleLocalChange);
+    window.addEventListener('storage', handleLocalChange);
+  }
+
+  return () => {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('smart_att_events_changed', handleLocalChange);
+      window.removeEventListener('storage', handleLocalChange);
+    }
+  };
+}
+
+export async function addEvent(eventData) {
+  const res = await apiRequest('/api/events', {
+    method: 'POST',
+    body: eventData
+  });
+  const saved = res?.event;
+  if (!saved) {
+    throw new Error('Server did not return created event.');
+  }
+
+  const current = getEventsSync();
+  const updated = [saved, ...current.filter(e => e.id !== saved.id && !isDemoEvent(e))];
+  try {
+    localStorage.setItem(EVENTS_KEY, JSON.stringify(updated));
+  } catch (e) {}
+
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('smart_att_events_changed', { detail: saved }));
     try {
@@ -210,43 +244,60 @@ export async function addEvent(eventData) {
     } catch (e) {}
   }
 
-  // Direct Firestore persistence
-  const db = getDb();
-  if (db) {
-    try {
-      const sanitized = sanitizeForFirestore(saved);
-      await setDoc(doc(db, 'events', id), sanitized);
-    } catch (err) {
-      console.warn('Firestore event write error:', err);
-    }
-  }
-
   return saved;
 }
 
-export async function deleteEvent(eventId) {
-  const current = getEventsSync();
-  const updated = current.filter(e => e.id !== eventId);
-  try {
-    localStorage.setItem(EVENTS_KEY, JSON.stringify(updated));
-  } catch (e) {
-    console.warn('LocalStorage write error:', e);
+export async function updateEvent(eventId, updates) {
+  if (!eventId) throw new Error('Event ID is required to update event.');
+
+  const res = await apiRequest(`/api/events/${encodeURIComponent(eventId)}`, {
+    method: 'PATCH',
+    body: updates
+  });
+  const mergedEvent = res?.event;
+  if (!mergedEvent) {
+    throw new Error('Failed to update event on server.');
   }
 
+  const current = getEventsSync();
+  const updatedList = current.some(e => e.id === eventId)
+    ? current.map(e => (e.id === eventId ? mergedEvent : e))
+    : [mergedEvent, ...current];
+
+  try {
+    localStorage.setItem(EVENTS_KEY, JSON.stringify(updatedList));
+  } catch (e) {}
+
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('smart_att_events_changed', { detail: { deletedId: eventId } }));
+    window.dispatchEvent(new CustomEvent('smart_att_events_changed', { detail: mergedEvent }));
     try {
       window.dispatchEvent(new Event('storage'));
     } catch (e) {}
   }
 
-  const db = getDb();
-  if (db) {
+  return mergedEvent;
+}
+
+export async function deleteEvent(eventId) {
+  await apiRequest(`/api/events/${encodeURIComponent(eventId)}`, {
+    method: 'DELETE'
+  });
+
+  const current = getEventsSync();
+  const updated = current.filter(e => e.id !== eventId);
+  try {
+    localStorage.setItem(EVENTS_KEY, JSON.stringify(updated));
+    localStorage.removeItem(`${ROSTER_CACHE_PREFIX}${eventId}`);
+    localStorage.removeItem(`${ATTENDANCE_CACHE_PREFIX}${eventId}`);
+  } catch (e) {}
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('smart_att_events_changed', { detail: { deletedId: eventId } }));
+    window.dispatchEvent(new CustomEvent('smart_att_roster_updated', { detail: { eventId, roster: null } }));
+    window.dispatchEvent(new CustomEvent('smart_att_attendance_updated', { detail: { eventId, records: [] } }));
     try {
-      await deleteDoc(doc(db, 'events', eventId));
-    } catch (err) {
-      console.warn('Firestore event delete error:', err);
-    }
+      window.dispatchEvent(new Event('storage'));
+    } catch (e) {}
   }
 
   return true;
@@ -293,23 +344,15 @@ export async function getSegregationHistory() {
         });
 
         const cleanRemote = remoteList.filter(h => !isDemoHistory(h));
-
-        // CRITICAL MERGE: Merge cleanRemote with localList
-        // 1. Keep local records that haven't synced to Firestore yet
-        // 2. Preserve in-memory blob URLs (downloadUrl) from localList
         const localMap = new Map(localList.map(h => [h.id, h]));
-        const remoteIds = new Set(cleanRemote.map(h => h.id));
 
-        const enrichedRemote = cleanRemote.map(r => {
+        const merged = mergeAuthoritativeRecords(cleanRemote, localList, (r) => {
           const localItem = localMap.get(r.id);
           return {
             ...r,
             downloadUrl: localItem?.downloadUrl || r.downloadUrl || null
           };
         });
-
-        const unsyncedLocal = localList.filter(l => !remoteIds.has(l.id));
-        const merged = [...unsyncedLocal, ...enrichedRemote];
         merged.sort((a, b) => new Date(b.timestamp || b.createdAt || 0) - new Date(a.timestamp || a.createdAt || 0));
 
         try {
@@ -318,7 +361,11 @@ export async function getSegregationHistory() {
 
         return merged;
       } else {
-        return localList;
+        const pendingOnly = localList.filter(l => l && l._pendingSync === true);
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(pendingOnly));
+        } catch (e) {}
+        return pendingOnly;
       }
     } catch (err) {
       console.warn('Firestore getSegregationHistory failed, fallback to LocalStorage:', err);
@@ -349,18 +396,14 @@ export function subscribeToSegregationHistory(callback) {
 
         const local = getSegregationHistorySync();
         const localMap = new Map(local.map(h => [h.id, h]));
-        const remoteIds = new Set(cleanRemote.map(h => h.id));
 
-        const enrichedRemote = cleanRemote.map(r => {
+        const merged = mergeAuthoritativeRecords(cleanRemote, local, (r) => {
           const localItem = localMap.get(r.id);
           return {
             ...r,
             downloadUrl: localItem?.downloadUrl || r.downloadUrl || null
           };
         });
-
-        const unsyncedLocal = local.filter(l => !remoteIds.has(l.id));
-        const merged = [...unsyncedLocal, ...enrichedRemote];
         merged.sort((a, b) => new Date(b.timestamp || b.createdAt || 0) - new Date(a.timestamp || a.createdAt || 0));
 
         try {
@@ -468,7 +511,8 @@ export async function addSegregationHistory(historyRecord) {
 
   const itemToStoreLocally = {
     ...saved,
-    downloadUrl: downloadUrl || null
+    downloadUrl: downloadUrl || null,
+    _pendingSync: true
   };
 
   const current = getSegregationHistorySync();
@@ -496,6 +540,12 @@ export async function addSegregationHistory(historyRecord) {
     try {
       const sanitized = sanitizeForFirestore(saved);
       await setDoc(doc(db, 'segregation_history', id), sanitized);
+      const syncedItem = { ...saved, downloadUrl: downloadUrl || null };
+      const latest = getSegregationHistorySync();
+      const cleared = latest.map(h => (h.id === id ? syncedItem : h));
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(cleared));
+      } catch (e) {}
       console.log('✅ Segregation History written to Firestore:', id);
     } catch (err) {
       console.error('❌ Firestore history write error:', err);

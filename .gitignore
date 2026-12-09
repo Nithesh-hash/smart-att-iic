@@ -17,6 +17,7 @@ ui-debug.log*
 .env
 .env.local
 .env.*.local
+functions/.local-dev-db.json
 
 # Logs
 logs/
