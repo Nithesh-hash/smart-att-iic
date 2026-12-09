@@ -465,25 +465,16 @@ export default function EventScannerPortal({ currentUser, onLogout }) {
                   <span>{selectedEvent.days?.[0]?.date || selectedEvent.date || 'Today'}</span>
                 </span>
                 <span className="meta-tag">
+                  <Clock size={13} />
+                  <span>{sessionLabel || 'Main Session'}</span>
+                </span>
+                <span className="meta-tag">
                   <MapPin size={13} />
                   <span>{selectedEvent.days?.[0]?.venue || selectedEvent.venue || 'Campus'}</span>
                 </span>
                 <span className="meta-tag">
                   <User size={13} />
                   <span>{selectedEvent.coordinatorName || 'Coordinator'}</span>
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Clock size={13} />
-                  <span>Timing / Session:</span>
-                </span>
-                <span
-                  className="meta-tag"
-                  style={{ background: '#f5f3ff', color: '#190059', border: '1px solid #ddd6fe', fontWeight: 600 }}
-                  title="Event timing is managed by Admin in the Admin Portal"
-                >
-                  {sessionLabel || 'Main Session'}
                 </span>
               </div>
             </div>
