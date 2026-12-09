@@ -478,25 +478,13 @@ export default function EventScannerPortal({ currentUser, onLogout }) {
                   <Clock size={13} />
                   <span>Timing / Session:</span>
                 </span>
-                {isAdmin ? (
-                  <input
-                    id="scanner-session-input"
-                    type="text"
-                    className="exact-form-input"
-                    style={{ height: 32, width: 220, fontSize: 12.5, padding: '4px 10px' }}
-                    value={sessionLabel}
-                    onChange={(e) => setSessionLabel(e.target.value)}
-                    placeholder="e.g. Morning Session / 9:00 AM - 12:00 PM"
-                  />
-                ) : (
-                  <span
-                    className="meta-tag"
-                    style={{ background: '#f5f3ff', color: '#190059', border: '1px solid #ddd6fe', fontWeight: 600 }}
-                    title="Event timing can only be edited by an Admin"
-                  >
-                    {sessionLabel || 'Main Session'}
-                  </span>
-                )}
+                <span
+                  className="meta-tag"
+                  style={{ background: '#f5f3ff', color: '#190059', border: '1px solid #ddd6fe', fontWeight: 600 }}
+                  title="Event timing is managed by Admin in the Admin Portal"
+                >
+                  {sessionLabel || 'Main Session'}
+                </span>
               </div>
             </div>
 
