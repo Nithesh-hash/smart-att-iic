@@ -52,7 +52,7 @@ import {
   DoughnutController
 } from 'chart.js';
 import { getEvents, getSegregationHistory, EVENT_TYPES } from '../../services/dataService';
-import { computePendingRegisteredEvents } from '../../services/attendanceProcessor';
+import { computePendingRegisteredEvents, normalizeDate } from '../../services/attendanceProcessor';
 
 // Register all required Chart.js controllers and elements
 ChartJS.register(
@@ -82,7 +82,11 @@ export default function AnalyticsDashboard() {
   const [events, setEvents] = useState([]);
   const [history, setHistory] = useState([]);
   const [timeFilter, setTimeFilter] = useState('ALL');
-  const [selectedYear, setSelectedYear] = useState(2026);
+  const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()));
+  const [fromMonth, setFromMonth] = useState('2026-01');
+  const [toMonth, setToMonth] = useState('2026-12');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [eventTypeFilter, setEventTypeFilter] = useState('ALL');
 
   // Chart Canvas Refs
@@ -127,6 +131,30 @@ export default function AnalyticsDashboard() {
     };
   }, []);
 
+  const isDateInActiveRange = (rawDateStr) => {
+    if (timeFilter === 'ALL') return true;
+    const norm = normalizeDate(rawDateStr);
+    const iso = norm.iso || (/^\d{4}-\d{2}-\d{2}/.test(String(rawDateStr || '')) ? String(rawDateStr).slice(0, 10) : '');
+    if (!iso) return false;
+
+    if (timeFilter === 'YEAR') {
+      return iso.startsWith(String(selectedYear));
+    }
+    if (timeFilter === 'MONTH_RANGE') {
+      const startIso = fromMonth ? `${fromMonth}-01` : '';
+      const endIso = toMonth ? `${toMonth}-31` : '';
+      if (startIso && iso < startIso) return false;
+      if (endIso && iso > endIso) return false;
+      return true;
+    }
+    if (timeFilter === 'CUSTOM') {
+      if (customFrom && iso < customFrom) return false;
+      if (customTo && iso > customTo) return false;
+      return true;
+    }
+    return true;
+  };
+
   // Filtered Events
   const filteredEvents = useMemo(() => {
     let result = [...events];
@@ -135,29 +163,38 @@ export default function AnalyticsDashboard() {
       result = result.filter(e => e.eventType === eventTypeFilter);
     }
 
-    if (timeFilter === 'YEAR') {
+    if (timeFilter !== 'ALL') {
       result = result.filter(e => {
-        const d = e.days?.[0]?.date || e.createdAt || '';
-        return d.startsWith(String(selectedYear));
+        const dayDates = (e.days || []).map(d => d.date).filter(Boolean);
+        if (dayDates.length > 0) {
+          return dayDates.some(d => isDateInActiveRange(d));
+        }
+        return isDateInActiveRange(e.createdAt || '');
       });
     }
 
     return result;
-  }, [events, eventTypeFilter, timeFilter, selectedYear]);
+  }, [events, eventTypeFilter, timeFilter, selectedYear, fromMonth, toMonth, customFrom, customTo]);
 
   // Filtered History
   const filteredHistory = useMemo(() => {
     let result = [...history];
 
-    if (timeFilter === 'YEAR') {
+    if (timeFilter !== 'ALL') {
       result = result.filter(h => {
-        const d = h.eventDates || h.timestamp || '';
-        return d.includes(String(selectedYear));
+        const dateParts = String(h.eventDates || '')
+          .split(',')
+          .map(d => d.trim())
+          .filter(Boolean);
+        if (dateParts.length > 0) {
+          return dateParts.some(d => isDateInActiveRange(d));
+        }
+        return isDateInActiveRange(h.timestamp || '');
       });
     }
 
     return result;
-  }, [history, timeFilter, selectedYear]);
+  }, [history, timeFilter, selectedYear, fromMonth, toMonth, customFrom, customTo]);
 
   // KPI Computations
   const totalEventsRegistered = filteredEvents.length;
@@ -167,10 +204,10 @@ export default function AnalyticsDashboard() {
   const singleDayCount = filteredEvents.filter(e => !e.isMultiDay).length;
   const multiDayCount = filteredEvents.filter(e => e.isMultiDay).length;
 
-  // Pending Events computation: Events registered that do not appear in segregation history
+  // Pending Events computation: Registered events inside the active time range that were never segregated
   const pendingEvents = useMemo(() => {
-    return computePendingRegisteredEvents(filteredEvents, filteredHistory);
-  }, [filteredEvents, filteredHistory]);
+    return computePendingRegisteredEvents(filteredEvents, history);
+  }, [filteredEvents, history]);
 
   const pendingCount = pendingEvents.length;
 
@@ -775,9 +812,74 @@ export default function AnalyticsDashboard() {
         </div>
 
         <div className="analytics-showing-badge">
-          Showing: {TIME_PILLS.find(p => p.id === timeFilter)?.label || 'All Time'}
+          Showing:{' '}
+          {timeFilter === 'ALL' && 'All Time'}
+          {timeFilter === 'YEAR' && `Year ${selectedYear}`}
+          {timeFilter === 'MONTH_RANGE' && `${fromMonth || '...'} to ${toMonth || '...'}`}
+          {timeFilter === 'CUSTOM' && `${customFrom || 'Start'} to ${customTo || 'End'}`}
         </div>
       </div>
+
+      {/* Conditional Time Range Controls */}
+      {timeFilter !== 'ALL' && (
+        <div
+          className="analytics-sub-filter-row mt-3"
+          style={{ gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}
+        >
+          {timeFilter === 'YEAR' && (
+            <div className="event-type-filter-group">
+              <label className="event-type-label">Select Year:</label>
+              <select
+                className="analytics-event-type-select"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+              >
+                {['2024', '2025', '2026', '2027'].map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {timeFilter === 'MONTH_RANGE' && (
+            <div className="event-type-filter-group" style={{ gap: '8px', flexWrap: 'wrap' }}>
+              <label className="event-type-label">Months:</label>
+              <input
+                type="month"
+                className="analytics-event-type-select"
+                value={fromMonth}
+                onChange={(e) => setFromMonth(e.target.value)}
+              />
+              <span style={{ fontSize: '13px', color: '#6b7280' }}>to</span>
+              <input
+                type="month"
+                className="analytics-event-type-select"
+                value={toMonth}
+                onChange={(e) => setToMonth(e.target.value)}
+              />
+            </div>
+          )}
+
+          {timeFilter === 'CUSTOM' && (
+            <div className="event-type-filter-group" style={{ gap: '8px', flexWrap: 'wrap' }}>
+              <label className="event-type-label">Date Range:</label>
+              <input
+                type="date"
+                className="analytics-event-type-select"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+              />
+              <span style={{ fontSize: '13px', color: '#6b7280' }}>to</span>
+              <input
+                type="date"
+                className="analytics-event-type-select"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. Sub-filter & Download Row (Pic 4) */}
       <div className="analytics-sub-filter-row mt-4">

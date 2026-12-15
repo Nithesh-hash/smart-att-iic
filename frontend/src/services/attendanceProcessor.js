@@ -1220,15 +1220,50 @@ export function computePendingRegisteredEvents(registeredEvents = [], historyRec
   const unconsumedByDate = new Map();
   for (const seg of unconsumedEntries) {
     if (!seg.dateIso) continue;
-    unconsumedByDate.set(seg.dateIso, (unconsumedByDate.get(seg.dateIso) || 0) + 1);
+    if (!unconsumedByDate.has(seg.dateIso)) unconsumedByDate.set(seg.dateIso, []);
+    unconsumedByDate.get(seg.dateIso).push(seg);
   }
 
-  for (const [dateIso, countOnDate] of unconsumedByDate.entries()) {
+  const remainingAfterPass2 = [];
+  const consumedInPass2 = new Set();
+
+  for (const [dateIso, entriesOnDate] of unconsumedByDate.entries()) {
     const remainingOnDate = regDescriptors.filter((d) => !d.segregated && d.dayDates.has(dateIso));
-    if (remainingOnDate.length > 0 && countOnDate >= remainingOnDate.length) {
+    if (remainingOnDate.length > 0 && entriesOnDate.length >= remainingOnDate.length) {
       remainingOnDate.forEach((d) => {
         d.segregated = true;
       });
+      entriesOnDate.slice(0, remainingOnDate.length).forEach((seg) => consumedInPass2.add(seg));
+    }
+  }
+
+  for (const seg of unconsumedEntries) {
+    if (!consumedInPass2.has(seg)) remainingAfterPass2.push(seg);
+  }
+
+  // Pass 3: Strong title-token fallback when a leftover entry used an outdated template date
+  for (const seg of remainingAfterPass2) {
+    if (!seg.tokens || seg.tokens.length < 2) continue;
+    let bestDesc = null;
+    let bestHits = 0;
+
+    for (const desc of regDescriptors) {
+      if (desc.segregated || desc.tokens.length < 2) continue;
+      let hits = 0;
+      for (const t of desc.tokens) {
+        if (seg.tokens.includes(t) || (t.length >= 5 && seg.tokens.some((st) => st.startsWith(t.slice(0, 5))))) {
+          hits += 1;
+        }
+      }
+      const allDescTokensMatched = hits === desc.tokens.length;
+      if (allDescTokensMatched && hits >= 2 && hits > bestHits) {
+        bestHits = hits;
+        bestDesc = desc;
+      }
+    }
+
+    if (bestDesc) {
+      bestDesc.segregated = true;
     }
   }
 

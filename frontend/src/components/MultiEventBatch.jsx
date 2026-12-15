@@ -15,10 +15,11 @@
  *   - 📁 Individual School Files (X): ⬇ SchoolName_YYYY-MM-DD.xlsx
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import jsPDF from 'jspdf';
 import {
   CheckCircle2,
+  AlertTriangle,
   ArrowRight,
   FileText,
   Download,
@@ -27,7 +28,8 @@ import {
   Zap,
   Search
 } from 'lucide-react';
-import { getEvents, getEventsSync, addSegregationHistory, getSchoolMappings } from '../services/dataService';
+import { getEvents, getEventsSync, getSegregationHistory, addSegregationHistory, getSchoolMappings } from '../services/dataService';
+import { computePendingRegisteredEvents } from '../services/attendanceProcessor';
 import { processMultiEventBatch } from '../services/batchProcessor';
 import { autoExtractAndStoreODRecords } from '../services/odExtractionEngine';
 import { saveZipToIndexedDB, saveZipToCloud } from '../services/zipStorageService';
@@ -58,11 +60,16 @@ export default function MultiEventBatch() {
   const [errorMessage, setErrorMessage] = useState(null);
   const [segregationResult, setSegregationResult] = useState(null);
   const [historyStatus, setHistoryStatus] = useState(null);
+  const [segregationHistory, setSegregationHistory] = useState([]);
 
   const loadAllEvents = async () => {
     try {
-      const events = await getEvents();
+      const [events, hist] = await Promise.all([
+        getEvents(),
+        getSegregationHistory().catch(() => [])
+      ]);
       setAllRegisteredEvents(events);
+      setSegregationHistory(hist);
     } catch (err) {
       console.warn('Failed to load events:', err);
     }
@@ -74,13 +81,27 @@ export default function MultiEventBatch() {
       setAllRegisteredEvents(getEventsSync());
       loadAllEvents();
     };
+    const handleHistoryChanged = () => {
+      getSegregationHistory().then(setSegregationHistory).catch(() => {});
+    };
     window.addEventListener('smart_att_events_changed', handleEventsChanged);
+    window.addEventListener('smart_att_history_changed', handleHistoryChanged);
     window.addEventListener('storage', handleEventsChanged);
     return () => {
       window.removeEventListener('smart_att_events_changed', handleEventsChanged);
+      window.removeEventListener('smart_att_history_changed', handleHistoryChanged);
       window.removeEventListener('storage', handleEventsChanged);
     };
   }, []);
+
+  const pendingInRange = useMemo(() => {
+    if (!hasSearched || matchingEvents.length === 0) return [];
+    const selectedIds = new Set(
+      Object.values(slotData || {}).map((s) => s?.eventId).filter(Boolean)
+    );
+    const unsegregated = computePendingRegisteredEvents(matchingEvents, segregationHistory);
+    return unsegregated.filter((ev) => !selectedIds.has(ev.id));
+  }, [hasSearched, matchingEvents, slotData, segregationHistory]);
 
   const handleFindEvents = () => {
     setErrorMessage(null);
@@ -579,6 +600,29 @@ export default function MultiEventBatch() {
                 <div className="exact-events-found-banner">
                   <CheckCircle2 size={15} color="#16a34a" />
                   <span className="green-found-text">{matchingEvents.length} event(s) found in range.</span>
+                </div>
+              )}
+
+              {pendingInRange.length > 0 && (
+                <div
+                  style={{
+                    marginTop: '10px',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#991b1b',
+                    fontSize: '13px',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '8px'
+                  }}
+                >
+                  <AlertTriangle size={16} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>Pending in selected range ({pendingInRange.length}):</strong>{' '}
+                    {pendingInRange.map((ev) => `${ev.eventName} (${ev.days?.[0]?.date || 'TBD'})`).join(', ')}
+                  </div>
                 </div>
               )}
             </div>
