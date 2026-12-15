@@ -29,11 +29,83 @@ import defaultSchoolsConfig from '../config/schools.json';
 import {
   processFilesForPreview,
   generateSegregatedZipClient,
-  segregateAttendance
+  segregateAttendance,
+  normalizeDate
 } from '../services/attendanceProcessor';
-import { addSegregationHistory, updateSegregationHistory } from '../services/dataService';
+import { addSegregationHistory, updateSegregationHistory, getEvents, getEventsSync } from '../services/dataService';
 import { autoExtractAndStoreODRecords } from '../services/odExtractionEngine';
 import { saveZipToIndexedDB, saveZipToCloud } from '../services/zipStorageService';
+
+function formatEventsForHistory(eventsList, dateRange) {
+  const safeList = Array.isArray(eventsList) ? eventsList : [];
+  const eventsListFormatted = safeList.length > 0
+    ? safeList.map((e) => {
+        const displayDate = (e.eventDate && e.eventDate !== 'Unknown Date')
+          ? e.eventDate
+          : (e.dateIso ? normalizeDate(e.dateIso).formatted || e.dateIso : 'Date Not Set');
+        const displayTime = (e.eventTime && e.eventTime !== 'Not Specified')
+          ? e.eventTime
+          : 'Timing Not Set';
+        return `• ${e.eventName} | ${e.venue || 'Campus'} | ${displayDate} (${displayTime})`;
+      }).join('\n')
+    : '• Quick Attendance Segregation';
+
+  const uniqueDates = Array.from(new Set(
+    safeList
+      .map((e) => {
+        if (e.dateIso) return e.dateIso;
+        if (e.eventDate && e.eventDate !== 'Unknown Date') {
+          const parsed = normalizeDate(e.eventDate);
+          return parsed.iso || e.eventDate;
+        }
+        return '';
+      })
+      .filter(Boolean)
+  )).sort();
+
+  const eventDateVal = uniqueDates.join(', ') || dateRange?.firstDateIso || 'Unknown Date';
+  return { eventsListFormatted, eventDateVal };
+}
+
+function splitTimeRange(eventTime) {
+  const str = String(eventTime || '').trim();
+  if (!str || str === 'Not Specified' || str === 'Timing Not Set') {
+    return { startTime: '9:00 AM', endTime: '5:00 PM' };
+  }
+  const parts = str.split(/\s*[–-]\s*/);
+  if (parts.length >= 2) {
+    return { startTime: parts[0].trim(), endTime: parts[1].trim() };
+  }
+  return { startTime: str, endTime: '5:00 PM' };
+}
+
+function buildQuickCompiledSlots(eventsList, filesList, fallbackDate) {
+  const sourceList = (Array.isArray(eventsList) && eventsList.length > 0)
+    ? eventsList
+    : [{
+        id: 'quick_ev_default',
+        eventName: 'Quick Attendance Segregation',
+        dateIso: fallbackDate,
+        startTime: '9:00 AM',
+        endTime: '5:00 PM',
+        venue: 'VIT Campus'
+      }];
+
+  return sourceList.map((ev) => {
+    const { startTime, endTime } = splitTimeRange(ev.eventTime);
+    const resolvedDate = ev.dateIso || (ev.eventDate && ev.eventDate !== 'Unknown Date' ? ev.eventDate : '') || fallbackDate;
+    return {
+      event: {
+        ...ev,
+        date: resolvedDate,
+        startTime: ev.startTime || startTime,
+        endTime: ev.endTime || endTime,
+        venue: ev.venue || 'Campus'
+      },
+      dayUploads: { 1: filesList }
+    };
+  });
+}
 
 const STORAGE_KEY = 'vit_attendance_custom_schools_mapping';
 
@@ -311,7 +383,8 @@ export default function QuickSegregation() {
     setErrorMessage(null);
 
     try {
-      const { rawEvents: parsedRaw, previewData: clientData } = await processFilesForPreview(filesToAnalyze, mappings);
+      const registeredEvents = await getEvents().catch(() => getEventsSync());
+      const { rawEvents: parsedRaw, previewData: clientData } = await processFilesForPreview(filesToAnalyze, mappings, registeredEvents);
       setRawEvents(parsedRaw);
       setPreviewData(clientData);
 
@@ -328,11 +401,7 @@ export default function QuickSegregation() {
       // ⚡ IMMEDIATE AUDIT TRAIL + CLOUD ZIP PERSISTENCE + STUDENT OD SYNC
       try {
         const compiledResult = await generateSegregatedZipClient(parsedRaw, initialEdits, mappings);
-        const eventsListFormatted = clientData.events?.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.dateIso || 'Scheduled'} (${e.eventTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
-        const eventDateVal = clientData.events
-          ?.map(e => e.dateIso || e.eventDate)
-          .filter(Boolean)
-          .join(', ') || clientData.dateRange?.firstDateIso || new Date().toISOString().split('T')[0];
+        const { eventsListFormatted, eventDateVal } = formatEventsForHistory(clientData.events, clientData.dateRange);
 
         const zipBlobUrl = compiledResult?.blob ? window.URL.createObjectURL(compiledResult.blob) : null;
         const zipFileName = compiledResult?.filename || clientData.suggestedZipName || `all_schools_${new Date().toISOString().split('T')[0]}.zip`;
@@ -367,20 +436,7 @@ export default function QuickSegregation() {
         }
 
         // Sync Student OD Records cleanly using deterministic event IDs & dates
-        const quickCompiledSlots = (clientData.events || [{
-          id: `quick_ev_default`,
-          eventName: 'Quick Attendance Segregation',
-          dateIso: eventDateVal,
-          startTime: '9:00 AM',
-          endTime: '5:00 PM',
-          venue: 'VIT Campus'
-        }]).map((ev) => ({
-          event: {
-            ...ev,
-            date: ev.dateIso || ev.eventDate || eventDateVal
-          },
-          dayUploads: { 1: filesToAnalyze }
-        }));
+        const quickCompiledSlots = buildQuickCompiledSlots(clientData.events, filesToAnalyze, eventDateVal);
 
         await autoExtractAndStoreODRecords({
           zipBlob: compiledResult?.blob,
@@ -439,72 +495,29 @@ export default function QuickSegregation() {
         });
         setEventEdits(initialEdits);
 
-      // ⚡ IMMEDIATE AUDIT TRAIL + CLOUD ZIP PERSISTENCE + STUDENT OD SYNC
-      try {
-        const compiledResult = await generateSegregatedZipClient(parsedRaw, initialEdits, mappings);
-        const eventsListFormatted = clientData.events?.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.dateIso || 'Scheduled'} (${e.eventTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
-        const eventDateVal = clientData.events
-          ?.map(e => e.dateIso || e.eventDate)
-          .filter(Boolean)
-          .join(', ') || clientData.dateRange?.firstDateIso || new Date().toISOString().split('T')[0];
-
-        const zipBlobUrl = compiledResult?.blob ? window.URL.createObjectURL(compiledResult.blob) : null;
-        const zipFileName = compiledResult?.filename || clientData.suggestedZipName || `all_schools_${new Date().toISOString().split('T')[0]}.zip`;
-
-        const histRecord = await addSegregationHistory({
-          eventDates: eventDateVal,
-          eventsSegregated: eventsListFormatted,
-          coordinatorFormatted: 'Faculty Admin (VIT-IST)',
-          count: clientData.events?.length || 1,
-          dateRange: `${clientData.dateRange?.firstDateStr || 'N/A'} - ${clientData.dateRange?.lastDateStr || 'N/A'}`,
-          eventsProcessed: clientData.events?.length || 1,
-          totalStudents: compiledResult?.totalStudents || clientData.totalStudentsProcessed || 0,
-          schoolsRepresented: compiledResult?.schoolsCount || clientData.schoolSummary?.length || 0,
-          schoolBreakdown: compiledResult?.schoolBreakdown || {},
-          studentsBySchool: compiledResult?.studentsBySchool || {},
-          allStudents: compiledResult?.allStudents || [],
-          filesCount: filesToAnalyze.length,
-          zipName: zipFileName,
-          downloadUrl: zipBlobUrl,
-          hasCloudZip: Boolean(compiledResult?.blob),
-          timestamp: new Date().toISOString()
-        });
-
-        if (histRecord?.id) {
-          setActiveHistoryId(histRecord.id);
-          if (compiledResult?.blob) {
-            await Promise.all([
-              saveZipToIndexedDB(histRecord.id, zipFileName, compiledResult.blob).catch(() => {}),
-              saveZipToCloud(histRecord.id, zipFileName, compiledResult.blob).catch(() => {})
-            ]);
+        // ⚡ IMMEDIATE AUDIT TRAIL FOR API FALLBACK
+        try {
+          const { eventsListFormatted, eventDateVal } = formatEventsForHistory(data.events, data.dateRange);
+          const histRecord = await addSegregationHistory({
+            eventDates: eventDateVal,
+            eventsSegregated: eventsListFormatted,
+            coordinatorFormatted: 'Faculty Admin (VIT-IST)',
+            count: data.events?.length || 1,
+            dateRange: `${data.dateRange?.firstDateStr || 'N/A'} - ${data.dateRange?.lastDateStr || 'N/A'}`,
+            eventsProcessed: data.events?.length || 1,
+            totalStudents: data.totalStudentsProcessed || 0,
+            schoolsRepresented: data.schoolSummary?.length || 0,
+            filesCount: filesToAnalyze.length,
+            zipName: data.suggestedZipName || `all_schools_${new Date().toISOString().split('T')[0]}.zip`,
+            hasCloudZip: false,
+            timestamp: new Date().toISOString()
+          });
+          if (histRecord?.id) {
+            setActiveHistoryId(histRecord.id);
           }
+        } catch (histErr) {
+          console.warn('Could not record API fallback run in history:', histErr);
         }
-
-        // Sync Student OD Records cleanly using deterministic event IDs & dates
-        const quickCompiledSlots = (clientData.events || [{
-          id: `quick_ev_default`,
-          eventName: 'Quick Attendance Segregation',
-          dateIso: eventDateVal,
-          startTime: '9:00 AM',
-          endTime: '5:00 PM',
-          venue: 'VIT Campus'
-        }]).map((ev) => ({
-          event: {
-            ...ev,
-            date: ev.dateIso || ev.eventDate || eventDateVal
-          },
-          dayUploads: { 1: filesToAnalyze }
-        }));
-
-        await autoExtractAndStoreODRecords({
-          zipBlob: compiledResult?.blob,
-          compiledSlots: quickCompiledSlots,
-          segregationId: histRecord?.id || `seg_${Date.now()}`,
-          zipName: zipFileName
-        }).catch(err => console.warn('OD extraction warning:', err));
-      } catch (histErr) {
-        console.warn('Could not record segregation run in history:', histErr);
-      }
       } catch (err) {
         console.error('Preview analysis failed:', err);
         setErrorMessage(err.message || 'Failed to analyze attendance files.');
@@ -546,15 +559,17 @@ export default function QuickSegregation() {
         try {
           const editedEvents = (previewData?.events || []).map((e) => {
             const ov = eventEdits[e.id] || {};
+            const nextDateStr = ov.eventDate || e.eventDate;
+            const normD = nextDateStr ? normalizeDate(nextDateStr) : { iso: '', formatted: '' };
             return {
               ...e,
               eventName: ov.eventName || e.eventName,
-              eventDate: ov.eventDate || e.eventDate,
+              eventDate: normD.formatted || nextDateStr,
+              dateIso: normD.iso || e.dateIso,
               eventTime: ov.eventTime || e.eventTime
             };
           });
-          const eventsListFormatted = editedEvents.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.dateIso || 'Scheduled'} (${e.eventTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
-          const eventDateVal = editedEvents.map(e => e.dateIso || e.eventDate).filter(Boolean).join(', ') || result?.dateRange?.firstDateIso || new Date().toISOString().split('T')[0];
+          const { eventsListFormatted, eventDateVal } = formatEventsForHistory(editedEvents, result?.dateRange);
 
           const zipBlobUrl = result?.blob ? window.URL.createObjectURL(result.blob) : null;
           let targetZipId = activeHistoryId;
@@ -605,17 +620,7 @@ export default function QuickSegregation() {
           }
 
           // Re-sync Student OD Records cleanly with any edited event titles/dates/timings
-          const quickCompiledSlots = (editedEvents.length > 0 ? editedEvents : [{
-            id: 'quick_ev_default',
-            eventName: 'Quick Attendance Segregation',
-            dateIso: eventDateVal,
-            startTime: '9:00 AM',
-            endTime: '5:00 PM',
-            venue: 'VIT Campus'
-          }]).map((ev) => ({
-            event: { ...ev, date: ev.dateIso || ev.eventDate || eventDateVal },
-            dayUploads: { 1: files }
-          }));
+          const quickCompiledSlots = buildQuickCompiledSlots(editedEvents, files, eventDateVal);
 
           await autoExtractAndStoreODRecords({
             zipBlob: result?.blob,

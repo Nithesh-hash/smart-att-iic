@@ -29,6 +29,20 @@ const MONTH_MAP = {
   dec: 11, december: 11
 };
 
+const MONTH_REGEX_PART = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+
+function formatDateParts(day, monthIdx, year) {
+  let y = year;
+  if (y < 100) y += 2000;
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return null;
+  const dd = String(day).padStart(2, '0');
+  const mm = String(monthIdx + 1).padStart(2, '0');
+  return {
+    formatted: `${dd} ${MONTH_NAMES[monthIdx]} ${y}`,
+    iso: `${y}-${mm}-${dd}`
+  };
+}
+
 /**
  * Normalizes any recognized date string to "DD Mon YYYY" (e.g., "07 Oct 2026")
  * Also returns an ISO string for sorting (e.g., "2026-10-07")
@@ -36,104 +50,125 @@ const MONTH_MAP = {
 function normalizeDate(rawStr) {
   if (!rawStr) return { formatted: '', iso: '' };
 
-  const str = String(rawStr).trim();
+  if (rawStr instanceof Date && !isNaN(rawStr.getTime())) {
+    const res = formatDateParts(rawStr.getUTCDate(), rawStr.getUTCMonth(), rawStr.getUTCFullYear());
+    if (res) return res;
+  }
 
-  // 1. Check for "DD Mon YYYY" or "DD Month YYYY" or "Month DD YYYY" (e.g., "08 Oct 2026", "8 Oct 2026")
-  const wordMatch = str.match(/(?:^|[_\s\-\/,|:\.])(\d{1,2})(?:st|nd|rd|th)?[\s\-_]+([A-Za-z]{3,9})[\s\-_]+(\d{2,4})(?:$|[_\s\-\/,|:\.])/i) ||
-                    str.match(/(?:^|[_\s\-\/,|:\.])([A-Za-z]{3,9})[\s\-_]+(\d{1,2})(?:st|nd|rd|th)?[\s\-_,]+(\d{2,4})(?:$|[_\s\-\/,|:\.])/i);
+  const str = String(rawStr).trim();
+  const defaultYear = new Date().getFullYear();
+
+  // 1a. Check for "DD Mon YYYY" or "DD Month YYYY" or "Month DD YYYY"
+  const wordMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{1,2})(?:st|nd|rd|th)?[\s\-_]+([A-Za-z]{3,9})[\s\-_,]+(\d{2,4})(?:$|[_\s\-\/,|:\.)])/i) ||
+                    str.match(/(?:^|[_\s\-\/,|:\.(])([A-Za-z]{3,9})[\s\-_]+(\d{1,2})(?:st|nd|rd|th)?[\s\-_,]+(\d{2,4})(?:$|[_\s\-\/,|:\.)])/i);
 
   if (wordMatch) {
     let day, monthStr, yearStr;
     if (isNaN(parseInt(wordMatch[1], 10))) {
-      // Form: Month Day Year
       monthStr = wordMatch[1].toLowerCase();
       day = parseInt(wordMatch[2], 10);
       yearStr = wordMatch[3];
     } else {
-      // Form: Day Month Year
       day = parseInt(wordMatch[1], 10);
       monthStr = wordMatch[2].toLowerCase();
       yearStr = wordMatch[3];
     }
 
     if (MONTH_MAP[monthStr] !== undefined) {
-      let year = parseInt(yearStr, 10);
-      if (year < 100) year += 2000;
-      const mIdx = MONTH_MAP[monthStr];
-      const dd = String(day).padStart(2, '0');
-      const mm = String(mIdx + 1).padStart(2, '0');
-      return {
-        formatted: `${dd} ${MONTH_NAMES[mIdx]} ${year}`,
-        iso: `${year}-${mm}-${dd}`
-      };
+      const res = formatDateParts(day, MONTH_MAP[monthStr], parseInt(yearStr, 10));
+      if (res) return res;
     }
   }
 
-  // 2. Check for numeric dates: DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY, or DD-MM-YY (e.g. 7-10-26, _24-10-2026)
-  const numMatch = str.match(/(?:^|[_\s\-\/,|:\.])(\d{1,2})[\.\-\/](\d{1,2})[\.\-\/](\d{2,4})(?:$|[_\s\-\/,|:\.])/);
+  // 1b. Month + day without explicit year (e.g. "12th December", "5th December")
+  const wordNoYearRegex1 = new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])(\\d{1,2})(?:st|nd|rd|th)?[\\s\\-_]+(${MONTH_REGEX_PART})(?:$|[\\s\\-_\\/,|:\\.)])`, 'i');
+  const wordNoYearRegex2 = new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])(${MONTH_REGEX_PART})[\\s\\-_]+(\\d{1,2})(?:st|nd|rd|th)?(?:$|[\\s\\-_\\/,|:\\.)])`, 'i');
+  const wordNoYearMatch = str.match(wordNoYearRegex1) || str.match(wordNoYearRegex2);
+
+  if (wordNoYearMatch) {
+    let day, monthStr;
+    if (isNaN(parseInt(wordNoYearMatch[1], 10))) {
+      monthStr = wordNoYearMatch[1].toLowerCase();
+      day = parseInt(wordNoYearMatch[2], 10);
+    } else {
+      day = parseInt(wordNoYearMatch[1], 10);
+      monthStr = wordNoYearMatch[2].toLowerCase();
+    }
+    if (MONTH_MAP[monthStr] !== undefined) {
+      const res = formatDateParts(day, MONTH_MAP[monthStr], defaultYear);
+      if (res) return res;
+    }
+  }
+
+  // 2a. Check for numeric dates: DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY, or DD-MM-YY
+  const numMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{1,2})[\.\-\/](\d{1,2})[\.\-\/](\d{2,4})(?:$|[_\s\-\/,|:\.)])/);
   if (numMatch) {
     let day = parseInt(numMatch[1], 10);
     let month = parseInt(numMatch[2], 10);
-    let year = parseInt(numMatch[3], 10);
+    const year = parseInt(numMatch[3], 10);
 
-    // If month > 12 and day <= 12, swap (handles MM/DD/YYYY if inverted)
     if (month > 12 && day <= 12) {
       const temp = day;
       day = month;
       month = temp;
     }
 
+    const res = formatDateParts(day, month - 1, year);
+    if (res) return res;
+  }
+
+  // 2b. Space-separated numeric dates (e.g. "11 12 26")
+  const spaceNumMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{1,2})\s+(\d{1,2})\s+(\d{2,4})(?:$|[_\s\-\/,|:\.)])/);
+  if (spaceNumMatch) {
+    let day = parseInt(spaceNumMatch[1], 10);
+    let month = parseInt(spaceNumMatch[2], 10);
+    let year = parseInt(spaceNumMatch[3], 10);
     if (year < 100) year += 2000;
 
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      const mIdx = month - 1;
-      const dd = String(day).padStart(2, '0');
-      const mm = String(month).padStart(2, '0');
-      return {
-        formatted: `${dd} ${MONTH_NAMES[mIdx]} ${year}`,
-        iso: `${year}-${mm}-${dd}`
-      };
+    if (month > 12 && day <= 12) {
+      const temp = day;
+      day = month;
+      month = temp;
+    }
+
+    if (year >= 2020 && year <= 2099) {
+      const res = formatDateParts(day, month - 1, year);
+      if (res) return res;
     }
   }
 
   // 3. Check for ISO format: YYYY-MM-DD
-  const isoMatch = str.match(/(?:^|[_\s\-\/,|:\.])(\d{4})[\.\-\/](\d{1,2})[\.\-\/](\d{1,2})(?:$|[_\s\-\/,|:\.])/);
+  const isoMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{4})[\.\-\/](\d{1,2})[\.\-\/](\d{1,2})(?:$|[_\s\-\/,|:\.)])/);
   if (isoMatch) {
     const year = parseInt(isoMatch[1], 10);
     const month = parseInt(isoMatch[2], 10);
     const day = parseInt(isoMatch[3], 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      const mIdx = month - 1;
-      const dd = String(day).padStart(2, '0');
-      const mm = String(month).padStart(2, '0');
-      return {
-        formatted: `${dd} ${MONTH_NAMES[mIdx]} ${year}`,
-        iso: `${year}-${mm}-${dd}`
-      };
-    }
+    const res = formatDateParts(day, month - 1, year);
+    if (res) return res;
   }
 
   return { formatted: str, iso: '' };
 }
 
 /**
- * Normalizes single time piece (e.g., "3pm", "3:00 PM", "8 AM", "14:00", "7:20 PM")
+ * Normalizes single time piece (e.g., "3pm", "3:00 PM", "8 AM", "14:00", "7.20 PM")
  */
 function parseTimePiece(timeStr) {
   if (!timeStr) return null;
-  const cleaned = timeStr.trim().toUpperCase();
+  const cleaned = timeStr.trim().replace(/\.+$/, '').toUpperCase();
 
-  // Pattern: HH:MM AM/PM or HH AM/PM
-  const ampmMatch = cleaned.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
+  const ampmMatch = cleaned.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?$/);
   if (ampmMatch) {
     let hours = parseInt(ampmMatch[1], 10);
     const minutes = ampmMatch[2] ? parseInt(ampmMatch[2], 10) : 0;
     const modifier = ampmMatch[3];
 
+    if (hours > 23 || minutes > 59) return null;
+    if (modifier && (hours < 1 || hours > 12)) return null;
+
     if (modifier === 'PM' && hours < 12) hours += 12;
     if (modifier === 'AM' && hours === 12) hours = 0;
 
-    // Default to PM for typical afternoon numbers without modifier (e.g. 1..6) if ambiguous
     const minutesTotal = hours * 60 + minutes;
 
     let displayHours = hours % 12;
@@ -157,21 +192,18 @@ function normalizeTime(rawStr) {
   if (!rawStr) return { formatted: '', startMinutes: 0 };
   const str = String(rawStr).trim();
 
-  // Look for time range separated by "to", "-", "–", or "until"
-  const rangeMatch = str.match(/(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)\s*(?:to|-|–|until)\s*(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)/i);
+  const rangeMatch = str.match(/(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)\s*(?:to|-|–|until)\s*(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)/i);
   if (rangeMatch) {
     let startPart = rangeMatch[1].trim();
     let endPart = rangeMatch[2].trim();
 
-    // If startPart has no AM/PM but endPart does, infer AM/PM
     const endHasAmPm = /(AM|PM)/i.test(endPart);
     const startHasAmPm = /(AM|PM)/i.test(startPart);
     if (endHasAmPm && !startHasAmPm) {
       const endModifier = endPart.match(/(AM|PM)/i)[1].toUpperCase();
-      const sHour = parseInt(startPart.split(':')[0], 10);
-      const eHour = parseInt(endPart.split(':')[0], 10);
-      
-      // If start hour > end hour and end is PM, start is likely AM (e.g. 8 to 1:20 PM)
+      const sHour = parseInt(startPart.split(/[:.]/)[0], 10);
+      const eHour = parseInt(endPart.split(/[:.]/)[0], 10);
+
       if (endModifier === 'PM' && sHour > eHour) {
         startPart += ' AM';
       } else {
@@ -190,7 +222,24 @@ function normalizeTime(rawStr) {
     }
   }
 
-  // Single time fallback
+  const fromMatch = str.match(/^(?:from\s+)?(\d{1,2}(?:[:.]\d{2})?)\s*(AM|PM)?\.?$/i);
+  if (fromMatch) {
+    let pieceStr = fromMatch[1];
+    let mod = fromMatch[2];
+    if (!mod && /^from\s+/i.test(str)) {
+      const h = parseInt(pieceStr.split(/[:.]/)[0], 10);
+      if (h >= 1 && h <= 7) mod = 'PM';
+      else if (h >= 8 && h <= 11) mod = 'AM';
+    }
+    const singleFrom = parseTimePiece(mod ? `${pieceStr} ${mod}` : pieceStr);
+    if (singleFrom) {
+      return {
+        formatted: singleFrom.display,
+        startMinutes: singleFrom.minutesTotal
+      };
+    }
+  }
+
   const single = parseTimePiece(str);
   if (single) {
     return {
@@ -200,6 +249,22 @@ function normalizeTime(rawStr) {
   }
 
   return { formatted: str, startMinutes: 0 };
+}
+
+function stripDatesAndTimes(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])\\d{1,2}(?:st|nd|rd|th)?[\\s\\-_]+${MONTH_REGEX_PART}(?:[\\s\\-_,]+\\d{2,4})?(?=$|[_\\s\\-\\/,|:\\.)])`, 'ig'), ' ')
+    .replace(new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])${MONTH_REGEX_PART}[\\s\\-_]+\\d{1,2}(?:st|nd|rd|th)?(?:[\\s\\-_,]+\\d{2,4})?(?=$|[_\\s\\-\\/,|:\\.)])`, 'ig'), ' ')
+    .replace(/(?:^|[_\s\-\/,|:\.(])\d{1,2}[\.\-\/]\d{1,2}[\.\-\/]\d{2,4}(?=$|[_\s\-\/,|:\.)])/g, ' ')
+    .replace(/(?:^|[_\s\-\/,|:\.(])\d{1,2}\s+\d{1,2}\s+\d{2,4}(?=$|[_\s\-\/,|:\.)])/g, ' ')
+    .replace(/(?:^|[_\s\-\/,|:\.(])\d{4}[\.\-\/]\d{1,2}[\.\-\/]\d{1,2}(?=$|[_\s\-\/,|:\.)])/g, ' ')
+    .replace(/\b\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–|until)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)\b/ig, ' ')
+    .replace(/\bfrom\s+\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\.?(?=\s|$|[),])/ig, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[_\-\s|:()]+|[_\-\s|:()]+$/g, '')
+    .trim();
 }
 
 /**
@@ -212,20 +277,19 @@ function extractEventMetadata(cellsOrText, filename = '') {
   let rawDate = '';
   let rawTime = '';
 
-  // 1. Split by delimiters like '|'
   const parts = combined.split('|').map(p => p.trim());
-
   const remainingParts = [];
 
+  const timeRangeRegex = /\b\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–|until)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)\b/i;
+  const fromTimeRegex = /\bfrom\s+\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\.?(?=\s|$|[),])/i;
+
   for (const part of parts) {
-    // Check if it's Venue (we drop venue from output)
     if (/^Venue\s*:/i.test(part)) {
       continue;
     }
 
     let workingPart = part;
 
-    // Check if part contains a date pattern directly or prefixed
     const datePrefixMatch = workingPart.match(/^(?:Date|Dated)\s*[:\-]?\s*(.+)$/i);
     if (datePrefixMatch) {
       rawDate = datePrefixMatch[1].trim();
@@ -235,26 +299,21 @@ function extractEventMetadata(cellsOrText, filename = '') {
     const extractedDate = normalizeDate(workingPart);
     if (extractedDate.iso && !rawDate) {
       rawDate = extractedDate.formatted;
-      // Remove the matched date from workingPart so title doesn't retain it
-      workingPart = workingPart.replace(/(?:^|[_\s\-\/,|:])\d{1,2}[\.\-\/]\d{1,2}[\.\-\/]\d{2,4}(?:$|[_\s\-\/,|:])/g, ' ')
-                               .replace(/(?:^|[_\s\-\/,|:])\d{1,2}(?:st|nd|rd|th)?[\s\-_]+[A-Za-z]{3,9}[\s\-_]+\d{2,4}(?:$|[_\s\-\/,|:])/ig, ' ')
-                               .trim();
+      workingPart = stripDatesAndTimes(workingPart);
     }
 
-    // Check for Time / Timings
     const timePrefixMatch = workingPart.match(/^(?:Time|Timings)\s*[:\-]?\s*(.+)$/i);
     if (timePrefixMatch) {
       rawTime = timePrefixMatch[1].trim();
       continue;
     }
 
-    const timeMatch = workingPart.match(/\b\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)\b/i);
+    const timeMatch = workingPart.match(timeRangeRegex) || workingPart.match(fromTimeRegex);
     if (timeMatch && !rawTime) {
-      rawTime = timeMatch[0];
-      workingPart = workingPart.replace(timeMatch[0], ' ').trim();
+      rawTime = timeMatch[0].trim();
+      workingPart = workingPart.replace(timeMatch[0], ' ').replace(/\(\s*\)/g, ' ').trim();
     }
 
-    // Clean up remaining text for event name
     const cleanedText = workingPart.replace(/^[_\-\s|:]+|[_\-\s|:]+$/g, '');
     if (cleanedText && !eventName) {
       eventName = cleanedText;
@@ -263,14 +322,12 @@ function extractEventMetadata(cellsOrText, filename = '') {
     }
   }
 
-  // If event name not found yet, use first substantial remaining part
   if (!eventName && remainingParts.length > 0) {
     eventName = remainingParts[0];
   }
 
   const baseFilename = filename ? path.basename(filename, path.extname(filename)) : '';
 
-  // Fallback Date from filename if missing
   if (!rawDate && baseFilename) {
     const fnDate = normalizeDate(baseFilename);
     if (fnDate.iso) {
@@ -278,22 +335,16 @@ function extractEventMetadata(cellsOrText, filename = '') {
     }
   }
 
-  // Fallback Time from filename if missing
   if (!rawTime && baseFilename) {
-    const fnTimeMatch = baseFilename.match(/\b\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)\b/i);
+    const fnTimeMatch = baseFilename.match(timeRangeRegex) || baseFilename.match(fromTimeRegex);
     if (fnTimeMatch) {
-      rawTime = fnTimeMatch[0];
+      rawTime = fnTimeMatch[0].trim();
     }
   }
 
-  // Fallback Event Name from filename if missing
   if (!eventName && baseFilename) {
-    const cleanFn = baseFilename
-      .replace(/[_\-]+/g, ' ')
-      .replace(/\b\d{1,2}[\.\-\/]\d{1,2}[\.\-\/]\d{2,4}\b/g, '')
-      .replace(/\b\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)\b/ig, '')
-      .trim();
-    eventName = cleanFn || 'Untitled Event';
+    const cleanFn = stripDatesAndTimes(baseFilename.replace(/[_\-]+/g, ' '));
+    eventName = cleanFn || baseFilename.replace(/[_\-]+/g, ' ').trim() || 'Untitled Event';
   }
 
   const normalizedDateObj = normalizeDate(rawDate);

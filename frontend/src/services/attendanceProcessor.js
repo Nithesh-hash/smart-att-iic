@@ -33,16 +33,37 @@ function getBaseFilename(filename) {
   return dotIdx > 0 ? clean.substring(0, dotIdx) : clean;
 }
 
+const MONTH_REGEX_PART = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+
+function formatDateParts(day, monthIdx, year) {
+  let y = year;
+  if (y < 100) y += 2000;
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return null;
+  const dd = String(day).padStart(2, '0');
+  const mm = String(monthIdx + 1).padStart(2, '0');
+  return {
+    formatted: `${dd} ${MONTH_NAMES[monthIdx]} ${y}`,
+    iso: `${y}-${mm}-${dd}`
+  };
+}
+
 /**
  * Normalizes any recognized date string to "DD Mon YYYY" (e.g., "07 Oct 2026")
  */
 export function normalizeDate(rawStr) {
   if (!rawStr) return { formatted: '', iso: '' };
-  const str = String(rawStr).trim();
 
-  // 1. "DD Mon YYYY" / "DD Month YYYY" / "Month DD YYYY"
-  const wordMatch = str.match(/(?:^|[_\s\-\/,|:\.])(\d{1,2})(?:st|nd|rd|th)?[\s\-_]+([A-Za-z]{3,9})[\s\-_]+(\d{2,4})(?:$|[_\s\-\/,|:\.])/i) ||
-                    str.match(/(?:^|[_\s\-\/,|:\.])([A-Za-z]{3,9})[\s\-_]+(\d{1,2})(?:st|nd|rd|th)?[\s\-_,]+(\d{2,4})(?:$|[_\s\-\/,|:\.])/i);
+  if (rawStr instanceof Date && !isNaN(rawStr.getTime())) {
+    const res = formatDateParts(rawStr.getUTCDate(), rawStr.getUTCMonth(), rawStr.getUTCFullYear());
+    if (res) return res;
+  }
+
+  const str = String(rawStr).trim();
+  const defaultYear = new Date().getFullYear();
+
+  // 1a. "DD Mon YYYY" / "DD Month YYYY" / "Month DD YYYY"
+  const wordMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{1,2})(?:st|nd|rd|th)?[\s\-_]+([A-Za-z]{3,9})[\s\-_,]+(\d{2,4})(?:$|[_\s\-\/,|:\.)])/i) ||
+                    str.match(/(?:^|[_\s\-\/,|:\.(])([A-Za-z]{3,9})[\s\-_]+(\d{1,2})(?:st|nd|rd|th)?[\s\-_,]+(\d{2,4})(?:$|[_\s\-\/,|:\.)])/i);
 
   if (wordMatch) {
     let day, monthStr, yearStr;
@@ -57,24 +78,37 @@ export function normalizeDate(rawStr) {
     }
 
     if (MONTH_MAP[monthStr] !== undefined) {
-      let year = parseInt(yearStr, 10);
-      if (year < 100) year += 2000;
-      const mIdx = MONTH_MAP[monthStr];
-      const dd = String(day).padStart(2, '0');
-      const mm = String(mIdx + 1).padStart(2, '0');
-      return {
-        formatted: `${dd} ${MONTH_NAMES[mIdx]} ${year}`,
-        iso: `${year}-${mm}-${dd}`
-      };
+      const res = formatDateParts(day, MONTH_MAP[monthStr], parseInt(yearStr, 10));
+      if (res) return res;
     }
   }
 
-  // 2. Numeric dates: DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY, or DD-MM-YY
-  const numMatch = str.match(/(?:^|[_\s\-\/,|:\.])(\d{1,2})[\.\-\/](\d{1,2})[\.\-\/](\d{2,4})(?:$|[_\s\-\/,|:\.])/);
+  // 1b. "DDth December" / "December 12th" (month name without explicit year)
+  const wordNoYearRegex1 = new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])(\\d{1,2})(?:st|nd|rd|th)?[\\s\\-_]+(${MONTH_REGEX_PART})(?:$|[\\s\\-_\\/,|:\\.)])`, 'i');
+  const wordNoYearRegex2 = new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])(${MONTH_REGEX_PART})[\\s\\-_]+(\\d{1,2})(?:st|nd|rd|th)?(?:$|[\\s\\-_\\/,|:\\.)])`, 'i');
+  const wordNoYearMatch = str.match(wordNoYearRegex1) || str.match(wordNoYearRegex2);
+
+  if (wordNoYearMatch) {
+    let day, monthStr;
+    if (isNaN(parseInt(wordNoYearMatch[1], 10))) {
+      monthStr = wordNoYearMatch[1].toLowerCase();
+      day = parseInt(wordNoYearMatch[2], 10);
+    } else {
+      day = parseInt(wordNoYearMatch[1], 10);
+      monthStr = wordNoYearMatch[2].toLowerCase();
+    }
+    if (MONTH_MAP[monthStr] !== undefined) {
+      const res = formatDateParts(day, MONTH_MAP[monthStr], defaultYear);
+      if (res) return res;
+    }
+  }
+
+  // 2a. Numeric dates: DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY, or DD-MM-YY
+  const numMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{1,2})[\.\-\/](\d{1,2})[\.\-\/](\d{2,4})(?:$|[_\s\-\/,|:\.)])/);
   if (numMatch) {
     let day = parseInt(numMatch[1], 10);
     let month = parseInt(numMatch[2], 10);
-    let year = parseInt(numMatch[3], 10);
+    const year = parseInt(numMatch[3], 10);
 
     if (month > 12 && day <= 12) {
       const temp = day;
@@ -82,34 +116,38 @@ export function normalizeDate(rawStr) {
       month = temp;
     }
 
+    const res = formatDateParts(day, month - 1, year);
+    if (res) return res;
+  }
+
+  // 2b. Space-separated numeric dates: "11 12 26" or "11 12 2026"
+  const spaceNumMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{1,2})\s+(\d{1,2})\s+(\d{2,4})(?:$|[_\s\-\/,|:\.)])/);
+  if (spaceNumMatch) {
+    let day = parseInt(spaceNumMatch[1], 10);
+    let month = parseInt(spaceNumMatch[2], 10);
+    let year = parseInt(spaceNumMatch[3], 10);
     if (year < 100) year += 2000;
 
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      const mIdx = month - 1;
-      const dd = String(day).padStart(2, '0');
-      const mm = String(month).padStart(2, '0');
-      return {
-        formatted: `${dd} ${MONTH_NAMES[mIdx]} ${year}`,
-        iso: `${year}-${mm}-${dd}`
-      };
+    if (month > 12 && day <= 12) {
+      const temp = day;
+      day = month;
+      month = temp;
+    }
+
+    if (year >= 2020 && year <= 2099) {
+      const res = formatDateParts(day, month - 1, year);
+      if (res) return res;
     }
   }
 
   // 3. ISO format: YYYY-MM-DD
-  const isoMatch = str.match(/(?:^|[_\s\-\/,|:\.])(\d{4})[\.\-\/](\d{1,2})[\.\-\/](\d{1,2})(?:$|[_\s\-\/,|:\.])/);
+  const isoMatch = str.match(/(?:^|[_\s\-\/,|:\.(])(\d{4})[\.\-\/](\d{1,2})[\.\-\/](\d{1,2})(?:$|[_\s\-\/,|:\.)])/);
   if (isoMatch) {
     const year = parseInt(isoMatch[1], 10);
     const month = parseInt(isoMatch[2], 10);
     const day = parseInt(isoMatch[3], 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      const mIdx = month - 1;
-      const dd = String(day).padStart(2, '0');
-      const mm = String(month).padStart(2, '0');
-      return {
-        formatted: `${dd} ${MONTH_NAMES[mIdx]} ${year}`,
-        iso: `${year}-${mm}-${dd}`
-      };
-    }
+    const res = formatDateParts(day, month - 1, year);
+    if (res) return res;
   }
 
   return { formatted: str, iso: '' };
@@ -117,13 +155,16 @@ export function normalizeDate(rawStr) {
 
 function parseTimePiece(timeStr) {
   if (!timeStr) return null;
-  const cleaned = timeStr.trim().toUpperCase();
+  const cleaned = timeStr.trim().replace(/\.+$/, '').toUpperCase();
 
-  const ampmMatch = cleaned.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
+  const ampmMatch = cleaned.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?$/);
   if (ampmMatch) {
     let hours = parseInt(ampmMatch[1], 10);
     const minutes = ampmMatch[2] ? parseInt(ampmMatch[2], 10) : 0;
     const modifier = ampmMatch[3];
+
+    if (hours > 23 || minutes > 59) return null;
+    if (modifier && (hours < 1 || hours > 12)) return null;
 
     if (modifier === 'PM' && hours < 12) hours += 12;
     if (modifier === 'AM' && hours === 12) hours = 0;
@@ -151,7 +192,7 @@ export function normalizeTime(rawStr) {
   if (!rawStr) return { formatted: '', startMinutes: 0 };
   const str = String(rawStr).trim();
 
-  const rangeMatch = str.match(/(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)\s*(?:to|-|–|until)\s*(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)/i);
+  const rangeMatch = str.match(/(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)\s*(?:to|-|–|until)\s*(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)/i);
   if (rangeMatch) {
     let startPart = rangeMatch[1].trim();
     let endPart = rangeMatch[2].trim();
@@ -160,9 +201,9 @@ export function normalizeTime(rawStr) {
     const startHasAmPm = /(AM|PM)/i.test(startPart);
     if (endHasAmPm && !startHasAmPm) {
       const endModifier = endPart.match(/(AM|PM)/i)[1].toUpperCase();
-      const sHour = parseInt(startPart.split(':')[0], 10);
-      const eHour = parseInt(endPart.split(':')[0], 10);
-      
+      const sHour = parseInt(startPart.split(/[:.]/)[0], 10);
+      const eHour = parseInt(endPart.split(/[:.]/)[0], 10);
+
       if (endModifier === 'PM' && sHour > eHour) {
         startPart += ' AM';
       } else {
@@ -181,6 +222,25 @@ export function normalizeTime(rawStr) {
     }
   }
 
+  // "from 3." / "from 3 pm" / "from 10:30 AM"
+  const fromMatch = str.match(/^(?:from\s+)?(\d{1,2}(?:[:.]\d{2})?)\s*(AM|PM)?\.?$/i);
+  if (fromMatch) {
+    let pieceStr = fromMatch[1];
+    let mod = fromMatch[2];
+    if (!mod && /^from\s+/i.test(str)) {
+      const h = parseInt(pieceStr.split(/[:.]/)[0], 10);
+      if (h >= 1 && h <= 7) mod = 'PM';
+      else if (h >= 8 && h <= 11) mod = 'AM';
+    }
+    const singleFrom = parseTimePiece(mod ? `${pieceStr} ${mod}` : pieceStr);
+    if (singleFrom) {
+      return {
+        formatted: singleFrom.display,
+        startMinutes: singleFrom.minutesTotal
+      };
+    }
+  }
+
   const single = parseTimePiece(str);
   if (single) {
     return {
@@ -192,6 +252,22 @@ export function normalizeTime(rawStr) {
   return { formatted: str, startMinutes: 0 };
 }
 
+function stripDatesAndTimes(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])\\d{1,2}(?:st|nd|rd|th)?[\\s\\-_]+${MONTH_REGEX_PART}(?:[\\s\\-_,]+\\d{2,4})?(?=$|[_\\s\\-\\/,|:\\.)])`, 'ig'), ' ')
+    .replace(new RegExp(`(?:^|[_\\s\\-\\/,|:\\.(])${MONTH_REGEX_PART}[\\s\\-_]+\\d{1,2}(?:st|nd|rd|th)?(?:[\\s\\-_,]+\\d{2,4})?(?=$|[_\\s\\-\\/,|:\\.)])`, 'ig'), ' ')
+    .replace(/(?:^|[_\s\-\/,|:\.(])\d{1,2}[\.\-\/]\d{1,2}[\.\-\/]\d{2,4}(?=$|[_\s\-\/,|:\.)])/g, ' ')
+    .replace(/(?:^|[_\s\-\/,|:\.(])\d{1,2}\s+\d{1,2}\s+\d{2,4}(?=$|[_\s\-\/,|:\.)])/g, ' ')
+    .replace(/(?:^|[_\s\-\/,|:\.(])\d{4}[\.\-\/]\d{1,2}[\.\-\/]\d{1,2}(?=$|[_\s\-\/,|:\.)])/g, ' ')
+    .replace(/\b\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–|until)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)\b/ig, ' ')
+    .replace(/\bfrom\s+\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\.?(?=\s|$|[),])/ig, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[_\-\s|:()]+|[_\-\s|:()]+$/g, '')
+    .trim();
+}
+
 export function extractEventMetadata(cellsOrText, filename = '') {
   const combined = Array.isArray(cellsOrText) ? cellsOrText.filter(Boolean).join(' | ') : String(cellsOrText || '');
 
@@ -201,6 +277,9 @@ export function extractEventMetadata(cellsOrText, filename = '') {
 
   const parts = combined.split('|').map(p => p.trim());
   const remainingParts = [];
+
+  const timeRangeRegex = /\b\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–|until)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)\b/i;
+  const fromTimeRegex = /\bfrom\s+\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?\.?(?=\s|$|[),])/i;
 
   for (const part of parts) {
     if (/^Venue\s*:/i.test(part)) {
@@ -218,9 +297,7 @@ export function extractEventMetadata(cellsOrText, filename = '') {
     const extractedDate = normalizeDate(workingPart);
     if (extractedDate.iso && !rawDate) {
       rawDate = extractedDate.formatted;
-      workingPart = workingPart.replace(/(?:^|[_\s\-\/,|:])\d{1,2}[\.\-\/]\d{1,2}[\.\-\/]\d{2,4}(?:$|[_\s\-\/,|:])/g, ' ')
-                               .replace(/(?:^|[_\s\-\/,|:])\d{1,2}(?:st|nd|rd|th)?[\s\-_]+[A-Za-z]{3,9}[\s\-_]+\d{2,4}(?:$|[_\s\-\/,|:])/ig, ' ')
-                               .trim();
+      workingPart = stripDatesAndTimes(workingPart);
     }
 
     const timePrefixMatch = workingPart.match(/^(?:Time|Timings)\s*[:\-]?\s*(.+)$/i);
@@ -229,10 +306,10 @@ export function extractEventMetadata(cellsOrText, filename = '') {
       continue;
     }
 
-    const timeMatch = workingPart.match(/\b\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)\b/i);
+    const timeMatch = workingPart.match(timeRangeRegex) || workingPart.match(fromTimeRegex);
     if (timeMatch && !rawTime) {
-      rawTime = timeMatch[0];
-      workingPart = workingPart.replace(timeMatch[0], ' ').trim();
+      rawTime = timeMatch[0].trim();
+      workingPart = workingPart.replace(timeMatch[0], ' ').replace(/\(\s*\)/g, ' ').trim();
     }
 
     const cleanedText = workingPart.replace(/^[_\-\s|:]+|[_\-\s|:]+$/g, '');
@@ -257,19 +334,15 @@ export function extractEventMetadata(cellsOrText, filename = '') {
   }
 
   if (!rawTime && baseFilename) {
-    const fnTimeMatch = baseFilename.match(/\b\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)\b/i);
+    const fnTimeMatch = baseFilename.match(timeRangeRegex) || baseFilename.match(fromTimeRegex);
     if (fnTimeMatch) {
-      rawTime = fnTimeMatch[0];
+      rawTime = fnTimeMatch[0].trim();
     }
   }
 
   if (!eventName && baseFilename) {
-    const cleanFn = baseFilename
-      .replace(/[_\-]+/g, ' ')
-      .replace(/\b\d{1,2}[\.\-\/]\d{1,2}[\.\-\/]\d{2,4}\b/g, '')
-      .replace(/\b\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:to|-|–)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)\b/ig, '')
-      .trim();
-    eventName = cleanFn || 'Untitled Event';
+    const cleanFn = stripDatesAndTimes(baseFilename.replace(/[_\-]+/g, ' '));
+    eventName = cleanFn || baseFilename.replace(/[_\-]+/g, ' ').trim() || 'Untitled Event';
   }
 
   const normalizedDateObj = normalizeDate(rawDate);
@@ -612,6 +685,7 @@ export function segregateAttendance(events, customMappings = null) {
         eventName: ev.eventName,
         eventDate: ev.eventDate,
         eventTime: ev.eventTime,
+        venue: ev.venue || 'Campus',
         dateIso: ev.dateIso,
         startMinutes: ev.startMinutes,
         branches: branchList,
@@ -825,18 +899,182 @@ export function generateSummaryText(segResult) {
   return lines.join('\n');
 }
 
+const MATCH_STOPWORDS = new Set([
+  'event', 'events', 'workshop', 'program', 'programme', 'initiative', 'intiative',
+  'session', 'process', 'od', 'from', 'to', 'am', 'pm', 'the', 'for', 'and', 'of',
+  'with', 'in', 'on', 'at', 'by', 'untitled', 'sheet1', 'sheet'
+]);
+
+function extractMatchTokens(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((tok) => tok && tok.length >= 2 && !MATCH_STOPWORDS.has(tok) && !/^\d+$/.test(tok));
+}
+
+function extractDayClues(text) {
+  const clues = new Set();
+  const str = String(text || '');
+  // Match ordinals like 10th, 10th2, 5th, 12th
+  const ordMatches = str.matchAll(/(\d{1,2})(?:st|nd|rd|th)/gi);
+  for (const m of ordMatches) {
+    const d = parseInt(m[1], 10);
+    if (d >= 1 && d <= 31) clues.add(d);
+  }
+  // Match standalone 1-31 day numbers (e.g. "makerspace 15")
+  const plainMatches = str.matchAll(/(?:^|[\s_\-])(\d{1,2})(?=$|[\s_\-.])/g);
+  for (const m of plainMatches) {
+    const d = parseInt(m[1], 10);
+    if (d >= 1 && d <= 31) clues.add(d);
+  }
+  return clues;
+}
+
+/**
+ * Enriches parsed segregation events with dates, venues, timings, and coordinators
+ * from Registered Events when headers/filenames omit full details.
+ */
+export function enrichEventsWithRegisteredCatalog(events = [], registeredEvents = []) {
+  if (!Array.isArray(events) || events.length === 0 || !Array.isArray(registeredEvents) || registeredEvents.length === 0) {
+    return events;
+  }
+
+  const candidates = [];
+  for (const reg of registeredEvents) {
+    const regName = String(reg.eventName || '').trim();
+    if (!regName) continue;
+    const titleTokens = extractMatchTokens(regName);
+    const days = Array.isArray(reg.days) && reg.days.length > 0
+      ? reg.days
+      : [{ date: reg.date || reg.eventDate || '', venue: reg.venue || '', startTime: reg.startTime || '', endTime: reg.endTime || '' }];
+
+    for (const dayObj of days) {
+      const normD = normalizeDate(dayObj.date);
+      if (!normD.iso) continue;
+      const dayNum = parseInt(normD.iso.split('-')[2], 10);
+      const rawTimeRange = dayObj.startTime && dayObj.endTime
+        ? `${dayObj.startTime} - ${dayObj.endTime}`
+        : (dayObj.startTime || dayObj.endTime || '');
+      const normT = rawTimeRange ? normalizeTime(rawTimeRange) : { formatted: '', startMinutes: 0 };
+
+      candidates.push({
+        regName,
+        regNameLower: regName.toLowerCase(),
+        titleTokens,
+        dateIso: normD.iso,
+        formattedDate: normD.formatted,
+        dayNum,
+        venue: String(dayObj.venue || reg.venue || '').trim(),
+        eventTime: normT.formatted || '',
+        startMinutes: normT.startMinutes || 0,
+        coordinatorName: String(reg.coordinatorName || '').trim(),
+        school: String(reg.school || '').trim()
+      });
+    }
+  }
+
+  if (candidates.length === 0) return events;
+
+  return events.map((ev) => {
+    const searchBlob = `${ev.eventName || ''} ${getBaseFilename(ev.filename || '')} ${ev.sheetName || ''}`;
+    const evTokens = extractMatchTokens(searchBlob);
+    const evNameLower = String(ev.eventName || '').trim().toLowerCase();
+    const dayClues = ev.dateIso ? new Set([parseInt(ev.dateIso.split('-')[2], 10)]) : extractDayClues(searchBlob);
+
+    const scored = candidates.map((c) => {
+      let score = 0;
+
+      if (ev.dateIso) {
+        if (ev.dateIso === c.dateIso) score += 50;
+        else return { c, score: -100 };
+      } else if (dayClues.has(c.dayNum)) {
+        score += 30;
+      }
+
+      if (evNameLower && c.regNameLower && evNameLower === c.regNameLower) {
+        score += 60;
+      } else if (evTokens.length > 0 && c.titleTokens.length > 0) {
+        let tokenHits = 0;
+        for (const t of evTokens) {
+          if (c.titleTokens.includes(t)) {
+            tokenHits += 1;
+            score += 25;
+          } else if (t.length >= 5 && c.titleTokens.some((ct) => ct.startsWith(t.slice(0, 5)))) {
+            tokenHits += 1;
+            score += 20;
+          }
+        }
+        if (tokenHits > 0 && evTokens.includes(c.regNameLower)) {
+          score += 20;
+        }
+      }
+
+      return { c, score };
+    }).filter((x) => x.score >= 30);
+
+    if (scored.length === 0) return ev;
+
+    scored.sort((a, b) => b.score - a.score);
+    const topScore = scored[0].score;
+    const topTied = scored.filter((x) => x.score === topScore);
+    const best = topTied[0].c;
+
+    const allAgreeDate = topTied.every((x) => x.c.dateIso === best.dateIso);
+    const uniqueWinner = topTied.length === 1;
+
+    let nextDateIso = ev.dateIso;
+    let nextEventDate = ev.eventDate;
+    if (!nextDateIso && allAgreeDate) {
+      nextDateIso = best.dateIso;
+      nextEventDate = best.formattedDate;
+    }
+
+    let nextEventTime = ev.eventTime;
+    let nextStartMinutes = ev.startMinutes;
+    const isSingleOrMissingTime = !nextEventTime || nextEventTime === 'Not Specified' || !/[–-]/.test(nextEventTime);
+    if (uniqueWinner && isSingleOrMissingTime && best.eventTime) {
+      nextEventTime = best.eventTime;
+      nextStartMinutes = best.startMinutes;
+    }
+
+    const nextVenue = (!ev.venue || ev.venue === 'Campus') && uniqueWinner && best.venue
+      ? best.venue
+      : (ev.venue || '');
+
+    const nextEventName = (ev.eventName === 'Untitled Event' && uniqueWinner)
+      ? best.regName
+      : ev.eventName;
+
+    const sortedRegs = (ev.students || []).map((s) => s.regNo).sort();
+    return {
+      ...ev,
+      eventName: nextEventName,
+      eventDate: nextEventDate,
+      dateIso: nextDateIso,
+      eventTime: nextEventTime,
+      startMinutes: nextStartMinutes,
+      venue: nextVenue,
+      coordinatorName: ev.coordinatorName || (uniqueWinner ? best.coordinatorName : ''),
+      school: ev.school || (uniqueWinner ? best.school : ''),
+      signature: `${nextEventName.toLowerCase()}__${nextEventDate}__${nextEventTime}__${sortedRegs.join(',')}`
+    };
+  });
+}
+
 /**
  * High-level orchestration for client-side processing:
  * Parses uploaded files into preview data
  */
-export async function processFilesForPreview(fileList, customMappings = null) {
-  const allEvents = [];
+export async function processFilesForPreview(fileList, customMappings = null, registeredEvents = []) {
+  const rawParsed = [];
   for (const file of fileList) {
     const arrayBuffer = await file.arrayBuffer();
     const parsed = await parseExcelBuffer(arrayBuffer, file.name, customMappings);
-    allEvents.push(...parsed);
+    rawParsed.push(...parsed);
   }
 
+  const allEvents = enrichEventsWithRegisteredCatalog(rawParsed, registeredEvents);
   const segResult = segregateAttendance(allEvents, customMappings);
 
   return {
@@ -852,6 +1090,8 @@ export async function processFilesForPreview(fileList, customMappings = null) {
         dateIso: e.dateIso,
         eventTime: e.eventTime,
         startMinutes: e.startMinutes,
+        venue: e.venue || 'Campus',
+        coordinatorName: e.coordinatorName || '',
         totalRowsFound: e.totalRowsFound,
         validRowsCount: e.validRowsCount,
         duplicatesRemoved: e.duplicatesRemoved,
@@ -917,7 +1157,7 @@ export async function generateSegregatedZipClient(rawEvents, eventOverrides = {}
     studentsBySchool[schoolName] = (schoolData.events || []).map((ev) => ({
       eventName: ev.eventName || 'Event',
       date: ev.dateIso || ev.eventDate || '',
-      venue: 'Campus',
+      venue: ev.venue || 'Campus',
       time: ev.eventTime || '',
       branches: ev.branches || []
     }));
