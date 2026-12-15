@@ -478,5 +478,76 @@ router.delete('/events/:eventId/roster', requireAuth, requireAdmin, async (req, 
   }
 });
 
+router.get('/raw-attendance-summary', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDb();
+    const snap = await db.collection('event_raw_attendance').get();
+    const byEvent = {};
+    snap.docs.forEach((d) => {
+      byEvent[d.id] = { id: d.id, ...d.data() };
+    });
+    return res.json({ rawAttendanceByEvent: byEvent });
+  } catch (err) {
+    console.error('GET raw-attendance-summary error:', err);
+    return res.status(500).json({ error: 'Failed to load raw attendance summary.' });
+  }
+});
+
+router.get('/events/:eventId/raw-attendance', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const db = getDb();
+    const snap = await db.collection('event_raw_attendance').doc(eventId).get();
+    return res.json({ rawAttendance: snap.exists ? { id: snap.id, ...snap.data() } : null });
+  } catch (err) {
+    console.error('GET raw-attendance error:', err);
+    return res.status(500).json({ error: 'Failed to load raw attendance.' });
+  }
+});
+
+router.put('/events/:eventId/raw-attendance', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const regNumbers = Array.isArray(req.body?.regNumbers) ? req.body.regNumbers : [];
+    const filename = String(req.body?.filename || 'Raw_Attendance.xlsx');
+    const cleanRegs = [];
+    const seen = new Set();
+    for (const raw of regNumbers) {
+      const cleaned = String(raw || '').trim().toUpperCase().replace(/\//g, '');
+      const reg = extractRegNoFromText(cleaned) || (/^\d{2}[A-Z]{2,3}\d{3,4}$/.test(cleaned) ? cleaned : null);
+      if (!reg || seen.has(reg)) continue;
+      seen.add(reg);
+      cleanRegs.push(reg);
+    }
+
+    const db = getDb();
+    const payload = {
+      eventId,
+      filename,
+      regNumbers: cleanRegs,
+      totalStudents: cleanRegs.length,
+      uploadedBy: req.user.email,
+      updatedAt: new Date().toISOString()
+    };
+    await db.collection('event_raw_attendance').doc(eventId).set(payload);
+    return res.json({ rawAttendance: payload });
+  } catch (err) {
+    console.error('PUT raw-attendance error:', err);
+    return res.status(500).json({ error: 'Failed to save raw attendance.' });
+  }
+});
+
+router.delete('/events/:eventId/raw-attendance', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const db = getDb();
+    await db.collection('event_raw_attendance').doc(eventId).delete();
+    return res.json({ rawAttendance: null });
+  } catch (err) {
+    console.error('DELETE raw-attendance error:', err);
+    return res.status(500).json({ error: 'Failed to delete raw attendance.' });
+  }
+});
+
 module.exports = router;
 module.exports.processSingleScan = processSingleScan;

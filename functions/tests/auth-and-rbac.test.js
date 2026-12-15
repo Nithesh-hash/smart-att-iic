@@ -219,6 +219,25 @@ async function runTests() {
     });
     assert.strictEqual(unauthDelScan.status, 403, 'Coordinators cannot delete scanned attendance records');
 
+    const unauthRawUpload = await httpReq(baseUrl, '/api/scanner/events/ev_inno_1/raw-attendance', {
+      method: 'PUT',
+      cookie: coordCookie,
+      body: { regNumbers: ['24MIS0319'], filename: 'raw.xlsx' }
+    });
+    assert.strictEqual(unauthRawUpload.status, 403, 'Coordinators cannot upload raw attendance');
+
+    const adminRawUpload = await httpReq(baseUrl, '/api/scanner/events/ev_inno_2/raw-attendance', {
+      method: 'PUT',
+      cookie: adminCookie,
+      body: { regNumbers: ['24MIS0319', '25BEE/0027', '25BEC0187'], filename: 'raw_event2.xlsx' }
+    });
+    assert.strictEqual(adminRawUpload.status, 200);
+    assert.deepStrictEqual(adminRawUpload.json.rawAttendance.regNumbers, ['24MIS0319', '25BEE0027', '25BEC0187']);
+
+    const rawSummary = await httpReq(baseUrl, '/api/scanner/raw-attendance-summary', { cookie: adminCookie });
+    assert.strictEqual(rawSummary.status, 200);
+    assert.strictEqual(rawSummary.json.rawAttendanceByEvent.ev_inno_2.totalStudents, 3);
+
     // 8. Instant revocation via is_active = false
     const revokeRes = await httpReq(baseUrl, `/api/users/${coordId}/status`, {
       method: 'PATCH',

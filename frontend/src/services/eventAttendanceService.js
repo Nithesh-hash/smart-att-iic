@@ -22,9 +22,11 @@ import { getSchoolMappings } from './dataService';
 import { apiRequest } from './apiClient';
 import { enqueueScanForRetry } from './scanQueueService';
 import defaultSchoolsConfig from '../config/schools.json';
+import iicMembersList from '../config/iicMembers.json';
 
 const ATTENDANCE_CACHE_PREFIX = 'smart_att_event_attendance_';
 const ROSTER_CACHE_PREFIX = 'smart_att_event_roster_';
+const RAW_ATT_CACHE_PREFIX = 'smart_att_event_raw_';
 
 /**
  * Validates 9-character VIT Registration Number format (e.g. 21BCE1234, 24MIS0319)
@@ -1231,6 +1233,295 @@ export async function generateAttendanceBreakdownExcel(event, roster, attendance
   link.click();
   document.body.removeChild(link);
   window.URL.revokeObjectURL(downloadUrl);
+
+  return fileName;
+}
+
+// --------------------------------------------------------------------------
+// RAW EXCEL ATTENDANCE UPLOAD (ADMIN PANEL) & IIC 2026-27 MEMBER STATUS MAPPING
+// --------------------------------------------------------------------------
+
+function normalizeMemberReg(val) {
+  return String(val || '').trim().toUpperCase().replace(/\//g, '');
+}
+
+/**
+ * Parse any raw attendance Excel / CSV sheet and extract all unique VIT registration numbers.
+ * Handles messy sheets, multiple tabs, single columns, or formatted tables without branch restrictions.
+ */
+export async function parseRawAttendanceExcel(file) {
+  if (!file) throw new Error('No file selected.');
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const foundRegs = [];
+  const seen = new Set();
+
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    for (const row of rows) {
+      if (!Array.isArray(row)) continue;
+      for (const cell of row) {
+        if (cell === null || cell === undefined) continue;
+        const text = normalizeMemberReg(cell);
+        const matches = text.match(/\b\d{2}[A-Z]{2,3}\d{3,4}\b/g);
+        if (matches) {
+          for (const reg of matches) {
+            if (!seen.has(reg)) {
+              seen.add(reg);
+              foundRegs.push(reg);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (foundRegs.length === 0) {
+    throw new Error('No valid student Registration Numbers (e.g. 24MIS0319, 25BCE0625) found in this Excel file.');
+  }
+
+  return {
+    filename: file.name,
+    regNumbers: foundRegs,
+    totalStudents: foundRegs.length
+  };
+}
+
+export function getEventRawAttendanceSync(eventId) {
+  if (!eventId) return null;
+  try {
+    const raw = localStorage.getItem(`${RAW_ATT_CACHE_PREFIX}${eventId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getEventRawAttendance(eventId) {
+  if (!eventId) return null;
+  try {
+    const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/raw-attendance`);
+    const payload = res?.rawAttendance || null;
+    try {
+      if (payload) {
+        localStorage.setItem(`${RAW_ATT_CACHE_PREFIX}${eventId}`, JSON.stringify(payload));
+      } else {
+        localStorage.removeItem(`${RAW_ATT_CACHE_PREFIX}${eventId}`);
+      }
+    } catch {}
+    return payload;
+  } catch {
+    return getEventRawAttendanceSync(eventId);
+  }
+}
+
+export async function saveEventRawAttendance(eventId, regNumbers = [], filename = 'Raw_Attendance.xlsx') {
+  if (!eventId) throw new Error('Event ID is required.');
+  const res = await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/raw-attendance`, {
+    method: 'PUT',
+    body: { regNumbers, filename }
+  });
+  const payload = res?.rawAttendance || null;
+  try {
+    if (payload) {
+      localStorage.setItem(`${RAW_ATT_CACHE_PREFIX}${eventId}`, JSON.stringify(payload));
+    }
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('smart_att_raw_attendance_updated', { detail: { eventId, rawAttendance: payload } }));
+  }
+  return payload;
+}
+
+export async function clearEventRawAttendance(eventId) {
+  if (!eventId) return null;
+  await apiRequest(`/api/scanner/events/${encodeURIComponent(eventId)}/raw-attendance`, {
+    method: 'DELETE'
+  });
+  try {
+    localStorage.removeItem(`${RAW_ATT_CACHE_PREFIX}${eventId}`);
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('smart_att_raw_attendance_updated', { detail: { eventId, rawAttendance: null } }));
+  }
+  return null;
+}
+
+export async function getAllRawAttendanceSummary() {
+  try {
+    const res = await apiRequest('/api/scanner/raw-attendance-summary');
+    const byEvent = res?.rawAttendanceByEvent || {};
+    try {
+      Object.entries(byEvent).forEach(([evId, payload]) => {
+        localStorage.setItem(`${RAW_ATT_CACHE_PREFIX}${evId}`, JSON.stringify(payload));
+      });
+    } catch {}
+    return byEvent;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Map IIC 2026-27 Members against System Scanned Attendance + Uploaded Raw Excel Attendance
+ */
+export function computeIICMemberStatus(attendanceRecords = [], rawAttendance = null) {
+  const scannedMap = new Map();
+  (attendanceRecords || []).forEach((rec) => {
+    const reg = normalizeMemberReg(rec.regNo || rec.reg_no || rec.student_id);
+    if (!reg || scannedMap.has(reg)) return;
+    scannedMap.set(reg, rec);
+  });
+
+  const rawSet = new Set(
+    (rawAttendance?.regNumbers || []).map((r) => normalizeMemberReg(r)).filter(Boolean)
+  );
+
+  // Deduplicate unique members while preserving team membership array for filtering
+  const uniqueMap = new Map();
+  const teamSet = new Set();
+
+  (iicMembersList || []).forEach((m) => {
+    const cleanReg = normalizeMemberReg(m.regNo);
+    if (m.department) teamSet.add(m.department);
+
+    // Handle shared duplicate ID rows carefully (if names differ, keep unique row key; otherwise merge teams)
+    const existingByReg = uniqueMap.get(cleanReg);
+    if (existingByReg && existingByReg.name.toLowerCase() === String(m.name || '').trim().toLowerCase()) {
+      if (!existingByReg.departments.includes(m.department)) {
+        existingByReg.departments.push(m.department);
+      }
+      return;
+    }
+
+    const rowKey = existingByReg ? `${cleanReg}__${m.department}_${m.srNo}` : cleanReg;
+    const scanRec = scannedMap.get(cleanReg);
+    const inRawExcel = rawSet.has(cleanReg);
+    const attended = Boolean(scanRec || inRawExcel);
+
+    let sourceLabel = '—';
+    if (scanRec && inRawExcel) {
+      sourceLabel = `System Scan (${scanRec.attendanceTime || 'Recorded'}) + Raw Excel`;
+    } else if (scanRec) {
+      sourceLabel = `System Scan • ${scanRec.attendanceDate || ''} ${scanRec.attendanceTime || ''}`.trim();
+    } else if (inRawExcel) {
+      sourceLabel = `Raw Excel (${rawAttendance?.filename || 'Uploaded'})`;
+    }
+
+    uniqueMap.set(rowKey, {
+      id: rowKey,
+      srNo: m.srNo,
+      name: m.name,
+      regNo: cleanReg,
+      displayRegNo: m.rawRegNo || cleanReg,
+      department: m.department,
+      departments: [m.department],
+      attended,
+      inSystemScan: Boolean(scanRec),
+      inRawExcel,
+      sourceLabel,
+      scanTime: scanRec?.attendanceTime || '',
+      scanDate: scanRec?.attendanceDate || ''
+    });
+  });
+
+  const allMembers = Array.from(uniqueMap.values());
+  const attended = allMembers.filter((m) => m.attended);
+  const notAttended = allMembers.filter((m) => !m.attended);
+
+  return {
+    teams: Array.from(teamSet),
+    allMembers,
+    attended,
+    notAttended,
+    counts: {
+      totalMembers: allMembers.length,
+      attended: attended.length,
+      notAttended: notAttended.length,
+      systemScannedTotal: scannedMap.size,
+      rawExcelTotal: rawSet.size
+    }
+  };
+}
+
+/**
+ * Download IIC 2026-27 Member Status Report (.xlsx)
+ */
+export async function generateIICMemberStatusExcel(event, statusData, rawAttendance = null) {
+  if (!statusData) throw new Error('No IIC member status data available.');
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'VIT-IST Smart Attendance Segregator';
+  workbook.created = new Date();
+
+  const firstDay = event?.days?.[0] || {};
+  const dateStr = firstDay.date || event?.date || 'Scheduled';
+  const venueStr = firstDay.venue || event?.venue || 'Campus';
+
+  const summarySheet = workbook.addWorksheet('Summary');
+  summarySheet.addRow([`${event?.eventName || 'Event'} — IIC 2026-27 Member Status`]).font = {
+    name: 'Calibri',
+    size: 13,
+    bold: true
+  };
+  summarySheet.addRow([`Date: ${dateStr} | Venue: ${venueStr}`]);
+  summarySheet.addRow([
+    `Sources Checked: System Scans (${statusData.counts.systemScannedTotal})${
+      rawAttendance?.totalStudents ? ` + Raw Excel "${rawAttendance.filename}" (${rawAttendance.totalStudents})` : ''
+    }`
+  ]);
+  summarySheet.addRow([]);
+  const hdr = summarySheet.addRow(['Metric', 'Count']);
+  hdr.font = { name: 'Calibri', size: 11, bold: true };
+  summarySheet.addRow(['Total IIC Members (2026-27)', statusData.counts.totalMembers]);
+  summarySheet.addRow(['Attended', statusData.counts.attended]);
+  summarySheet.addRow(["Didn't Attend", statusData.counts.notAttended]);
+  summarySheet.getColumn(1).width = 34;
+  summarySheet.getColumn(2).width = 16;
+
+  const appendMembersSheet = (title, rows) => {
+    const ws = workbook.addWorksheet(title);
+    const headerRow = ws.addRow(['#', 'Name', 'Registration Number', 'Department / Team', 'Status', 'Attendance Source']);
+    headerRow.font = { name: 'Calibri', size: 11, bold: true };
+    rows.forEach((m, idx) => {
+      ws.addRow([
+        idx + 1,
+        m.name || '',
+        m.displayRegNo || m.regNo || '',
+        (m.departments || [m.department]).join(', '),
+        m.attended ? 'Attended' : "Didn't Attend",
+        m.sourceLabel || '—'
+      ]);
+    });
+    ws.getColumn(1).width = 6;
+    ws.getColumn(2).width = 30;
+    ws.getColumn(3).width = 20;
+    ws.getColumn(4).width = 26;
+    ws.getColumn(5).width = 16;
+    ws.getColumn(6).width = 34;
+  };
+
+  appendMembersSheet('Attended IIC Members', statusData.attended);
+  appendMembersSheet("Didn't Attend", statusData.notAttended);
+  appendMembersSheet('All IIC Members', statusData.allMembers);
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+
+  const cleanName = (event?.eventName || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const fileName = `${cleanName}_IIC_Member_Status.xlsx`;
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
 
   return fileName;
 }

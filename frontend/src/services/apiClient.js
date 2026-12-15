@@ -117,6 +117,14 @@ async function firebaseDispatch(path, options = {}) {
   m = rawPath.match(/^\/api\/scanner\/events\/([^/]+)\/onspot$/);
   if (m && method === 'PATCH') return fb.firebaseSetOnspot(decodeURIComponent(m[1]), body.onspotMode);
 
+  if (rawPath === '/api/scanner/raw-attendance-summary' && method === 'GET') {
+    return fb.firebaseGetAllRawAttendanceSummary();
+  }
+  m = rawPath.match(/^\/api\/scanner\/events\/([^/]+)\/raw-attendance$/);
+  if (m && method === 'GET') return fb.firebaseGetRawAttendance(decodeURIComponent(m[1]));
+  if (m && method === 'PUT') return fb.firebaseSaveRawAttendance(decodeURIComponent(m[1]), body);
+  if (m && method === 'DELETE') return fb.firebaseDeleteRawAttendance(decodeURIComponent(m[1]));
+
   // Students Directory
   if (rawPath === '/api/students/import' && method === 'POST') {
     return fb.firebaseImportStudentsDirectory(body.students || []);

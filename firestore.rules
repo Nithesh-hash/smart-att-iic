@@ -53,6 +53,11 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // Admin Uploaded Raw Attendance Excels (for events not scanned by system)
+    match /event_raw_attendance/{eventId} {
+      allow read, write: if true;
+    }
+
     // 5,000+ Student Directory
     match /students_directory/{regNo} {
       allow read, write: if true;

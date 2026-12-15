@@ -1043,6 +1043,67 @@ export async function firebaseDeleteRoster(eventId) {
   return { roster: null };
 }
 
+export async function firebaseGetAllRawAttendanceSummary() {
+  const db = getDb();
+  const user = await getCurrentActiveUser();
+  if (user.role !== 'admin') throw makeApiError('Forbidden: Admin access required.', 403);
+
+  const snap = await getDocs(collection(db, 'event_raw_attendance'));
+  const byEvent = {};
+  snap.docs.forEach((d) => {
+    byEvent[d.id] = { id: d.id, ...d.data() };
+  });
+  return { rawAttendanceByEvent: byEvent };
+}
+
+export async function firebaseGetRawAttendance(eventId) {
+  const db = getDb();
+  const user = await getCurrentActiveUser();
+  if (user.role !== 'admin') throw makeApiError('Forbidden: Admin access required.', 403);
+
+  const snap = await getDoc(doc(db, 'event_raw_attendance', eventId));
+  return { rawAttendance: snap.exists() ? { id: snap.id, ...snap.data() } : null };
+}
+
+export async function firebaseSaveRawAttendance(eventId, { regNumbers = [], filename = 'Raw_Attendance.xlsx' }) {
+  const db = getDb();
+  const user = await getCurrentActiveUser();
+  if (user.role !== 'admin') {
+    throw makeApiError('Forbidden: Only Admins can upload raw Excel attendance for an event.', 403);
+  }
+
+  const cleanRegs = [];
+  const seen = new Set();
+  for (const raw of regNumbers) {
+    const cleaned = String(raw || '').trim().toUpperCase().replace(/\//g, '');
+    const reg = extractRegNo(cleaned) || (/^\d{2}[A-Z]{2,3}\d{3,4}$/.test(cleaned) ? cleaned : null);
+    if (!reg || seen.has(reg)) continue;
+    seen.add(reg);
+    cleanRegs.push(reg);
+  }
+
+  const payload = {
+    eventId,
+    filename,
+    regNumbers: cleanRegs,
+    totalStudents: cleanRegs.length,
+    uploadedBy: user.email,
+    updatedAt: new Date().toISOString()
+  };
+  await setDoc(doc(db, 'event_raw_attendance', eventId), payload);
+  return { rawAttendance: payload };
+}
+
+export async function firebaseDeleteRawAttendance(eventId) {
+  const db = getDb();
+  const user = await getCurrentActiveUser();
+  if (user.role !== 'admin') {
+    throw makeApiError('Forbidden: Only Admins can clear raw Excel attendance.', 403);
+  }
+  await deleteDoc(doc(db, 'event_raw_attendance', eventId));
+  return { rawAttendance: null };
+}
+
 // --------------------------------------------------------------------------
 // 5,000+ LIVE STUDENT PORTAL (ADMIN ONLY)
 // --------------------------------------------------------------------------

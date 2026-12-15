@@ -12,16 +12,20 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Trash2, MapPin, Download, Upload, FileSpreadsheet, Users, Pencil, BarChart3, ShieldCheck } from 'lucide-react';
+import { Trash2, MapPin, Download, Upload, FileSpreadsheet, Users, Pencil, BarChart3, ShieldCheck, UserCheck } from 'lucide-react';
 import { getEvents, getEventsSync, deleteEvent, subscribeToEvents, EVENT_TYPES } from '../../services/dataService';
 import {
   getAllScannedAttendanceSummary,
+  getAllRawAttendanceSummary,
   parseEventRosterExcel,
-  saveEventRoster
+  saveEventRoster,
+  parseRawAttendanceExcel,
+  saveEventRawAttendance
 } from '../../services/eventAttendanceService';
 import { downloadAuthenticatedExcelExport } from '../../services/apiClient';
 import RosterManagerModal from '../scanner/RosterManagerModal';
 import AttendanceBreakdownModal from '../scanner/AttendanceBreakdownModal';
+import IICMemberStatusModal from './IICMemberStatusModal';
 import AssignCoordinatorsModal from './AssignCoordinatorsModal';
 import EditEventModal from './EditEventModal';
 
@@ -57,21 +61,25 @@ export default function EventsManagement() {
   const [deleteCandidate, setDeleteCandidate] = useState(null);
   const [scannedMap, setScannedMap] = useState({});
   const [rosterMap, setRosterMap] = useState({});
+  const [rawAttendanceMap, setRawAttendanceMap] = useState({});
   const [rosterBanner, setRosterBanner] = useState(null);
   const [managingRosterEvent, setManagingRosterEvent] = useState(null);
   const [editingEvent, setEditingEvent] = useState(null);
   const [breakdownEvent, setBreakdownEvent] = useState(null);
+  const [iicStatusEvent, setIicStatusEvent] = useState(null);
   const [assigningEvent, setAssigningEvent] = useState(null);
 
   const loadEvents = async () => {
     try {
-      const [list, summary] = await Promise.all([
+      const [list, summary, rawSummary] = await Promise.all([
         getEvents(),
-        getAllScannedAttendanceSummary().catch(() => ({ attendanceByEvent: {}, rostersByEvent: {} }))
+        getAllScannedAttendanceSummary().catch(() => ({ attendanceByEvent: {}, rostersByEvent: {} })),
+        getAllRawAttendanceSummary().catch(() => ({}))
       ]);
       setEvents(list);
       setScannedMap(summary.attendanceByEvent || {});
       setRosterMap(summary.rostersByEvent || {});
+      setRawAttendanceMap(rawSummary || {});
     } catch (err) {
       console.error('Failed to load events:', err);
     } finally {
@@ -85,20 +93,24 @@ export default function EventsManagement() {
       setEvents(list);
     });
     const handleSummaryChanged = () => {
-      getAllScannedAttendanceSummary()
-        .then((summary) => {
-          setScannedMap(summary.attendanceByEvent || {});
-          setRosterMap(summary.rostersByEvent || {});
-        })
-        .catch(() => {});
+      Promise.all([
+        getAllScannedAttendanceSummary().catch(() => ({ attendanceByEvent: {}, rostersByEvent: {} })),
+        getAllRawAttendanceSummary().catch(() => ({}))
+      ]).then(([summary, rawSummary]) => {
+        setScannedMap(summary.attendanceByEvent || {});
+        setRosterMap(summary.rostersByEvent || {});
+        setRawAttendanceMap(rawSummary || {});
+      }).catch(() => {});
     };
     window.addEventListener('smart_att_attendance_updated', handleSummaryChanged);
     window.addEventListener('smart_att_roster_updated', handleSummaryChanged);
+    window.addEventListener('smart_att_raw_attendance_updated', handleSummaryChanged);
     window.addEventListener('storage', handleSummaryChanged);
     return () => {
       if (unsubEvents) unsubEvents();
       window.removeEventListener('smart_att_attendance_updated', handleSummaryChanged);
       window.removeEventListener('smart_att_roster_updated', handleSummaryChanged);
+      window.removeEventListener('smart_att_raw_attendance_updated', handleSummaryChanged);
       window.removeEventListener('storage', handleSummaryChanged);
     };
   }, []);
@@ -115,6 +127,24 @@ export default function EventsManagement() {
       setTimeout(() => setRosterBanner(null), 4000);
     } catch (err) {
       setRosterBanner({ type: 'error', text: err.message || 'Failed to parse Excel roster.' });
+    }
+  };
+
+  const handleUploadRawAttendance = async (ev, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !ev?.id) return;
+    try {
+      const parsed = await parseRawAttendanceExcel(file);
+      const saved = await saveEventRawAttendance(ev.id, parsed.regNumbers, parsed.filename);
+      setRawAttendanceMap(prev => ({ ...prev, [ev.id]: saved }));
+      setRosterBanner({
+        type: 'success',
+        text: `Uploaded Raw Excel (${saved.totalStudents} students from "${saved.filename}") for "${ev.eventName}". Open "IIC Member Status" to view mapping.`
+      });
+      setTimeout(() => setRosterBanner(null), 5000);
+    } catch (err) {
+      setRosterBanner({ type: 'error', text: err.message || 'Failed to parse raw Excel file.' });
     }
   };
 
@@ -390,6 +420,42 @@ export default function EventsManagement() {
                           <span>Breakdown</span>
                         </button>
 
+                        <input
+                          id={`admin-raw-excel-input-${ev.id}`}
+                          type="file"
+                          accept=".xlsx,.xls,.csv"
+                          style={{ display: 'none' }}
+                          onChange={(e) => handleUploadRawAttendance(ev, e)}
+                        />
+                        <button
+                          type="button"
+                          className="btn-admin-roster-mini"
+                          onClick={() => document.getElementById(`admin-raw-excel-input-${ev.id}`)?.click()}
+                          title={
+                            rawAttendanceMap[ev.id]?.totalStudents > 0
+                              ? `Raw Excel loaded: ${rawAttendanceMap[ev.id].filename} (${rawAttendanceMap[ev.id].totalStudents} students) — click to replace`
+                              : 'Upload raw attendance Excel if not scanned by system'
+                          }
+                        >
+                          <Upload size={12} />
+                          <span>
+                            {rawAttendanceMap[ev.id]?.totalStudents > 0
+                              ? `Raw Excel (${rawAttendanceMap[ev.id].totalStudents})`
+                              : 'Upload Raw Excel'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn-admin-breakdown"
+                          onClick={() => setIicStatusEvent(ev)}
+                          title="Check which IIC 2026-27 Members attended vs didn't attend"
+                          style={{ background: '#f5f3ff', color: '#190059', borderColor: '#c4b5fd', fontWeight: 700 }}
+                        >
+                          <UserCheck size={12} />
+                          <span>IIC Member Status</span>
+                        </button>
+
                         <button
                           type="button"
                           className="btn-admin-breakdown"
@@ -462,6 +528,24 @@ export default function EventsManagement() {
           roster={rosterMap[breakdownEvent.id] || null}
           attendanceRecords={scannedMap[breakdownEvent.id] || []}
           onClose={() => setBreakdownEvent(null)}
+        />
+      )}
+
+      {/* IIC 2026-27 Member Status Modal */}
+      {iicStatusEvent && (
+        <IICMemberStatusModal
+          event={iicStatusEvent}
+          attendanceRecords={scannedMap[iicStatusEvent.id] || []}
+          rawAttendance={rawAttendanceMap[iicStatusEvent.id] || null}
+          onRawAttendanceUpdated={(updated) => {
+            setRawAttendanceMap(prev => {
+              const next = { ...prev };
+              if (updated) next[iicStatusEvent.id] = updated;
+              else delete next[iicStatusEvent.id];
+              return next;
+            });
+          }}
+          onClose={() => setIicStatusEvent(null)}
         />
       )}
 
