@@ -1417,6 +1417,7 @@ export function computeIICMemberStatus(attendanceRecords = [], rawAttendance = n
       regNo: cleanReg,
       displayRegNo: m.rawRegNo || cleanReg,
       department: m.department,
+      designation: m.designation || 'Member',
       departments: [m.department],
       attended,
       inSystemScan: Boolean(scanRec),
@@ -1483,7 +1484,7 @@ export async function generateIICMemberStatusExcel(event, statusData, rawAttenda
 
   const appendMembersSheet = (title, rows) => {
     const ws = workbook.addWorksheet(title);
-    const headerRow = ws.addRow(['#', 'Name', 'Registration Number', 'Department / Team', 'Status', 'Attendance Source']);
+    const headerRow = ws.addRow(['#', 'Name', 'Registration Number', 'Domain', 'Designation', 'Status', 'Attendance Source']);
     headerRow.font = { name: 'Calibri', size: 11, bold: true };
     rows.forEach((m, idx) => {
       ws.addRow([
@@ -1491,6 +1492,7 @@ export async function generateIICMemberStatusExcel(event, statusData, rawAttenda
         m.name || '',
         m.displayRegNo || m.regNo || '',
         (m.departments || [m.department]).join(', '),
+        m.designation || 'Member',
         m.attended ? 'Attended' : "Didn't Attend",
         m.sourceLabel || '—'
       ]);
@@ -1498,9 +1500,10 @@ export async function generateIICMemberStatusExcel(event, statusData, rawAttenda
     ws.getColumn(1).width = 6;
     ws.getColumn(2).width = 30;
     ws.getColumn(3).width = 20;
-    ws.getColumn(4).width = 26;
-    ws.getColumn(5).width = 16;
-    ws.getColumn(6).width = 34;
+    ws.getColumn(4).width = 24;
+    ws.getColumn(5).width = 26;
+    ws.getColumn(6).width = 16;
+    ws.getColumn(7).width = 34;
   };
 
   appendMembersSheet('Attended IIC Members', statusData.attended);
@@ -1523,5 +1526,97 @@ export async function generateIICMemberStatusExcel(event, statusData, rawAttenda
   document.body.removeChild(link);
   window.URL.revokeObjectURL(url);
 
+  return fileName;
+}
+
+/**
+ * Return the full canonical IIC 2026-27 Members directory + domain summary counts
+ */
+export function getIICMembersDirectory() {
+  const members = (iicMembersList || []).map((m, idx) => ({
+    id: `${m.department}_${m.srNo}_${m.regNo}_${idx}`,
+    srNo: m.srNo,
+    name: m.name,
+    regNo: normalizeMemberReg(m.regNo),
+    displayRegNo: m.rawRegNo || normalizeMemberReg(m.regNo),
+    department: m.department,
+    designation: m.designation || 'Member'
+  }));
+
+  const domains = [];
+  const domainCounts = {};
+  members.forEach((m) => {
+    if (!domainCounts[m.department]) {
+      domains.push(m.department);
+      domainCounts[m.department] = 0;
+    }
+    domainCounts[m.department]++;
+  });
+
+  return {
+    members,
+    domains,
+    domainCounts,
+    totalMembers: members.length
+  };
+}
+
+/**
+ * Download standalone IIC 2026-27 Members Directory (.xlsx)
+ */
+export async function generateIICMembersDirectoryExcel(selectedDomain = 'ALL') {
+  const { members, domains } = getIICMembersDirectory();
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'VIT-IST Smart Attendance Segregator';
+  workbook.created = new Date();
+
+  const filtered = selectedDomain === 'ALL'
+    ? members
+    : members.filter((m) => m.department === selectedDomain);
+
+  const ws = workbook.addWorksheet(selectedDomain === 'ALL' ? 'All IIC Members' : selectedDomain.slice(0, 31));
+  const hdr = ws.addRow(['Sr. No.', 'Name', 'Register Number', 'Domain', 'Designation']);
+  hdr.font = { name: 'Calibri', size: 11, bold: true };
+
+  filtered.forEach((m, idx) => {
+    ws.addRow([idx + 1, m.name, m.displayRegNo, m.department, m.designation]);
+  });
+  ws.getColumn(1).width = 8;
+  ws.getColumn(2).width = 30;
+  ws.getColumn(3).width = 18;
+  ws.getColumn(4).width = 24;
+  ws.getColumn(5).width = 28;
+
+  if (selectedDomain === 'ALL') {
+    domains.forEach((dom) => {
+      const domSheet = workbook.addWorksheet(dom.slice(0, 31));
+      const domHdr = domSheet.addRow(['Sr. No.', 'Name', 'Register Number', 'Designation']);
+      domHdr.font = { name: 'Calibri', size: 11, bold: true };
+      members
+        .filter((m) => m.department === dom)
+        .forEach((m) => domSheet.addRow([m.srNo, m.name, m.displayRegNo, m.designation]));
+      domSheet.getColumn(1).width = 8;
+      domSheet.getColumn(2).width = 30;
+      domSheet.getColumn(3).width = 18;
+      domSheet.getColumn(4).width = 28;
+    });
+  }
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+  const fileName = selectedDomain === 'ALL'
+    ? 'IIC_2026_27_Members_Directory.xlsx'
+    : `IIC_2026_27_${selectedDomain.replace(/[^a-zA-Z0-9]+/g, '_')}.xlsx`;
+
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
   return fileName;
 }

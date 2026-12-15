@@ -67,6 +67,7 @@ export default function IICMemberStatusModal({
       m.regNo?.toLowerCase().includes(q) ||
       m.displayRegNo?.toLowerCase().includes(q) ||
       m.name?.toLowerCase().includes(q) ||
+      m.designation?.toLowerCase().includes(q) ||
       (m.departments || [m.department]).join(' ').toLowerCase().includes(q)
     );
   }, [teamScopedList, searchQuery]);
@@ -359,7 +360,12 @@ export default function IICMemberStatusModal({
                       <span className="reg-badge-purple">{member.displayRegNo || member.regNo}</span>
                     </td>
                     <td style={{ fontSize: 12, color: '#4b5563', fontWeight: 600 }}>
-                      {(member.departments || [member.department]).join(' • ')}
+                      <div>{(member.departments || [member.department]).join(' • ')}</div>
+                      {member.designation && member.designation !== 'Member' && (
+                        <div style={{ fontSize: 11, color: '#190059', fontWeight: 700, marginTop: 2 }}>
+                          {member.designation}
+                        </div>
+                      )}
                     </td>
                     <td>
                       <span className={`breakdown-status-badge ${member.attended ? 'st-attended' : 'st-absent'}`}>
