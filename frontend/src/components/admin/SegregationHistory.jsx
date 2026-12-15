@@ -14,7 +14,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Trash2, RefreshCw, Package } from 'lucide-react';
 import { getSegregationHistory, getSegregationHistorySync, subscribeToSegregationHistory, deleteSegregationHistory } from '../../services/dataService';
-import { getZipFromIndexedDB, generateFallbackZip } from '../../services/zipStorageService';
+import { getZipFromIndexedDB, getZipFromCloud, generateFallbackZip } from '../../services/zipStorageService';
 
 // Format YYYY-MM-DD or comma-separated list of YYYY-MM-DD to DD-MM-YYYY
 function formatDateDDMMYYYY(dateStr) {
@@ -66,8 +66,9 @@ export default function SegregationHistory() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Deletion candidate
+  // Deletion candidate & download loading state
   const [deleteCandidate, setDeleteCandidate] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
 
   const loadHistory = async () => {
     setIsLoading(true);
@@ -210,50 +211,9 @@ export default function SegregationHistory() {
 
   const handleDownloadZip = async (item) => {
     const filename = item.zipName || 'all_schools.zip';
-
-    // 1. Check in-memory downloadUrl
-    if (item.downloadUrl) {
-      try {
-        const res = await fetch(item.downloadUrl);
-        if (res.ok) {
-          const blob = await res.blob();
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => window.URL.revokeObjectURL(url), 2000);
-          return;
-        }
-      } catch (e) {
-        console.warn('downloadUrl expired, trying IndexedDB or generator:', e);
-      }
-    }
-
-    // 2. Check persistent IndexedDB cache
-    try {
-      const dbBlob = await getZipFromIndexedDB(item.id);
-      if (dbBlob) {
-        const url = window.URL.createObjectURL(dbBlob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => window.URL.revokeObjectURL(url), 2000);
-        return;
-      }
-    } catch (e) {
-      console.warn('IndexedDB lookup warning:', e);
-    }
-
-    // 3. Fallback: dynamically package a real ZIP archive with school workbooks
-    try {
-      const fallbackBlob = await generateFallbackZip(item);
-      const url = window.URL.createObjectURL(fallbackBlob);
+    setDownloadingId(item.id);
+    const triggerZipSave = (blob) => {
+      const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
@@ -261,8 +221,51 @@ export default function SegregationHistory() {
       a.click();
       document.body.removeChild(a);
       setTimeout(() => window.URL.revokeObjectURL(url), 2000);
+    };
+
+    try {
+      // 1. Check in-memory downloadUrl
+      if (item.downloadUrl) {
+        try {
+          const res = await fetch(item.downloadUrl);
+          if (res.ok) {
+            triggerZipSave(await res.blob());
+            return;
+          }
+        } catch (e) {
+          console.warn('downloadUrl expired, trying IndexedDB / Cloud Firestore:', e);
+        }
+      }
+
+      // 2. Check persistent browser IndexedDB cache
+      try {
+        const dbBlob = await getZipFromIndexedDB(item.id);
+        if (dbBlob) {
+          triggerZipSave(dbBlob);
+          return;
+        }
+      } catch (e) {
+        console.warn('IndexedDB lookup warning:', e);
+      }
+
+      // 3. Check Cloud Firestore (`segregation_zips` — persists across all devices & sessions)
+      try {
+        const cloudBlob = await getZipFromCloud(item.id);
+        if (cloudBlob) {
+          triggerZipSave(cloudBlob);
+          return;
+        }
+      } catch (e) {
+        console.warn('Cloud Firestore ZIP lookup warning:', e);
+      }
+
+      // 4. Fallback: dynamically reconstruct a ZIP from saved school blocks
+      const fallbackBlob = await generateFallbackZip(item);
+      triggerZipSave(fallbackBlob);
     } catch (genErr) {
-      console.error('Failed to generate fallback ZIP:', genErr);
+      console.error('Failed to download or generate ZIP:', genErr);
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -383,11 +386,14 @@ export default function SegregationHistory() {
                       <button
                         type="button"
                         className="exact-zip-link-btn"
+                        disabled={downloadingId === item.id}
                         onClick={() => handleDownloadZip(item)}
-                        title="Download ZIP Archive"
+                        title={item.hasCloudZip ? 'Download persisted ZIP from Firebase Cloud' : 'Download ZIP Archive'}
                       >
                         <Package size={15} style={{ flexShrink: 0 }} />
-                        <span className="zip-text-underline">{zipFileName}</span>
+                        <span className="zip-text-underline">
+                          {downloadingId === item.id ? 'Downloading...' : zipFileName}
+                        </span>
                       </button>
                     </td>
                     <td>

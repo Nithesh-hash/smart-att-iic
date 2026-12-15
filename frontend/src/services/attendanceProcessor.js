@@ -906,9 +906,26 @@ export async function generateSegregatedZipClient(rawEvents, eventOverrides = {}
   const segResult = segregateAttendance(updatedEvents, customMappings);
   const zip = new JSZip();
 
+  const schoolBreakdown = {};
+  const studentsBySchool = {};
+  const allUniqueRegs = new Set();
+
   for (const [schoolName, schoolData] of segResult.schoolsMap.entries()) {
     const buffer = await generateSchoolWorkbook(schoolName, schoolData.events);
     zip.file(`${schoolName}.xlsx`, buffer);
+    schoolBreakdown[schoolName] = schoolData.totalStudents || 0;
+    studentsBySchool[schoolName] = (schoolData.events || []).map((ev) => ({
+      eventName: ev.eventName || 'Event',
+      date: ev.dateIso || ev.eventDate || '',
+      venue: 'Campus',
+      time: ev.eventTime || '',
+      branches: ev.branches || []
+    }));
+    (schoolData.events || []).forEach((ev) => {
+      (ev.branches || []).forEach((b) => {
+        (b.students || []).forEach((reg) => allUniqueRegs.add(reg));
+      });
+    });
   }
 
   const summaryText = generateSummaryText(segResult);
@@ -924,7 +941,11 @@ export async function generateSegregatedZipClient(rawEvents, eventOverrides = {}
     blob: zipBlob,
     filename: segResult.zipFilename,
     schoolsCount: segResult.schoolSummaryList.length,
-    totalStudents: segResult.totalStudentsProcessed
+    totalStudents: segResult.totalStudentsProcessed,
+    dateRange: segResult.dateRange,
+    schoolBreakdown,
+    studentsBySchool,
+    allStudents: Array.from(allUniqueRegs)
   };
 }
 

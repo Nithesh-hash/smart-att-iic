@@ -6,10 +6,13 @@
 
 import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
+import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { getDb } from '../firebase/firebaseConfig';
 
 const DB_NAME = 'SmartAttendanceZipDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'segregated_zips';
+const CLOUD_CHUNK_CHAR_LIMIT = 650000; // Safe margin below 1MB Firestore document limit
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -97,6 +100,148 @@ export async function getZipFromIndexedDB(id) {
   } catch (err) {
     console.warn('getZipFromIndexedDB error:', err);
     return null;
+  }
+}
+
+export async function deleteZipFromIndexedDB(id) {
+  if (!id) return false;
+  try {
+    const db = await openDatabase();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).delete(id);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+function uint8ToBase64(bytes) {
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+function base64ToBlob(base64Str, mimeType = 'application/zip') {
+  const binary = atob(base64Str);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+}
+
+/**
+ * Save the actual generated ZIP archive persistently in Cloud Firestore (`segregation_zips`)
+ * Splits cleanly into <650KB base64 chunks so Spark-plan hosting works across all devices without Storage.
+ */
+export async function saveZipToCloud(id, zipName, blob) {
+  if (!id || !blob) return false;
+  const db = getDb();
+  if (!db) return false;
+
+  try {
+    const arrayBuffer = await blob.arrayBuffer();
+    const base64 = uint8ToBase64(new Uint8Array(arrayBuffer));
+    const totalParts = Math.max(1, Math.ceil(base64.length / CLOUD_CHUNK_CHAR_LIMIT));
+    const updatedAt = new Date().toISOString();
+
+    if (totalParts === 1) {
+      await setDoc(doc(db, 'segregation_zips', id), {
+        id,
+        zipName: zipName || `${id}.zip`,
+        totalParts: 1,
+        totalBytes: arrayBuffer.byteLength,
+        dataBase64: base64,
+        updatedAt
+      });
+      return true;
+    }
+
+    // Write manifest + numbered chunk docs for larger ZIP archives
+    await setDoc(doc(db, 'segregation_zips', id), {
+      id,
+      zipName: zipName || `${id}.zip`,
+      totalParts,
+      totalBytes: arrayBuffer.byteLength,
+      updatedAt
+    });
+    for (let i = 0; i < totalParts; i++) {
+      const slice = base64.slice(i * CLOUD_CHUNK_CHAR_LIMIT, (i + 1) * CLOUD_CHUNK_CHAR_LIMIT);
+      await setDoc(doc(db, 'segregation_zips', `${id}__p${i}`), {
+        parentId: id,
+        partIndex: i,
+        dataBase64: slice
+      });
+    }
+    return true;
+  } catch (err) {
+    console.warn('saveZipToCloud warning:', err);
+    return false;
+  }
+}
+
+/**
+ * Retrieve a persisted ZIP Blob from Cloud Firestore (`segregation_zips`) and cache in IndexedDB
+ */
+export async function getZipFromCloud(id) {
+  if (!id) return null;
+  const db = getDb();
+  if (!db) return null;
+
+  try {
+    const manifestSnap = await getDoc(doc(db, 'segregation_zips', id));
+    if (!manifestSnap.exists()) return null;
+
+    const meta = manifestSnap.data();
+    let fullBase64 = '';
+    if ((meta.totalParts || 1) === 1 && meta.dataBase64) {
+      fullBase64 = meta.dataBase64;
+    } else {
+      const partCount = Number(meta.totalParts) || 0;
+      if (partCount <= 0) return null;
+      const partSnaps = await Promise.all(
+        Array.from({ length: partCount }, (_, idx) => getDoc(doc(db, 'segregation_zips', `${id}__p${idx}`)))
+      );
+      for (const ps of partSnaps) {
+        if (!ps.exists() || !ps.data()?.dataBase64) return null;
+        fullBase64 += ps.data().dataBase64;
+      }
+    }
+
+    if (!fullBase64) return null;
+    const blob = base64ToBlob(fullBase64, 'application/zip');
+    saveZipToIndexedDB(id, meta.zipName, blob).catch(() => {});
+    return blob;
+  } catch (err) {
+    console.warn('getZipFromCloud warning:', err);
+    return null;
+  }
+}
+
+export async function deleteZipFromCloud(id) {
+  if (!id) return;
+  const db = getDb();
+  if (!db) return;
+  try {
+    const manifestRef = doc(db, 'segregation_zips', id);
+    const snap = await getDoc(manifestRef);
+    if (snap.exists()) {
+      const parts = Number(snap.data()?.totalParts) || 1;
+      await deleteDoc(manifestRef).catch(() => {});
+      for (let i = 0; i < parts; i++) {
+        await deleteDoc(doc(db, 'segregation_zips', `${id}__p${i}`)).catch(() => {});
+      }
+    }
+  } catch (err) {
+    console.warn('deleteZipFromCloud warning:', err);
   }
 }
 
@@ -201,7 +346,7 @@ export async function generateFallbackZip(item) {
   }
 
   // 2. Direct Student List Reconstruction
-  const rawRegs = item.allStudents || item.studentRegs || (item.totalStudents > 0 ? ['24MIS0319'] : []);
+  const rawRegs = item.allStudents || item.studentRegs || [];
   const breakdown = item.schoolBreakdown || {};
   let schools = Object.keys(breakdown);
   if (schools.length === 0) {

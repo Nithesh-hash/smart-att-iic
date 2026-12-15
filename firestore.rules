@@ -5,6 +5,9 @@ service cloud.firestore {
     match /segregation_history/{historyId} {
       allow read, write: if true;
     }
+    match /segregation_zips/{zipId} {
+      allow read, write: if true;
+    }
     match /config/{configId} {
       allow read, write: if true;
     }

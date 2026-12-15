@@ -19,6 +19,7 @@ import {
 import { getDb } from '../firebase/firebaseConfig';
 import defaultSchoolsConfig from '../config/schools.json';
 import { apiRequest } from './apiClient';
+import { deleteZipFromCloud, deleteZipFromIndexedDB } from './zipStorageService';
 
 const EVENTS_KEY = 'smart_att_events_store';
 const HISTORY_KEY = 'smart_att_history_store';
@@ -473,7 +474,11 @@ export async function updateSegregationHistory(historyId, updates) {
   if (db) {
     try {
       const { blob, downloadUrl, ...firestoreData } = updates;
-      const sanitized = sanitizeForFirestore(firestoreData);
+      let sanitized = sanitizeForFirestore(firestoreData);
+      if (sanitized && JSON.stringify(sanitized).length > 850000) {
+        const { studentsBySchool: _sbs, allStudents: _all, ...compact } = sanitized;
+        sanitized = compact;
+      }
       if (sanitized && Object.keys(sanitized).length > 0) {
         await setDoc(doc(db, 'segregation_history', historyId), sanitized, { merge: true });
         console.log('✅ Segregation History updated in Firestore:', historyId);
@@ -534,11 +539,15 @@ export async function addSegregationHistory(historyRecord) {
     } catch (e) {}
   }
 
-  // Direct Firestore persistence
+  // Direct Firestore persistence (guard 1MB doc limit if raw arrays are huge)
   const db = getDb();
   if (db) {
     try {
-      const sanitized = sanitizeForFirestore(saved);
+      let sanitized = sanitizeForFirestore(saved);
+      if (JSON.stringify(sanitized).length > 850000) {
+        const { studentsBySchool: _sbs, allStudents: _all, ...compact } = sanitized;
+        sanitized = compact;
+      }
       await setDoc(doc(db, 'segregation_history', id), sanitized);
       const syncedItem = { ...saved, downloadUrl: downloadUrl || null };
       const latest = getSegregationHistorySync();
@@ -580,10 +589,12 @@ export async function deleteSegregationHistory(historyId) {
   if (db) {
     try {
       await deleteDoc(doc(db, 'segregation_history', historyId));
+      await deleteZipFromCloud(historyId);
     } catch (err) {
       console.warn('Firestore history delete error:', err);
     }
   }
+  deleteZipFromIndexedDB(historyId).catch(() => {});
 
   return true;
 }

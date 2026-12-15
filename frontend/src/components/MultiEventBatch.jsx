@@ -30,7 +30,7 @@ import {
 import { getEvents, getEventsSync, addSegregationHistory, getSchoolMappings } from '../services/dataService';
 import { processMultiEventBatch } from '../services/batchProcessor';
 import { autoExtractAndStoreODRecords } from '../services/odExtractionEngine';
-import { saveZipToIndexedDB } from '../services/zipStorageService';
+import { saveZipToIndexedDB, saveZipToCloud } from '../services/zipStorageService';
 
 export default function MultiEventBatch() {
   // Step 1: Date Range Filter (Starts empty so browser shows placeholder dd-mm-yyyy)
@@ -231,6 +231,7 @@ export default function MultiEventBatch() {
           count: compiledSlots.length || 1,
           zipName: result.zipName || `all_schools_${Date.now()}.zip`,
           downloadUrl: zipBlobUrl,
+          hasCloudZip: true,
           totalStudents: Number(result.totalStudents) || 0,
           schoolsRepresented: Number(result.schoolsCount) || 0,
           schoolBreakdown: result.schoolBreakdown || {},
@@ -241,24 +242,28 @@ export default function MultiEventBatch() {
         });
         console.log('✅ Segregation audit record successfully saved to history!');
 
-        // Persist ZIP in browser IndexedDB
+        // Persist ZIP in both local IndexedDB AND Cloud Firestore (`segregation_zips`)
         if (segregationRecord?.id && result?.blob) {
-          saveZipToIndexedDB(segregationRecord.id, result.zipName, result.blob).catch(() => {});
+          await Promise.all([
+            saveZipToIndexedDB(segregationRecord.id, result.zipName, result.blob).catch(() => {}),
+            saveZipToCloud(segregationRecord.id, result.zipName, result.blob).catch(() => {})
+          ]);
         }
 
-        // ⚡ Automatic Background OD Extraction Engine (Zero Admin Friction)
-        autoExtractAndStoreODRecords({
-          zipBlob: result?.blob,
-          compiledSlots,
-          segregationId: segregationRecord?.id || `seg_${Date.now()}`,
-          zipName: result.zipName
-        }).then(res => {
+        // ⚡ Automatic OD Extraction Engine for Student Portal
+        try {
+          const res = await autoExtractAndStoreODRecords({
+            zipBlob: result?.blob,
+            compiledSlots,
+            segregationId: segregationRecord?.id || `seg_${Date.now()}`,
+            zipName: result.zipName
+          });
           if (res?.success) {
-            console.log(`🎓 Automatically extracted and mapped ${res.totalODRecordsCreated} student OD records.`);
+            console.log(`🎓 Extracted and synced ${res.totalODRecordsCreated} student OD records to Firestore.`);
           }
-        }).catch(err => {
-          console.warn('Background OD extraction warning (non-blocking):', err);
-        });
+        } catch (err) {
+          console.warn('OD extraction warning (non-blocking):', err);
+        }
       } catch (histErr) {
         console.error('Failed to record segregation history:', histErr);
       }

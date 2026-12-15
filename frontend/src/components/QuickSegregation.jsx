@@ -33,7 +33,7 @@ import {
 } from '../services/attendanceProcessor';
 import { addSegregationHistory, updateSegregationHistory } from '../services/dataService';
 import { autoExtractAndStoreODRecords } from '../services/odExtractionEngine';
-import { saveZipToIndexedDB } from '../services/zipStorageService';
+import { saveZipToIndexedDB, saveZipToCloud } from '../services/zipStorageService';
 
 const STORAGE_KEY = 'vit_attendance_custom_schools_mapping';
 
@@ -325,15 +325,17 @@ export default function QuickSegregation() {
       });
       setEventEdits(initialEdits);
 
-      // ⚡ IMMEDIATE AUDIT TRAIL: Immediately record segregation in history & sync OD records
+      // ⚡ IMMEDIATE AUDIT TRAIL + CLOUD ZIP PERSISTENCE + STUDENT OD SYNC
       try {
-        const eventsListFormatted = clientData.events?.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.date || 'Today'} (${e.eventTime || e.startTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
-        const eventDateVal = clientData.events?.[0]?.eventDate || clientData.events?.[0]?.date || clientData.dateRange?.firstDateStr || new Date().toISOString().split('T')[0];
+        const compiledResult = await generateSegregatedZipClient(parsedRaw, initialEdits, mappings);
+        const eventsListFormatted = clientData.events?.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.dateIso || 'Scheduled'} (${e.eventTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
+        const eventDateVal = clientData.events
+          ?.map(e => e.dateIso || e.eventDate)
+          .filter(Boolean)
+          .join(', ') || clientData.dateRange?.firstDateIso || new Date().toISOString().split('T')[0];
 
-        const schoolBreakdown = {};
-        (clientData.schoolSummary || []).forEach(s => {
-          if (s.school) schoolBreakdown[s.school] = s.count || 0;
-        });
+        const zipBlobUrl = compiledResult?.blob ? window.URL.createObjectURL(compiledResult.blob) : null;
+        const zipFileName = compiledResult?.filename || clientData.suggestedZipName || `all_schools_${new Date().toISOString().split('T')[0]}.zip`;
 
         const histRecord = await addSegregationHistory({
           eventDates: eventDateVal,
@@ -342,35 +344,50 @@ export default function QuickSegregation() {
           count: clientData.events?.length || 1,
           dateRange: `${clientData.dateRange?.firstDateStr || 'N/A'} - ${clientData.dateRange?.lastDateStr || 'N/A'}`,
           eventsProcessed: clientData.events?.length || 1,
-          totalStudents: clientData.totalStudentsProcessed || 0,
-          schoolsRepresented: clientData.schoolSummary?.length || 0,
-          schoolBreakdown,
+          totalStudents: compiledResult?.totalStudents || clientData.totalStudentsProcessed || 0,
+          schoolsRepresented: compiledResult?.schoolsCount || clientData.schoolSummary?.length || 0,
+          schoolBreakdown: compiledResult?.schoolBreakdown || {},
+          studentsBySchool: compiledResult?.studentsBySchool || {},
+          allStudents: compiledResult?.allStudents || [],
           filesCount: filesToAnalyze.length,
-          zipName: clientData.suggestedZipName || `all_schools_${eventDateVal}.zip`,
-          downloadUrl: null,
+          zipName: zipFileName,
+          downloadUrl: zipBlobUrl,
+          hasCloudZip: Boolean(compiledResult?.blob),
           timestamp: new Date().toISOString()
         });
 
         if (histRecord?.id) {
           setActiveHistoryId(histRecord.id);
+          if (compiledResult?.blob) {
+            await Promise.all([
+              saveZipToIndexedDB(histRecord.id, zipFileName, compiledResult.blob).catch(() => {}),
+              saveZipToCloud(histRecord.id, zipFileName, compiledResult.blob).catch(() => {})
+            ]);
+          }
         }
 
-        // Automatic Background OD Extraction Engine for Student Portal
+        // Sync Student OD Records cleanly using deterministic event IDs & dates
         const quickCompiledSlots = (clientData.events || [{
-          id: `quick_ev_${Date.now()}`,
+          id: `quick_ev_default`,
           eventName: 'Quick Attendance Segregation',
-          date: eventDateVal,
+          dateIso: eventDateVal,
           startTime: '9:00 AM',
           endTime: '5:00 PM',
           venue: 'VIT Campus'
-        }]).map(ev => ({ event: ev, dayUploads: { 1: filesToAnalyze } }));
+        }]).map((ev) => ({
+          event: {
+            ...ev,
+            date: ev.dateIso || ev.eventDate || eventDateVal
+          },
+          dayUploads: { 1: filesToAnalyze }
+        }));
 
-        autoExtractAndStoreODRecords({
-          files: filesToAnalyze,
+        await autoExtractAndStoreODRecords({
+          zipBlob: compiledResult?.blob,
           compiledSlots: quickCompiledSlots,
           segregationId: histRecord?.id || `seg_${Date.now()}`,
-          zipName: clientData.suggestedZipName
-        }).catch(err => console.warn('Background OD extraction error:', err));
+          zipName: zipFileName
+        }).catch(err => console.warn('OD extraction warning:', err));
       } catch (histErr) {
         console.warn('Could not record segregation run in history:', histErr);
       }
@@ -422,15 +439,17 @@ export default function QuickSegregation() {
         });
         setEventEdits(initialEdits);
 
-      // ⚡ IMMEDIATE AUDIT TRAIL: Immediately record segregation in history & sync OD records
+      // ⚡ IMMEDIATE AUDIT TRAIL + CLOUD ZIP PERSISTENCE + STUDENT OD SYNC
       try {
-        const eventsListFormatted = clientData.events?.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.date || 'Today'} (${e.eventTime || e.startTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
-        const eventDateVal = clientData.events?.[0]?.eventDate || clientData.events?.[0]?.date || clientData.dateRange?.firstDateStr || new Date().toISOString().split('T')[0];
+        const compiledResult = await generateSegregatedZipClient(parsedRaw, initialEdits, mappings);
+        const eventsListFormatted = clientData.events?.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.dateIso || 'Scheduled'} (${e.eventTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
+        const eventDateVal = clientData.events
+          ?.map(e => e.dateIso || e.eventDate)
+          .filter(Boolean)
+          .join(', ') || clientData.dateRange?.firstDateIso || new Date().toISOString().split('T')[0];
 
-        const schoolBreakdown = {};
-        (clientData.schoolSummary || []).forEach(s => {
-          if (s.school) schoolBreakdown[s.school] = s.count || 0;
-        });
+        const zipBlobUrl = compiledResult?.blob ? window.URL.createObjectURL(compiledResult.blob) : null;
+        const zipFileName = compiledResult?.filename || clientData.suggestedZipName || `all_schools_${new Date().toISOString().split('T')[0]}.zip`;
 
         const histRecord = await addSegregationHistory({
           eventDates: eventDateVal,
@@ -439,35 +458,50 @@ export default function QuickSegregation() {
           count: clientData.events?.length || 1,
           dateRange: `${clientData.dateRange?.firstDateStr || 'N/A'} - ${clientData.dateRange?.lastDateStr || 'N/A'}`,
           eventsProcessed: clientData.events?.length || 1,
-          totalStudents: clientData.totalStudentsProcessed || 0,
-          schoolsRepresented: clientData.schoolSummary?.length || 0,
-          schoolBreakdown,
+          totalStudents: compiledResult?.totalStudents || clientData.totalStudentsProcessed || 0,
+          schoolsRepresented: compiledResult?.schoolsCount || clientData.schoolSummary?.length || 0,
+          schoolBreakdown: compiledResult?.schoolBreakdown || {},
+          studentsBySchool: compiledResult?.studentsBySchool || {},
+          allStudents: compiledResult?.allStudents || [],
           filesCount: filesToAnalyze.length,
-          zipName: clientData.suggestedZipName || `all_schools_${eventDateVal}.zip`,
-          downloadUrl: null,
+          zipName: zipFileName,
+          downloadUrl: zipBlobUrl,
+          hasCloudZip: Boolean(compiledResult?.blob),
           timestamp: new Date().toISOString()
         });
 
         if (histRecord?.id) {
           setActiveHistoryId(histRecord.id);
+          if (compiledResult?.blob) {
+            await Promise.all([
+              saveZipToIndexedDB(histRecord.id, zipFileName, compiledResult.blob).catch(() => {}),
+              saveZipToCloud(histRecord.id, zipFileName, compiledResult.blob).catch(() => {})
+            ]);
+          }
         }
 
-        // Automatic Background OD Extraction Engine for Student Portal
+        // Sync Student OD Records cleanly using deterministic event IDs & dates
         const quickCompiledSlots = (clientData.events || [{
-          id: `quick_ev_${Date.now()}`,
+          id: `quick_ev_default`,
           eventName: 'Quick Attendance Segregation',
-          date: eventDateVal,
+          dateIso: eventDateVal,
           startTime: '9:00 AM',
           endTime: '5:00 PM',
           venue: 'VIT Campus'
-        }]).map(ev => ({ event: ev, dayUploads: { 1: filesToAnalyze } }));
+        }]).map((ev) => ({
+          event: {
+            ...ev,
+            date: ev.dateIso || ev.eventDate || eventDateVal
+          },
+          dayUploads: { 1: filesToAnalyze }
+        }));
 
-        autoExtractAndStoreODRecords({
-          files: filesToAnalyze,
+        await autoExtractAndStoreODRecords({
+          zipBlob: compiledResult?.blob,
           compiledSlots: quickCompiledSlots,
           segregationId: histRecord?.id || `seg_${Date.now()}`,
-          zipName: clientData.suggestedZipName
-        }).catch(err => console.warn('Background OD extraction error:', err));
+          zipName: zipFileName
+        }).catch(err => console.warn('OD extraction warning:', err));
       } catch (histErr) {
         console.warn('Could not record segregation run in history:', histErr);
       }
@@ -508,59 +542,87 @@ export default function QuickSegregation() {
           totalStudents: result.totalStudents
         });
 
-        // Audit Trail: Record in History or Update existing active record
+        // Audit Trail + Cloud ZIP Update: Update existing active record or create one
         try {
-          const eventsListFormatted = previewData?.events?.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.date || 'Today'} (${e.startTime || '9:00 AM'} - ${e.endTime || '5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
-          const eventDateVal = previewData?.events?.[0]?.date || previewData?.dateRange?.firstDateStr || new Date().toISOString().split('T')[0];
+          const editedEvents = (previewData?.events || []).map((e) => {
+            const ov = eventEdits[e.id] || {};
+            return {
+              ...e,
+              eventName: ov.eventName || e.eventName,
+              eventDate: ov.eventDate || e.eventDate,
+              eventTime: ov.eventTime || e.eventTime
+            };
+          });
+          const eventsListFormatted = editedEvents.map(e => `• ${e.eventName} | ${e.venue || 'Campus'} | ${e.eventDate || e.dateIso || 'Scheduled'} (${e.eventTime || '9:00 AM - 5:00 PM'})`).join('\n') || '• Quick Attendance Segregation';
+          const eventDateVal = editedEvents.map(e => e.dateIso || e.eventDate).filter(Boolean).join(', ') || result?.dateRange?.firstDateIso || new Date().toISOString().split('T')[0];
 
           const zipBlobUrl = result?.blob ? window.URL.createObjectURL(result.blob) : null;
+          let targetZipId = activeHistoryId;
 
           if (activeHistoryId) {
             await updateSegregationHistory(activeHistoryId, {
+              eventDates: eventDateVal,
+              eventsSegregated: eventsListFormatted,
               zipName: result.filename || result.zipName || 'all_schools.zip',
               downloadUrl: zipBlobUrl,
+              hasCloudZip: true,
               totalStudents: result.totalStudents || 0,
-              schoolsRepresented: result.schoolsCount || 0
+              schoolsRepresented: result.schoolsCount || 0,
+              schoolBreakdown: result.schoolBreakdown || {},
+              studentsBySchool: result.studentsBySchool || {},
+              allStudents: result.allStudents || []
             });
           } else {
             const histRecord = await addSegregationHistory({
               eventDates: eventDateVal,
               eventsSegregated: eventsListFormatted,
               coordinatorFormatted: 'Faculty Admin (VIT-IST)',
-              count: previewData?.events?.length || 1,
+              count: editedEvents.length || 1,
               dateRange: `${previewData?.dateRange?.firstDateStr || 'N/A'} - ${previewData?.dateRange?.lastDateStr || 'N/A'}`,
-              eventsProcessed: previewData?.events?.length || 1,
+              eventsProcessed: editedEvents.length || 1,
               totalStudents: result.totalStudents || 0,
               schoolsRepresented: result.schoolsCount || 0,
+              schoolBreakdown: result.schoolBreakdown || {},
+              studentsBySchool: result.studentsBySchool || {},
+              allStudents: result.allStudents || [],
               filesCount: files.length,
               zipName: result.filename || result.zipName || 'all_schools.zip',
               downloadUrl: zipBlobUrl,
+              hasCloudZip: true,
               timestamp: new Date().toISOString()
             });
-            if (histRecord?.id) setActiveHistoryId(histRecord.id);
+            if (histRecord?.id) {
+              targetZipId = histRecord.id;
+              setActiveHistoryId(histRecord.id);
+            }
           }
 
-          const targetZipId = activeHistoryId || 'quick_zip';
-          if (result?.blob) {
-            saveZipToIndexedDB(targetZipId, result.filename || result.zipName, result.blob).catch(() => {});
+          if (targetZipId && result?.blob) {
+            await Promise.all([
+              saveZipToIndexedDB(targetZipId, result.filename || result.zipName, result.blob).catch(() => {}),
+              saveZipToCloud(targetZipId, result.filename || result.zipName, result.blob).catch(() => {})
+            ]);
           }
 
-          // ⚡ Automatic Background OD Extraction Engine
-          const quickCompiledSlots = (previewData?.events || [{
-            id: `quick_ev_${Date.now()}`,
+          // Re-sync Student OD Records cleanly with any edited event titles/dates/timings
+          const quickCompiledSlots = (editedEvents.length > 0 ? editedEvents : [{
+            id: 'quick_ev_default',
             eventName: 'Quick Attendance Segregation',
-            date: eventDateVal,
+            dateIso: eventDateVal,
             startTime: '9:00 AM',
             endTime: '5:00 PM',
             venue: 'VIT Campus'
-          }]).map(ev => ({ event: ev, dayUploads: { 1: files } }));
+          }]).map((ev) => ({
+            event: { ...ev, date: ev.dateIso || ev.eventDate || eventDateVal },
+            dayUploads: { 1: files }
+          }));
 
-          autoExtractAndStoreODRecords({
+          await autoExtractAndStoreODRecords({
             zipBlob: result?.blob,
             compiledSlots: quickCompiledSlots,
-            segregationId: activeHistoryId || `seg_${Date.now()}`,
+            segregationId: targetZipId || `seg_${Date.now()}`,
             zipName: result.filename || result.zipName
-          }).catch(err => console.warn('Background OD extraction error:', err));
+          }).catch(err => console.warn('OD extraction warning:', err));
         } catch (histErr) {
           console.warn('Could not record segregation run in history:', histErr);
         }

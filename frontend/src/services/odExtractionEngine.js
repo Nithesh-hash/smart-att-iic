@@ -21,8 +21,8 @@ import {
   where
 } from 'firebase/firestore';
 import { getDb } from '../firebase/firebaseConfig';
-import { isValidRegNo } from './batchProcessor';
-import { sanitizeForFirestore } from './dataService';
+import { getSchoolMappings, sanitizeForFirestore } from './dataService';
+import { normalizeDate } from './attendanceProcessor';
 
 const OD_RECORDS_CACHE_KEY = 'smart_att_od_records_store';
 
@@ -30,7 +30,31 @@ const OD_RECORDS_CACHE_KEY = 'smart_att_od_records_store';
  * Normalizes registration number
  */
 function normalizeRegNo(regNo) {
-  return String(regNo || '').trim().toUpperCase();
+  return String(regNo || '').trim().toUpperCase().replace(/\//g, '');
+}
+
+function isValidVitStudentRegNo(regNo) {
+  return /^\d{2}[A-Z]{2,3}\d{3,4}$/.test(normalizeRegNo(regNo));
+}
+
+function resolveSchoolNameForReg(regNo) {
+  const clean = normalizeRegNo(regNo);
+  const branch = clean.substring(2, 5);
+  const mappings = getSchoolMappings() || {};
+  for (const [school, branches] of Object.entries(mappings)) {
+    if (Array.isArray(branches) && branches.some((b) => String(b).toUpperCase() === branch)) {
+      return school.toUpperCase();
+    }
+  }
+  return 'VIT School';
+}
+
+function normalizeOdDateIso(rawDate) {
+  if (!rawDate) return new Date().toISOString().split('T')[0];
+  const str = String(rawDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parsed = normalizeDate(str);
+  return parsed?.iso || str;
 }
 
 /**
@@ -60,8 +84,8 @@ export function extractRegNumbersFromWorkbookBuffer(buffer) {
       if (!Array.isArray(row)) continue;
       for (const cell of row) {
         if (cell !== undefined && cell !== null) {
-          const str = String(cell).trim().toUpperCase();
-          const matches = str.match(/\b\d{2}[A-Z]{3}\d{4}\b/g);
+          const str = String(cell).trim().toUpperCase().replace(/\//g, '');
+          const matches = str.match(/\b\d{2}[A-Z]{2,3}\d{3,4}\b/g);
           if (matches) {
             matches.forEach(m => foundRegs.add(m));
           }
@@ -156,12 +180,12 @@ export async function autoExtractAndStoreODRecords({
       const event = slot.event;
       if (!event) continue;
 
-      const eventId = event.id || `ev_${Date.now()}`;
       const eventName = event.eventName || 'Institutional Event';
+      const eventId = event.id || `ev_${eventName.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32)}`;
       const days = event.days && event.days.length > 0 ? event.days : [
         {
           dayIndex: 1,
-          date: event.date || new Date().toISOString().split('T')[0],
+          date: normalizeOdDateIso(event.dateIso || event.date || event.eventDate),
           venue: event.venue || 'Campus',
           startTime: event.startTime || '9:00 AM',
           endTime: event.endTime || '5:00 PM'
@@ -169,18 +193,64 @@ export async function autoExtractAndStoreODRecords({
       ];
 
       for (const day of days) {
-        const dayDate = day.date || event.date || new Date().toISOString().split('T')[0];
+        const dayDate = normalizeOdDateIso(day.date || event.dateIso || event.date || event.eventDate);
         const dayStartTime = day.startTime || event.startTime || 'Timing not available';
         const dayEndTime = day.endTime || event.endTime || 'Timing not available';
         const venue = day.venue || event.venue || 'Campus';
 
-        // Find all student registration numbers for this day
-        // Priority 1: From the extracted ZIP files
-        if (zipExtractedSchools.length > 0) {
+        // Priority 1: Use slot-specific dayUploads when provided so multi-event/multi-day batches map accurately per event/day
+        const dayFiles = slot.dayUploads ? (slot.dayUploads[day.dayIndex] || slot.dayUploads[1] || []) : [];
+        if (dayFiles.length > 0) {
+          for (const file of dayFiles) {
+            try {
+              const arrayBuffer = await file.arrayBuffer();
+              const foundRegs = extractRegNumbersFromWorkbookBuffer(arrayBuffer);
+              totalFilesProcessed++;
+              for (const rawReg of foundRegs) {
+                const cleanReg = normalizeRegNo(rawReg);
+                if (!isValidVitStudentRegNo(cleanReg)) continue;
+
+                totalRegistrationNumbersFound++;
+                const recordId = buildDeterministicRecordId(cleanReg, eventId, dayDate);
+
+                if (generatedRecordsMap.has(recordId)) {
+                  totalDuplicatesSkipped++;
+                  continue;
+                }
+
+                const resolvedSchool = resolveSchoolNameForReg(cleanReg);
+                generatedRecordsMap.set(recordId, {
+                  recordId,
+                  registrationNumber: cleanReg,
+                  normalizedRegistrationNumber: cleanReg,
+                  eventId,
+                  eventName: event.isMultiDay && event.days?.length > 1
+                    ? `${eventName} (Day ${day.dayIndex || 1})`
+                    : eventName,
+                  eventDate: dayDate,
+                  odStartTime: dayStartTime,
+                  odEndTime: dayEndTime,
+                  venue,
+                  school: resolvedSchool,
+                  sourceFile: file.name,
+                  zipName,
+                  segregationId,
+                  coordinatorName: event.coordinatorName || '',
+                  coordinatorSchool: event.school || '',
+                  createdAt: new Date().toISOString()
+                });
+              }
+            } catch (err) {
+              console.warn('Error reading slot day upload file:', err);
+              totalErrors++;
+            }
+          }
+        } else if (zipExtractedSchools.length > 0) {
+          // Priority 2: Extracted school workbooks from ZIP archive (single/ZIP-only extraction)
           for (const schoolEntry of zipExtractedSchools) {
             for (const rawReg of schoolEntry.regNumbers) {
               const cleanReg = normalizeRegNo(rawReg);
-              if (!isValidRegNo(cleanReg)) continue;
+              if (!isValidVitStudentRegNo(cleanReg)) continue;
 
               totalRegistrationNumbersFound++;
               const recordId = buildDeterministicRecordId(cleanReg, eventId, dayDate);
@@ -202,57 +272,14 @@ export async function autoExtractAndStoreODRecords({
                 odStartTime: dayStartTime,
                 odEndTime: dayEndTime,
                 venue,
-                school: schoolEntry.schoolName || 'VIT School',
+                school: schoolEntry.schoolName || resolveSchoolNameForReg(cleanReg),
                 sourceFile: schoolEntry.fileName || `${schoolEntry.schoolName}.xlsx`,
+                zipName,
                 segregationId,
                 coordinatorName: event.coordinatorName || '',
                 coordinatorSchool: event.school || '',
                 createdAt: new Date().toISOString()
               });
-            }
-          }
-        } else if (slot.dayUploads) {
-          // Priority 2: Fallback to reading the slot day uploads directly
-          const dayFiles = slot.dayUploads[day.dayIndex] || slot.dayUploads[1] || [];
-          for (const file of dayFiles) {
-            try {
-              const arrayBuffer = await file.arrayBuffer();
-              const foundRegs = extractRegNumbersFromWorkbookBuffer(arrayBuffer);
-              for (const rawReg of foundRegs) {
-                const cleanReg = normalizeRegNo(rawReg);
-                if (!isValidRegNo(cleanReg)) continue;
-
-                totalRegistrationNumbersFound++;
-                const recordId = buildDeterministicRecordId(cleanReg, eventId, dayDate);
-
-                if (generatedRecordsMap.has(recordId)) {
-                  totalDuplicatesSkipped++;
-                  continue;
-                }
-
-                generatedRecordsMap.set(recordId, {
-                  recordId,
-                  registrationNumber: cleanReg,
-                  normalizedRegistrationNumber: cleanReg,
-                  eventId,
-                  eventName: event.isMultiDay && event.days?.length > 1
-                    ? `${eventName} (Day ${day.dayIndex || 1})`
-                    : eventName,
-                  eventDate: dayDate,
-                  odStartTime: dayStartTime,
-                  odEndTime: dayEndTime,
-                  venue,
-                  school: 'VIT School',
-                  sourceFile: file.name,
-                  segregationId,
-                  coordinatorName: event.coordinatorName || '',
-                  coordinatorSchool: event.school || '',
-                  createdAt: new Date().toISOString()
-                });
-              }
-            } catch (err) {
-              console.warn('Error reading day upload fallback file:', err);
-              totalErrors++;
             }
           }
         }
