@@ -209,11 +209,10 @@ export async function processMultiEventBatch(eventSlots, customMappings = null) 
       const filesForDay = slot.dayUploads[day.dayIndex] || [];
       totalFilesProcessed += filesForDay.length;
 
-      // Extract all student registration numbers for this day
+      // Extract all student registration numbers for this day (accepts all valid VIT branch codes; unmapped go to UNKNOWN_SCHOOL)
       const dayRegsSet = new Set();
-      const validBranchesSet = new Set(branchToSchool.keys());
       for (const file of filesForDay) {
-        const parsed = await parseAttendanceFileSheetJS(file, validBranchesSet);
+        const parsed = await parseAttendanceFileSheetJS(file, null);
         parsed.uniqueStudents.forEach(r => dayRegsSet.add(r));
       }
 

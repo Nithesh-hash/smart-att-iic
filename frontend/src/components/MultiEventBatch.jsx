@@ -57,6 +57,7 @@ export default function MultiEventBatch() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
   const [segregationResult, setSegregationResult] = useState(null);
+  const [historyStatus, setHistoryStatus] = useState(null);
 
   const loadAllEvents = async () => {
     try {
@@ -205,12 +206,14 @@ export default function MultiEventBatch() {
     }
 
     setIsProcessing(true);
+    setHistoryStatus(null);
 
     try {
       const currentMappings = getSchoolMappings();
       const result = await processMultiEventBatch(compiledSlots, currentMappings);
 
-      // 1. Record in Segregation History FIRST before setting result
+      // 1. Record in Segregation History & Persist ZIP + Student OD records to Firebase
+      let syncInfo = { cloudSynced: false, zipCloudSynced: false, odRecordsCreated: 0, error: null };
       try {
         const eventsNamesList = compiledSlots.map(s => {
           const firstDay = s.event?.days?.[0] || {};
@@ -240,14 +243,16 @@ export default function MultiEventBatch() {
           filesCount: Number(result.totalFiles) || 1,
           timestamp: new Date().toISOString()
         });
-        console.log('✅ Segregation audit record successfully saved to history!');
+        syncInfo.cloudSynced = Boolean(segregationRecord?.cloudSynced);
+        if (segregationRecord?.cloudError) syncInfo.error = segregationRecord.cloudError;
 
         // Persist ZIP in both local IndexedDB AND Cloud Firestore (`segregation_zips`)
         if (segregationRecord?.id && result?.blob) {
-          await Promise.all([
-            saveZipToIndexedDB(segregationRecord.id, result.zipName, result.blob).catch(() => {}),
-            saveZipToCloud(segregationRecord.id, result.zipName, result.blob).catch(() => {})
+          const [, cloudOk] = await Promise.all([
+            saveZipToIndexedDB(segregationRecord.id, result.zipName, result.blob).catch(() => false),
+            saveZipToCloud(segregationRecord.id, result.zipName, result.blob).catch(() => false)
           ]);
+          syncInfo.zipCloudSynced = Boolean(cloudOk);
         }
 
         // ⚡ Automatic OD Extraction Engine for Student Portal
@@ -259,15 +264,17 @@ export default function MultiEventBatch() {
             zipName: result.zipName
           });
           if (res?.success) {
-            console.log(`🎓 Extracted and synced ${res.totalODRecordsCreated} student OD records to Firestore.`);
+            syncInfo.odRecordsCreated = res.totalODRecordsCreated || 0;
           }
         } catch (err) {
           console.warn('OD extraction warning (non-blocking):', err);
         }
       } catch (histErr) {
         console.error('Failed to record segregation history:', histErr);
+        syncInfo.error = histErr?.message || 'Failed to save record to Segregation History.';
       }
 
+      setHistoryStatus(syncInfo);
       // 2. Set result to display Results View
       setSegregationResult(result);
     } catch (err) {
@@ -399,10 +406,26 @@ export default function MultiEventBatch() {
           </div>
 
           {/* Direct Link to Segregation History */}
-          <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{
+            backgroundColor: historyStatus?.cloudSynced === false && historyStatus?.error ? '#fffbeb' : '#f0fdf4',
+            border: `1px solid ${historyStatus?.cloudSynced === false && historyStatus?.error ? '#fcd34d' : '#bbf7d0'}`,
+            color: historyStatus?.cloudSynced === false && historyStatus?.error ? '#92400e' : '#166534',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            marginBottom: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px'
+          }}>
             <span style={{ fontSize: '13px', fontWeight: '500', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <CheckCircle2 size={16} color="#16a34a" />
-              <span>Audit record saved to <strong>Segregation History</strong> in Admin Panel.</span>
+              <CheckCircle2 size={16} color={historyStatus?.cloudSynced === false && historyStatus?.error ? '#d97706' : '#16a34a'} />
+              <span>
+                {historyStatus?.cloudSynced === false && historyStatus?.error
+                  ? <>Saved locally only (Cloud sync warning: {historyStatus.error}).</>
+                  : <>Audit record &amp; ZIP saved to <strong>Segregation History</strong> ({historyStatus?.odRecordsCreated || 0} Student OD records synced).</>}
+              </span>
             </span>
             <button
               type="button"
@@ -652,7 +675,7 @@ export default function MultiEventBatch() {
                   disabled={isProcessing}
                 >
                   <Zap size={16} />
-                  <span>{isProcessing ? 'Segregating Attendance Sheets...' : 'Segregate All Events'}</span>
+                  <span>{isProcessing ? 'Segregating & Saving to Firebase...' : 'Segregate All Events'}</span>
                 </button>
               </div>
 

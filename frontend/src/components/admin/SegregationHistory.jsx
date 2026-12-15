@@ -92,6 +92,13 @@ export default function SegregationHistory() {
       setHistoryList(list);
       setIsLoading(false);
     });
+    // Also run direct query on mount so history loads even if Firestore WebChannel lags
+    getSegregationHistory()
+      .then((list) => {
+        if (Array.isArray(list)) setHistoryList(list);
+      })
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
 
     return () => {
       if (unsubscribe) unsubscribe();
