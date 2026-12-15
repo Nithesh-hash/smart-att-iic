@@ -52,6 +52,7 @@ import {
   DoughnutController
 } from 'chart.js';
 import { getEvents, getSegregationHistory, EVENT_TYPES } from '../../services/dataService';
+import { computePendingRegisteredEvents } from '../../services/attendanceProcessor';
 
 // Register all required Chart.js controllers and elements
 ChartJS.register(
@@ -168,13 +169,7 @@ export default function AnalyticsDashboard() {
 
   // Pending Events computation: Events registered that do not appear in segregation history
   const pendingEvents = useMemo(() => {
-    return filteredEvents.filter(ev => {
-      const isSegregated = filteredHistory.some(h => {
-        const evText = h.eventsSegregated || '';
-        return evText.toLowerCase().includes(ev.eventName.toLowerCase());
-      });
-      return !isSegregated;
-    });
+    return computePendingRegisteredEvents(filteredEvents, filteredHistory);
   }, [filteredEvents, filteredHistory]);
 
   const pendingCount = pendingEvents.length;

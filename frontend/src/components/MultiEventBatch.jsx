@@ -230,6 +230,7 @@ export default function MultiEventBatch() {
         const segregationRecord = await addSegregationHistory({
           eventDates: compiledSlots.map(s => s.event?.days?.[0]?.date).filter(Boolean).join(', ') || result.dateTag || new Date().toISOString().split('T')[0],
           eventsSegregated: eventsNamesList || '• Attendance Segregation',
+          segregatedEventIds: compiledSlots.map(s => s.event?.id).filter(Boolean),
           coordinatorFormatted,
           count: compiledSlots.length || 1,
           zipName: result.zipName || `all_schools_${Date.now()}.zip`,

@@ -959,6 +959,7 @@ export function enrichEventsWithRegisteredCatalog(events = [], registeredEvents 
       const normT = rawTimeRange ? normalizeTime(rawTimeRange) : { formatted: '', startMinutes: 0 };
 
       candidates.push({
+        regId: reg.id || '',
         regName,
         regNameLower: regName.toLowerCase(),
         titleTokens,
@@ -1049,6 +1050,7 @@ export function enrichEventsWithRegisteredCatalog(events = [], registeredEvents 
     const sortedRegs = (ev.students || []).map((s) => s.regNo).sort();
     return {
       ...ev,
+      regEventId: ev.regEventId || (uniqueWinner ? best.regId : ''),
       eventName: nextEventName,
       eventDate: nextEventDate,
       dateIso: nextDateIso,
@@ -1060,6 +1062,177 @@ export function enrichEventsWithRegisteredCatalog(events = [], registeredEvents 
       signature: `${nextEventName.toLowerCase()}__${nextEventDate}__${nextEventTime}__${sortedRegs.join(',')}`
     };
   });
+}
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isExactTitleMatch(segName, regName) {
+  const seg = String(segName || '').trim().toLowerCase();
+  const reg = String(regName || '').trim().toLowerCase();
+  if (!seg || !reg) return false;
+  if (seg === reg) return true;
+  if (reg.length <= 4) {
+    return new RegExp(`(?:^|[^a-z0-9])${escapeRegex(reg)}(?:$|[^a-z0-9])`, 'i').test(seg);
+  }
+  return seg.includes(reg);
+}
+
+/**
+ * Computes registered events that have not yet been segregated, matching against
+ * segregation history by event ID, exact/token title overlap, venue+date, or date slot coverage.
+ */
+export function computePendingRegisteredEvents(registeredEvents = [], historyRecords = []) {
+  if (!Array.isArray(registeredEvents) || registeredEvents.length === 0) return [];
+  if (!Array.isArray(historyRecords) || historyRecords.length === 0) return registeredEvents;
+
+  const segregatedIds = new Set();
+  const segEntries = [];
+
+  for (const h of historyRecords) {
+    if (Array.isArray(h.segregatedEventIds)) {
+      h.segregatedEventIds.forEach((id) => {
+        if (id) segregatedIds.add(id);
+      });
+    }
+
+    const perRunMap = new Map();
+    const addRunEntry = (name, venue, dateStr) => {
+      const cleanName = String(name || '').replace(/^[•\-\s]+/, '').trim();
+      if (!cleanName) return;
+      const normD = normalizeDate(dateStr);
+      const fallbackDate = !normD.iso ? normalizeDate(cleanName) : normD;
+      const dateIso = normD.iso || fallbackDate.iso || '';
+      const key = `${cleanName.toLowerCase()}__${dateIso}`;
+      if (!perRunMap.has(key)) {
+        perRunMap.set(key, {
+          name: cleanName,
+          venueLower: String(venue || '').trim().toLowerCase(),
+          dateIso,
+          tokens: extractMatchTokens(cleanName)
+        });
+      } else if (venue && (!perRunMap.get(key).venueLower || perRunMap.get(key).venueLower === 'campus')) {
+        perRunMap.get(key).venueLower = String(venue).trim().toLowerCase();
+      }
+    };
+
+    const rawLines = String(h.eventsSegregated || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const line of rawLines) {
+      const parts = line.replace(/^[•\-\s]+/, '').split('|').map((p) => p.trim());
+      if (parts.length >= 3) {
+        const dateOnlyPart = parts[2].replace(/\(.*\)\s*$/, '').trim();
+        addRunEntry(parts[0], parts[1], dateOnlyPart);
+      } else {
+        addRunEntry(parts[0], '', '');
+      }
+    }
+
+    if (h.studentsBySchool && typeof h.studentsBySchool === 'object') {
+      Object.values(h.studentsBySchool).forEach((schoolEvents) => {
+        if (!Array.isArray(schoolEvents)) return;
+        schoolEvents.forEach((evItem) => {
+          addRunEntry(evItem.eventName, evItem.venue, evItem.date);
+        });
+      });
+    }
+
+    if (perRunMap.size === 0 && h.eventDates) {
+      String(h.eventDates)
+        .split(',')
+        .map((d) => normalizeDate(d.trim()).iso)
+        .filter(Boolean)
+        .forEach((iso) => addRunEntry(h.eventsSegregated || `Segregated ${iso}`, '', iso));
+    }
+
+    perRunMap.forEach((entry) => segEntries.push(entry));
+  }
+
+  const regDescriptors = registeredEvents.map((ev) => {
+    const days = Array.isArray(ev.days) && ev.days.length > 0
+      ? ev.days
+      : [{ date: ev.date || '', venue: ev.venue || '' }];
+    const dayDates = new Set(days.map((d) => normalizeDate(d.date).iso).filter(Boolean));
+    const venues = new Set(
+      days
+        .map((d) => String(d.venue || '').trim().toLowerCase())
+        .filter((v) => v && v !== 'campus')
+    );
+    return {
+      ev,
+      id: ev.id,
+      regName: String(ev.eventName || '').trim(),
+      tokens: extractMatchTokens(ev.eventName),
+      dayDates,
+      venues,
+      segregated: Boolean(ev.id && segregatedIds.has(ev.id))
+    };
+  });
+
+  const unconsumedEntries = [];
+
+  // Pass 1: Match by exact title or strong keyword + date/venue overlap
+  for (const seg of segEntries) {
+    let bestDesc = null;
+    let bestScore = 0;
+
+    for (const desc of regDescriptors) {
+      let score = 0;
+      const dateMatches = seg.dateIso && desc.dayDates.has(seg.dateIso);
+
+      if (isExactTitleMatch(seg.name, desc.regName)) {
+        score += !seg.dateIso || dateMatches ? 80 : 35;
+      }
+
+      if (seg.dateIso) {
+        if (dateMatches) score += 50;
+        else if (score < 70) continue;
+      }
+
+      if (seg.tokens.length > 0 && desc.tokens.length > 0) {
+        for (const t of seg.tokens) {
+          if (desc.tokens.includes(t)) score += 25;
+          else if (t.length >= 5 && desc.tokens.some((dt) => dt.startsWith(t.slice(0, 5)))) score += 20;
+        }
+      }
+
+      if (seg.venueLower && seg.venueLower !== 'campus' && desc.venues.has(seg.venueLower)) {
+        score += 20;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestDesc = desc;
+      }
+    }
+
+    if (bestDesc && bestScore >= 70) {
+      bestDesc.segregated = true;
+    } else {
+      unconsumedEntries.push(seg);
+    }
+  }
+
+  // Pass 2: Date-slot coverage for generic filenames (e.g., "10th", "10th2")
+  const unconsumedByDate = new Map();
+  for (const seg of unconsumedEntries) {
+    if (!seg.dateIso) continue;
+    unconsumedByDate.set(seg.dateIso, (unconsumedByDate.get(seg.dateIso) || 0) + 1);
+  }
+
+  for (const [dateIso, countOnDate] of unconsumedByDate.entries()) {
+    const remainingOnDate = regDescriptors.filter((d) => !d.segregated && d.dayDates.has(dateIso));
+    if (remainingOnDate.length > 0 && countOnDate >= remainingOnDate.length) {
+      remainingOnDate.forEach((d) => {
+        d.segregated = true;
+      });
+    }
+  }
+
+  return regDescriptors.filter((d) => !d.segregated).map((d) => d.ev);
 }
 
 /**
@@ -1083,6 +1256,7 @@ export async function processFilesForPreview(fileList, customMappings = null, re
       success: true,
       events: allEvents.map(e => ({
         id: e.id,
+        regEventId: e.regEventId || '',
         filename: e.filename,
         sheetName: e.sheetName,
         eventName: e.eventName,

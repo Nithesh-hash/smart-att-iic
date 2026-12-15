@@ -409,6 +409,7 @@ export default function QuickSegregation() {
         const histRecord = await addSegregationHistory({
           eventDates: eventDateVal,
           eventsSegregated: eventsListFormatted,
+          segregatedEventIds: (clientData.events || []).map((e) => e.regEventId).filter(Boolean),
           coordinatorFormatted: 'Faculty Admin (VIT-IST)',
           count: clientData.events?.length || 1,
           dateRange: `${clientData.dateRange?.firstDateStr || 'N/A'} - ${clientData.dateRange?.lastDateStr || 'N/A'}`,
@@ -578,6 +579,7 @@ export default function QuickSegregation() {
             await updateSegregationHistory(activeHistoryId, {
               eventDates: eventDateVal,
               eventsSegregated: eventsListFormatted,
+              segregatedEventIds: editedEvents.map((e) => e.regEventId).filter(Boolean),
               zipName: result.filename || result.zipName || 'all_schools.zip',
               downloadUrl: zipBlobUrl,
               hasCloudZip: true,
@@ -591,6 +593,7 @@ export default function QuickSegregation() {
             const histRecord = await addSegregationHistory({
               eventDates: eventDateVal,
               eventsSegregated: eventsListFormatted,
+              segregatedEventIds: editedEvents.map((e) => e.regEventId).filter(Boolean),
               coordinatorFormatted: 'Faculty Admin (VIT-IST)',
               count: editedEvents.length || 1,
               dateRange: `${previewData?.dateRange?.firstDateStr || 'N/A'} - ${previewData?.dateRange?.lastDateStr || 'N/A'}`,
