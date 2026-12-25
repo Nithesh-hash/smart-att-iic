@@ -299,13 +299,6 @@ export default function App() {
                   window.history.pushState({}, '', '/scanner');
                 } catch (e) {}
               }}
-              onSwitchToStudent={() => {
-                setPortalMode('student');
-                sessionStorage.setItem('smart_att_portal_mode', 'student');
-                try {
-                  window.history.pushState({}, '', '/student');
-                } catch (e) {}
-              }}
             />
           )}
 
