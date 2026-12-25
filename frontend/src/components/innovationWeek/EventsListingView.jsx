@@ -214,7 +214,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
 
         <div className="iw-countdown-meta">
           {countdown.diff > 0
-            ? `${formatOpeningDisplayIST(openingConfig?.isoTarget)} (${openingConfig?.timeZone || 'Asia/Kolkata'})`
+            ? formatOpeningDisplayIST(openingConfig?.isoTarget)
             : 'Inauguration Underway · Innovation Week 2027 is Live'}
         </div>
       </section>

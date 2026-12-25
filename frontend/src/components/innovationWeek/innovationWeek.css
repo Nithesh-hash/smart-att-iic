@@ -111,22 +111,22 @@
   padding: 24px 20px 48px;
 }
 
-/* Dark Glassmorphism Countdown Stage */
+/* Light Frosted Glassmorphism Countdown Stage */
 .iw-countdown-stage {
   position: relative;
   overflow: hidden;
-  background-color: #07080c;
+  background-color: #f5f7fc;
   background-image:
-    radial-gradient(ellipse 68% 55% at 50% 0%, rgba(148, 163, 184, 0.11) 0%, transparent 65%),
-    radial-gradient(ellipse 50% 45% at 88% 95%, rgba(30, 41, 59, 0.26) 0%, transparent 65%),
-    radial-gradient(ellipse 48% 42% at 12% 92%, rgba(15, 23, 42, 0.34) 0%, transparent 70%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+    radial-gradient(ellipse 72% 60% at 50% 0%, rgba(25, 0, 89, 0.065) 0%, transparent 65%),
+    radial-gradient(ellipse 52% 48% at 90% 95%, rgba(29, 78, 216, 0.06) 0%, transparent 65%),
+    radial-gradient(ellipse 48% 44% at 10% 92%, rgba(99, 102, 241, 0.055) 0%, transparent 70%);
+  border: 1px solid #e2e8f0;
   border-radius: 18px;
   padding: 38px 28px 34px;
   margin-bottom: 18px;
-  box-shadow: 0 22px 52px rgba(2, 6, 23, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   text-align: center;
-  color: #f8fafc;
+  color: #0f172a;
 }
 
 .iw-countdown-eyebrow {
@@ -135,21 +135,21 @@
   gap: 8px;
   padding: 5px 12px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #dbe4f3;
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(226, 232, 240, 0.78);
+  color: #190059;
   margin-bottom: 14px;
 }
 
 .iw-countdown-heading {
   margin: 0 0 28px;
   font-size: clamp(19px, 2.5vw, 25px);
-  font-weight: 500;
-  color: rgba(248, 250, 252, 0.94);
+  font-weight: 700;
+  color: #190059;
   letter-spacing: -0.015em;
 }
 
@@ -181,16 +181,16 @@
   border-radius: 13px;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.085) 0%,
-    rgba(255, 255, 255, 0.03) 49%,
-    rgba(255, 255, 255, 0.055) 100%
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(248, 250, 255, 0.8) 49%,
+    rgba(255, 255, 255, 0.92) 100%
   );
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(203, 213, 225, 0.85);
   box-shadow:
-    0 14px 30px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    0 10px 24px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -204,15 +204,16 @@
   right: 0;
   top: 50%;
   height: 1px;
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(15, 23, 42, 0.06);
   pointer-events: none;
 }
 
 .iw-glass-digit {
+  font-family: 'Space Grotesk', 'Manrope', sans-serif;
   font-size: clamp(32px, 4.6vw, 54px);
-  font-weight: 200;
+  font-weight: 300;
   line-height: 1;
-  color: rgba(255, 255, 255, 0.96);
+  color: #190059;
   font-variant-numeric: tabular-nums;
   user-select: none;
   animation: iw-digit-tick 240ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -231,16 +232,17 @@
 
 .iw-countdown-label {
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: rgba(148, 163, 184, 0.84);
+  color: #64748b;
 }
 
 .iw-countdown-meta {
   margin-top: 24px;
   font-size: 12.5px;
-  color: rgba(148, 163, 184, 0.78);
+  font-weight: 500;
+  color: #475569;
   letter-spacing: 0.02em;
 }
 
