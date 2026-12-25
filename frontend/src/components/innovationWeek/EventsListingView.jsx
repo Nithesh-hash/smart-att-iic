@@ -65,22 +65,6 @@ function computeRemainingTime(isoTarget) {
   };
 }
 
-function formatOpeningDisplayIST(isoTarget) {
-  const dt = new Date(isoTarget || DEFAULT_OPENING_CONFIG.isoTarget);
-  if (isNaN(dt.getTime())) return '15 March 2027 · 09:00 AM IST';
-  return `${dt.toLocaleDateString('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric'
-  })} · ${dt.toLocaleTimeString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  }).toUpperCase()} IST`;
-}
-
 export default function EventsListingView({ onCoordinatorLoginClick }) {
   const [events, setEvents] = useState([]);
   const [dates, setDates] = useState([]);
@@ -212,11 +196,11 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
           ))}
         </div>
 
-        <div className="iw-countdown-meta">
-          {countdown.diff > 0
-            ? formatOpeningDisplayIST(openingConfig?.isoTarget)
-            : 'Inauguration Underway · Innovation Week 2027 is Live'}
-        </div>
+        {countdown.diff === 0 && (
+          <div className="iw-countdown-meta">
+            Inauguration Underway · Innovation Week 2027 is Live
+          </div>
+        )}
       </section>
 
       {/* Five-Day Event Timeline Below Countdown */}
