@@ -54,6 +54,33 @@ const DEFAULT_OPENING_CONFIG = {
   isoTarget: '2027-03-15T09:00:00+05:30'
 };
 
+const OFFICIAL_MARQUEE_EVENT_NAMES = [
+  'InnoHack 3.0',
+  'HCC Fireside Chat',
+  'Viksit Bharat 2047',
+  'Bug Bounty',
+  'Startup IQ',
+  'Digital Marketing Workshop',
+  'IP Clinic',
+  'Startup Expo',
+  'Action Plan',
+  'SBC Workshop',
+  'Innovation Showcase',
+  'Business Model Competition (BMC)',
+  'AR/VR Workshop',
+  'Drone Workshop',
+  'Spotlight – A Talk Session',
+  'Capture the Flag',
+  'Startup / Design Thinking Workshop',
+  '3D Design Workshop',
+  'Startup Brandstorm',
+  'The Conglomerate Trade & Pitch Challenge',
+  'Tech Talk',
+  'Prompt.jam()',
+  'Automate with Intelligence',
+  'FDE Workshop'
+];
+
 const FIVE_DAY_MILESTONES = [
   { day: 1, date: '2027-03-15', weekday: 'Mon', dayNum: '15', suffix: 'TH' },
   { day: 2, date: '2027-03-16', weekday: 'Tue', dayNum: '16', suffix: 'TH' },
@@ -309,6 +336,28 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Continuous Left-to-Right 24-Event Marquee (Space Grotesk 600) */}
+      <section className="iw-marquee" aria-label="Innovation Week 2027 Official Events Marquee">
+        <div className="iw-marquee-track">
+          <div className="iw-marquee-seq">
+            {OFFICIAL_MARQUEE_EVENT_NAMES.map((title) => (
+              <span key={`a-${title}`} className="iw-marquee-item">
+                <span>{title}</span>
+                <span className="iw-marquee-dot" aria-hidden="true" />
+              </span>
+            ))}
+          </div>
+          <div className="iw-marquee-seq" aria-hidden="true">
+            {OFFICIAL_MARQUEE_EVENT_NAMES.map((title) => (
+              <span key={`b-${title}`} className="iw-marquee-item">
+                <span>{title}</span>
+                <span className="iw-marquee-dot" aria-hidden="true" />
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
