@@ -563,11 +563,11 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                         <div className="iw-meta-line">
                           <Clock size={14} color="#190059" />
                           <span>
-                            {displaySession.startTime
+                            {displaySession.startTime && displaySession.startTime !== 'Dates TBA'
                               ? (displaySession.endTime
                                 ? `${displaySession.startTime} – ${displaySession.endTime}`
                                 : displaySession.startTime)
-                              : 'Dates TBA'}
+                              : 'Time TBA'}
                             {ev.sessions?.length > 1 ? ` (${ev.sessions.length} sessions)` : ''}
                           </span>
                         </div>
@@ -698,7 +698,9 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                   <div style={{ textAlign: 'right', color: '#334155' }}>
                     <div style={{ fontWeight: 600 }}>{formatReadableDate(s.date)}</div>
                     <div style={{ fontSize: 12.5 }}>
-                      {s.endTime ? `${s.startTime} – ${s.endTime}` : (s.startTime || 'Dates TBA')}
+                      {s.endTime
+                        ? `${s.startTime} – ${s.endTime}`
+                        : (s.startTime && s.startTime !== 'Dates TBA' ? s.startTime : 'Time TBA')}
                     </div>
                   </div>
                 </div>

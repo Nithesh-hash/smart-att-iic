@@ -1040,17 +1040,18 @@ export default function ExhibitionGallery3D({
                   <span>
                     {selectedItem.event.sessions?.[0]?.date ||
                       selectedItem.event.primaryDate ||
-                      '15–19 March 2027 · Dates TBA'}
+                      '15–19 Mar 2027 · Dates TBA'}
                   </span>
                 </div>
                 <div>
                   <Clock size={14} color={selectedItem.zone.color} />
                   <span>
-                    {selectedItem.event.sessions?.[0]?.startTime
+                    {selectedItem.event.sessions?.[0]?.startTime &&
+                    selectedItem.event.sessions[0].startTime !== 'Dates TBA'
                       ? selectedItem.event.sessions[0].endTime
                         ? `${selectedItem.event.sessions[0].startTime} – ${selectedItem.event.sessions[0].endTime}`
                         : selectedItem.event.sessions[0].startTime
-                      : 'Dates TBA'}
+                      : 'Time TBA'}
                   </span>
                 </div>
                 <div>

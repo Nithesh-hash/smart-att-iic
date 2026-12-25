@@ -188,14 +188,15 @@ async function seedOfficialIW2027Events(dbParam = null, { force = false, created
   });
 
   if (!force && (settings.officialEventsSeeded === true || evSnap.size > 0)) {
-    // Backfill official photos onto already-seeded official events once
-    if (settings.officialEventPostersVersion !== 2 && evSnap.size > 0) {
+    // Backfill official photos & normalized Time TBA onto already-seeded official events once
+    if (settings.officialEventPostersVersion !== 3 && evSnap.size > 0) {
       const now = new Date().toISOString();
       const backfillBatch = db.batch();
       let updatedCount = 0;
       for (const item of OFFICIAL_IW2027_EVENTS) {
         const pad = String(item.order).padStart(2, '0');
         const eventId = `iw_ev_official_${pad}`;
+        const sessionId = `iw_sess_official_${pad}`;
         const existing = existingById.get(eventId) || existingByName.get(item.name.toLowerCase());
         if (existing && !existing.posterUrl) {
           backfillBatch.set(
@@ -205,10 +206,15 @@ async function seedOfficialIW2027Events(dbParam = null, { force = false, created
           );
           updatedCount++;
         }
+        const sessRef = db.collection(COLLECTIONS.SESSIONS).doc(sessionId);
+        const sessSnap = await sessRef.get();
+        if (sessSnap.exists && sessSnap.data()?.startTime === 'Dates TBA') {
+          backfillBatch.set(sessRef, { startTime: 'Time TBA', updatedAt: now }, { merge: true });
+        }
       }
       backfillBatch.set(
         db.collection(COLLECTIONS.SETTINGS).doc('global'),
-        { officialEventPostersVersion: 2 },
+        { officialEventPostersVersion: 3 },
         { merge: true }
       );
       await backfillBatch.commit();
@@ -254,9 +260,9 @@ async function seedOfficialIW2027Events(dbParam = null, { force = false, created
       const sessDoc = {
         id: sessionId,
         eventId: targetEventId,
-        label: 'Dates TBA · 15–19 March 2027',
+        label: '15–19 Mar 2027 · Dates TBA',
         date: '',
-        startTime: 'Dates TBA',
+        startTime: 'Time TBA',
         endTime: '',
         venue: 'VIT Vellore',
         scanningEnabled: true,
@@ -273,6 +279,7 @@ async function seedOfficialIW2027Events(dbParam = null, { force = false, created
     {
       ...settings,
       officialEventsSeeded: true,
+      officialEventPostersVersion: 3,
       officialEventsSeededAt: now
     },
     { merge: true }
