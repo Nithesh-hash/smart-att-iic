@@ -409,22 +409,25 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
           />
         </div>
 
-        <select
-          className="iw-input"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          style={{ width: 'auto', minWidth: 140 }}
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="Upcoming">Upcoming</option>
-          <option value="Active">Active</option>
-          <option value="Completed">Completed</option>
-        </select>
-
-        <button type="button" className="iw-btn-secondary" onClick={loadEvents} disabled={isLoading}>
-          <RefreshCw size={14} className={isLoading ? 'spinning-icon' : ''} />
-          <span>Refresh</span>
-        </button>
+        <div className="iw-status-pills" role="tablist" aria-label="Filter by Status">
+          {[
+            { value: 'ALL', label: 'All' },
+            { value: 'Active', label: 'Active' },
+            { value: 'Upcoming', label: 'Upcoming' },
+            { value: 'Completed', label: 'Completed' }
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === opt.value}
+              className={`iw-status-pill ${statusFilter === opt.value ? 'active' : ''}`}
+              onClick={() => setStatusFilter(opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Day-wise Navigation Tabs */}
