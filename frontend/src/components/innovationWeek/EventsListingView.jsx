@@ -234,15 +234,6 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
     <div>
       {/* Dark Glassmorphism Digital Countdown */}
       <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
-        <div className="iw-countdown-eyebrow">
-          <img
-            src="/innovation-week-2027-logo.png"
-            alt="Innovation Week 2027"
-            style={{ height: 15, width: 'auto', objectFit: 'contain' }}
-          />
-          <span>VIT-IST · Official Countdown</span>
-        </div>
-
         <h1 className="iw-hero-lockup">
           <span className="iw-hero-solid">Innovation Week</span>
           <span className="iw-hero-year">2027</span>

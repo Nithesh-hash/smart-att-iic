@@ -155,24 +155,8 @@
   color: #0f172a;
 }
 
-.iw-countdown-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid #dbe4f3;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #190059;
-  margin-bottom: 14px;
-}
-
 .iw-hero-lockup {
-  margin: 4px 0 8px;
+  margin: 0 0 8px;
   font-family: var(--iw-font-display);
   font-size: clamp(22px, 4.1vw, 50px);
   font-weight: 900;
