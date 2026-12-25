@@ -13,7 +13,7 @@ import {
 import { fetchPublicEvents } from '../../services/iw2027Service';
 
 function formatDayHeading(isoDate, dayNumber) {
-  if (!isoDate) return `DAY ${dayNumber || 1}`;
+  if (!isoDate) return 'THE EVENTS · OFFICIAL INNOVATION WEEK 2027 LINEUP';
   const dt = new Date(`${isoDate}T00:00:00`);
   if (isNaN(dt.getTime())) return `DAY ${dayNumber} – ${isoDate}`;
   const formatted = dt.toLocaleDateString('en-GB', {
@@ -25,10 +25,26 @@ function formatDayHeading(isoDate, dayNumber) {
 }
 
 function formatReadableDate(isoDate) {
-  if (!isoDate) return 'Date TBD';
+  if (!isoDate) return '15–19 Mar 2027 · Dates TBA';
   const dt = new Date(`${isoDate}T00:00:00`);
   if (isNaN(dt.getTime())) return isoDate;
   return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+const CATEGORY_META = {
+  'Competitions': { color: '#ff5b2e', bg: 'rgba(255, 91, 46, 0.1)', border: 'rgba(255, 91, 46, 0.28)' },
+  'Workshops': { color: '#6b4dff', bg: 'rgba(107, 77, 255, 0.1)', border: 'rgba(107, 77, 255, 0.28)' },
+  'Startups & ideas': { color: '#ff4fa3', bg: 'rgba(255, 79, 163, 0.1)', border: 'rgba(255, 79, 163, 0.28)' },
+  'Talks & showcases': { color: '#10b99a', bg: 'rgba(16, 185, 154, 0.1)', border: 'rgba(16, 185, 154, 0.28)' }
+};
+const OFFICIAL_CATEGORY_ORDER = ['Competitions', 'Workshops', 'Startups & ideas', 'Talks & showcases'];
+
+function getCategoryStyle(category) {
+  return CATEGORY_META[category] || {
+    color: '#190059',
+    bg: 'rgba(25, 0, 89, 0.08)',
+    border: 'rgba(25, 0, 89, 0.2)'
+  };
 }
 
 const DEFAULT_OPENING_CONFIG = {
@@ -74,6 +90,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDay, setSelectedDay] = useState('ALL');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedEvent, setSelectedEvent] = useState(null);
 
@@ -123,9 +140,27 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
     }));
   }, [events]);
 
+  const categoriesWithCounts = useMemo(() => {
+    const counts = new Map();
+    events.forEach((ev) => {
+      const cat = String(ev.category || 'Innovation Week').trim();
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    });
+    const ordered = OFFICIAL_CATEGORY_ORDER.filter((c) => counts.has(c));
+    for (const c of counts.keys()) {
+      if (!ordered.includes(c)) ordered.push(c);
+    }
+    return ordered.map((name) => ({
+      name,
+      count: counts.get(name) || 0,
+      ...getCategoryStyle(name)
+    }));
+  }, [events]);
+
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
       if (statusFilter !== 'ALL' && ev.status !== statusFilter) return false;
+      if (selectedCategory !== 'ALL' && String(ev.category || '').trim() !== selectedCategory) return false;
       if (selectedDay !== 'ALL') {
         const hasDay = ev.sessions?.some((s) => s.date === selectedDay) || ev.primaryDate === selectedDay;
         if (!hasDay) return false;
@@ -134,13 +169,15 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = ev.name?.toLowerCase().includes(q);
         const matchesDesc = ev.description?.toLowerCase().includes(q);
+        const matchesCat = ev.category?.toLowerCase().includes(q);
+        const matchesHighlights = Array.isArray(ev.highlights) && ev.highlights.some((h) => h.toLowerCase().includes(q));
         const matchesVenue = ev.primaryVenue?.toLowerCase().includes(q) ||
           ev.sessions?.some((s) => s.venue?.toLowerCase().includes(q));
-        if (!matchesName && !matchesDesc && !matchesVenue) return false;
+        if (!matchesName && !matchesDesc && !matchesCat && !matchesHighlights && !matchesVenue) return false;
       }
       return true;
     });
-  }, [events, statusFilter, selectedDay, searchQuery]);
+  }, [events, statusFilter, selectedCategory, selectedDay, searchQuery]);
 
   // Group events chronologically by scheduled session date (or primary date)
   const groupedByDay = useMemo(() => {
@@ -156,7 +193,9 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
       return { dateIso, dayNum, events: evs };
     }).filter((g) => g.events.length > 0);
 
-    const unscheduled = filteredEvents.filter((ev) => !ev.primaryDate && (!ev.sessions || ev.sessions.length === 0));
+    const unscheduled = filteredEvents.filter(
+      (ev) => !ev.primaryDate && (!ev.sessions || ev.sessions.length === 0 || ev.sessions.every((s) => !s.date))
+    );
     if (unscheduled.length > 0 && selectedDay === 'ALL') {
       groups.push({ dateIso: '', dayNum: groups.length + 1, events: unscheduled });
     }
@@ -238,6 +277,36 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
           })}
         </div>
       </section>
+
+      {/* Category Track Filter Tabs (matching innovation-week27.in) */}
+      {categoriesWithCounts.length > 0 && (
+        <div className="iw-cat-tabs" role="tablist" aria-label="Event Categories">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedCategory === 'ALL'}
+            className={`iw-cat-tab ${selectedCategory === 'ALL' ? 'active' : ''}`}
+            onClick={() => setSelectedCategory('ALL')}
+          >
+            <span>All Events</span>
+            <span className="iw-cat-count">{events.length}</span>
+          </button>
+          {categoriesWithCounts.map((cat) => (
+            <button
+              key={cat.name}
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === cat.name}
+              className={`iw-cat-tab ${selectedCategory === cat.name ? 'active' : ''}`}
+              onClick={() => setSelectedCategory(cat.name)}
+            >
+              <span className="iw-cat-dot" style={{ background: cat.color }} />
+              <span>{cat.name}</span>
+              <span className="iw-cat-count">{cat.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="iw-toolbar-card">
@@ -333,6 +402,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               {group.events.map((ev) => {
                 const daySessions = ev.sessions?.filter((s) => !group.dateIso || s.date === group.dateIso) || [];
                 const displaySession = daySessions[0] || ev.sessions?.[0] || {};
+                const catStyle = getCategoryStyle(ev.category);
                 const statusClass =
                   ev.status === 'Active'
                     ? 'iw-status-active'
@@ -341,17 +411,32 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                       : 'iw-status-upcoming';
 
                 return (
-                  <article key={`${group.dateIso}_${ev.id}`} className="iw-event-card">
+                  <article key={`${group.dateIso || 'tba'}_${ev.id}`} className="iw-event-card">
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-                        <span className={`iw-status-badge ${statusClass}`}>{ev.status}</span>
-                        {ev.posterUrl && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {ev.category && (
+                            <span
+                              className="iw-cat-pill"
+                              style={{ color: '#0f172a', background: catStyle.bg, borderColor: catStyle.border }}
+                            >
+                              <span className="iw-cat-dot" style={{ background: catStyle.color }} />
+                              {ev.category}
+                            </span>
+                          )}
+                          <span className={`iw-status-badge ${statusClass}`}>{ev.status}</span>
+                        </div>
+                        {ev.posterUrl ? (
                           <img
                             src={ev.posterUrl}
                             alt={ev.name}
                             style={{ height: 34, width: 34, borderRadius: 6, objectFit: 'cover', border: '1px solid #e2e8f0' }}
                           />
-                        )}
+                        ) : ev.order ? (
+                          <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>
+                            #{String(ev.order).padStart(2, '0')}
+                          </span>
+                        ) : null}
                       </div>
 
                       <h3 style={{ margin: '0 0 6px', fontSize: 16.5, fontWeight: 800, color: '#0f172a' }}>
@@ -365,7 +450,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                           color: '#475569',
                           lineHeight: 1.5,
                           display: '-webkit-box',
-                          WebkitLineClamp: 2,
+                          WebkitLineClamp: 3,
                           WebkitBoxOrient: 'vertical',
                           overflow: 'hidden'
                         }}>
@@ -382,14 +467,16 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                           <Clock size={14} color="#190059" />
                           <span>
                             {displaySession.startTime
-                              ? `${displaySession.startTime} – ${displaySession.endTime || ''}`
-                              : 'Schedule TBD'}
+                              ? (displaySession.endTime
+                                ? `${displaySession.startTime} – ${displaySession.endTime}`
+                                : displaySession.startTime)
+                              : 'Dates TBA'}
                             {ev.sessions?.length > 1 ? ` (${ev.sessions.length} sessions)` : ''}
                           </span>
                         </div>
                         <div className="iw-meta-line">
                           <MapPin size={14} color="#190059" />
-                          <span>{displaySession.venue || ev.primaryVenue || 'VIT Campus'}</span>
+                          <span>{displaySession.venue || ev.primaryVenue || 'VIT Vellore'}</span>
                         </div>
                       </div>
                     </div>
@@ -417,15 +504,30 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
           <div className="iw-modal-card" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
               <div>
-                <span className={`iw-status-badge ${
-                  selectedEvent.status === 'Active'
-                    ? 'iw-status-active'
-                    : selectedEvent.status === 'Completed'
-                      ? 'iw-status-completed'
-                      : 'iw-status-upcoming'
-                }`}>
-                  {selectedEvent.status}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {selectedEvent.category && (
+                    <span
+                      className="iw-cat-pill"
+                      style={{
+                        color: '#0f172a',
+                        background: getCategoryStyle(selectedEvent.category).bg,
+                        borderColor: getCategoryStyle(selectedEvent.category).border
+                      }}
+                    >
+                      <span className="iw-cat-dot" style={{ background: getCategoryStyle(selectedEvent.category).color }} />
+                      {selectedEvent.category}
+                    </span>
+                  )}
+                  <span className={`iw-status-badge ${
+                    selectedEvent.status === 'Active'
+                      ? 'iw-status-active'
+                      : selectedEvent.status === 'Completed'
+                        ? 'iw-status-completed'
+                        : 'iw-status-upcoming'
+                  }`}>
+                    {selectedEvent.status}
+                  </span>
+                </div>
                 <h2 style={{ margin: '8px 0 0', fontSize: 20, fontWeight: 800, color: '#190059' }}>
                   {selectedEvent.name}
                 </h2>
@@ -453,6 +555,14 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               <p style={{ fontSize: 13.5, color: '#334155', lineHeight: 1.6, marginBottom: 16 }}>
                 {selectedEvent.description}
               </p>
+            )}
+
+            {Array.isArray(selectedEvent.highlights) && selectedEvent.highlights.length > 0 && (
+              <ul style={{ margin: '0 0 16px', paddingLeft: 18, color: '#334155', fontSize: 13, lineHeight: 1.6 }}>
+                {selectedEvent.highlights.map((h, i) => (
+                  <li key={i}>{h}</li>
+                ))}
+              </ul>
             )}
 
             {selectedEvent.capacity && (
@@ -487,7 +597,9 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                   </div>
                   <div style={{ textAlign: 'right', color: '#334155' }}>
                     <div style={{ fontWeight: 600 }}>{formatReadableDate(s.date)}</div>
-                    <div style={{ fontSize: 12.5 }}>{s.startTime} – {s.endTime}</div>
+                    <div style={{ fontSize: 12.5 }}>
+                      {s.endTime ? `${s.startTime} – ${s.endTime}` : (s.startTime || 'Dates TBA')}
+                    </div>
                   </div>
                 </div>
               ))}

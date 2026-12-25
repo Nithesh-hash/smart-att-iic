@@ -10,9 +10,13 @@
 
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const { getDb } = require('../db/firebaseAdmin');
+const { getDb, isTestingMode } = require('../db/firebaseAdmin');
 const { requireAuth, requireAdmin } = require('../auth/middleware');
 const iw = require('../services/innovationWeekService');
+const {
+  seedOfficialIW2027Events,
+  ensureOfficialIW2027EventsSeeded
+} = require('../seed/officialIW2027Events');
 
 const router = express.Router();
 
@@ -103,8 +107,10 @@ async function requireCoordinatorAuth(req, res, next) {
 function toPublicEvent(ev) {
   return {
     id: ev.id,
+    order: ev.order || null,
     name: ev.name,
     description: ev.description || '',
+    highlights: Array.isArray(ev.highlights) ? ev.highlights : [],
     posterUrl: ev.posterUrl || '',
     category: ev.category || 'Innovation Week',
     status: ev.status || 'Upcoming',
@@ -158,6 +164,9 @@ function buildOpeningConfig(settingsData = {}) {
 router.get('/public/events', async (req, res) => {
   try {
     const db = getDb();
+    if (!isTestingMode()) {
+      await ensureOfficialIW2027EventsSeeded(db);
+    }
     const [evSnap, sessSnap, settingsSnap] = await Promise.all([
       db.collection(iw.COLLECTIONS.EVENTS).get(),
       db.collection(iw.COLLECTIONS.SESSIONS).get(),
@@ -507,6 +516,9 @@ router.post('/coordinator/events/:eventId/log-invalid', requireCoordinatorAuth, 
 router.get('/admin/overview', requireAuth, requireAdmin, async (req, res) => {
   try {
     const db = getDb();
+    if (!isTestingMode()) {
+      await ensureOfficialIW2027EventsSeeded(db);
+    }
     const [evSnap, sessSnap, coordSnap, attSnap, logSnap, jobSnap, settingsSnap] = await Promise.all([
       db.collection(iw.COLLECTIONS.EVENTS).get(),
       db.collection(iw.COLLECTIONS.SESSIONS).get(),
@@ -575,6 +587,20 @@ router.get('/admin/overview', requireAuth, requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('GET /admin/overview error:', err);
     return res.status(500).json({ error: 'Failed to load Innovation Week admin overview.' });
+  }
+});
+
+router.post('/admin/seed-official-events', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDb();
+    const result = await seedOfficialIW2027Events(db, {
+      force: Boolean(req.body?.force),
+      createdBy: req.user?.email || 'admin'
+    });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('POST /admin/seed-official-events error:', err);
+    return res.status(500).json({ error: 'Failed to sync official Innovation Week 2027 events.' });
   }
 });
 

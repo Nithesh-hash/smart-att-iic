@@ -26,6 +26,10 @@ function setDbForTesting(customDb) {
   testDbOverride = customDb;
 }
 
+function isTestingMode() {
+  return Boolean(testDbOverride);
+}
+
 function getDb() {
   if (testDbOverride) return testDbOverride;
 
@@ -64,5 +68,6 @@ function getDb() {
 module.exports = {
   admin,
   getDb,
-  setDbForTesting
+  setDbForTesting,
+  isTestingMode
 };

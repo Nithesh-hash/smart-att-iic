@@ -122,6 +122,11 @@ function attachDayNumbersAndGroupEvents(events = [], sessions = []) {
     const da = a.primaryDate || '9999-99-99';
     const db = b.primaryDate || '9999-99-99';
     if (da !== db) return da.localeCompare(db);
+    const oa = Number(a.order);
+    const ob = Number(b.order);
+    if (!a.primaryDate && !b.primaryDate && Number.isFinite(oa) && Number.isFinite(ob) && oa !== ob) {
+      return oa - ob;
+    }
     const ta = parseTimeToMinutes(a.primaryStartTime) ?? 0;
     const tb = parseTimeToMinutes(b.primaryStartTime) ?? 0;
     if (ta !== tb) return ta - tb;

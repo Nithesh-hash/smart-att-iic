@@ -23,6 +23,7 @@ const studentDirectoryRoutes = require('./routes/studentDirectoryRoutes');
 const exportRoutes = require('./routes/exportRoutes');
 const innovationWeekRoutes = require('./routes/innovationWeekRoutes');
 const { ensureAdminSeeded } = require('./seed/seedAdmin');
+const { ensureOfficialIW2027EventsSeeded } = require('./seed/officialIW2027Events');
 
 const app = express();
 
@@ -289,6 +290,11 @@ if (require.main === module && process.env.NODE_ENV !== 'production' && !process
   ensureAdminSeeded()
     .then((res) => console.log('Admin seed ready:', res.email))
     .catch((err) => console.warn('Admin seed deferred:', err.message));
+  ensureOfficialIW2027EventsSeeded()
+    .then((res) => {
+      if (!res.skipped) console.log('Official IW2027 events seeded:', res.createdCount);
+    })
+    .catch((err) => console.warn('Official IW2027 events seed deferred:', err.message));
   app.listen(PORT, () => {
     console.log(`Backend server running locally on http://localhost:${PORT}`);
   });

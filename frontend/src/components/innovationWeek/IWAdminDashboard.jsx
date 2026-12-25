@@ -636,7 +636,7 @@ export default function IWAdminDashboard() {
               <div key={grp.date || grp.dayNumber} className="iw-day-section">
                 <div className="iw-day-header">
                   <h3 className="iw-day-heading">
-                    DAY {grp.dayNumber} {grp.date ? `– ${grp.date}` : ''}
+                    {grp.date ? `DAY ${grp.dayNumber} – ${grp.date}` : 'Schedule TBA (Unscheduled Official Events)'}
                   </h3>
                   <span style={{ fontSize: 12.5, color: '#64748b', fontWeight: 600 }}>{grp.events.length} event(s)</span>
                 </div>
@@ -1166,7 +1166,21 @@ export default function IWAdminDashboard() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Category</label>
+                  <select
+                    className="iw-input"
+                    value={evForm.category}
+                    onChange={(e) => setEvForm((p) => ({ ...p, category: e.target.value }))}
+                  >
+                    <option value="Competitions">Competitions</option>
+                    <option value="Workshops">Workshops</option>
+                    <option value="Startups & ideas">Startups &amp; ideas</option>
+                    <option value="Talks & showcases">Talks &amp; showcases</option>
+                    <option value="Innovation Week 2027">Innovation Week 2027</option>
+                  </select>
+                </div>
                 <div>
                   <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Status</label>
                   <select
@@ -1256,7 +1270,7 @@ export default function IWAdminDashboard() {
                           ...p,
                           sessions: p.sessions.map((item, i) => (i === idx ? { ...item, date: e.target.value } : item))
                         }))}
-                        required
+                        required={!editingEventId}
                       />
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr auto', gap: 8, alignItems: 'center' }}>
@@ -1280,7 +1294,7 @@ export default function IWAdminDashboard() {
                           ...p,
                           sessions: p.sessions.map((item, i) => (i === idx ? { ...item, endTime: e.target.value } : item))
                         }))}
-                        required
+                        required={!editingEventId}
                       />
                       <input
                         type="text"
