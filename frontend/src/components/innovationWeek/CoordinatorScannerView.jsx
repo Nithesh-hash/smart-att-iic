@@ -237,7 +237,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               textAlign: 'center'
             }}
           >
-            Credentials are activated by the <strong style={{ color: '#334155' }}>Developer</strong> and <strong style={{ color: '#334155' }}>Admin</strong> of this system — approach them for activation.
+            Credentials are activated by the <strong style={{ color: '#334155' }}>Admin</strong> of this system — approach them for activation.
           </p>
         </div>
       </div>
