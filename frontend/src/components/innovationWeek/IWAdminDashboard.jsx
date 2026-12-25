@@ -1391,12 +1391,12 @@ export default function IWAdminDashboard() {
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                      Optional Initial Password (min 8 chars, not Reg No — leave blank to issue One-Time Activation Code)
+                      Optional Custom Password (leave blank to use Registration Number as password)
                     </label>
                     <input
                       type="password"
                       className="iw-input"
-                      placeholder="Leave blank to auto-generate one-time Activation Code"
+                      placeholder="Leave blank to use Registration Number (uppercase)"
                       value={coordForm.password}
                       onChange={(e) => setCoordForm((p) => ({ ...p, password: e.target.value }))}
                     />

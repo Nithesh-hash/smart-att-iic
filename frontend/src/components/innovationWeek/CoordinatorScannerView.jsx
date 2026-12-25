@@ -107,15 +107,10 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     setAuthError('');
     setIsSubmittingAuth(true);
     try {
-      const res = await loginCoordinator({
+      await loginCoordinator({
         email: email.trim().toLowerCase(),
-        password
+        password: password.trim()
       });
-      if (res.needsPasswordChange) {
-        setAuthError('Your credentials have not been activated yet. Credentials are activated by the Developer and Admin of this system — please approach them.');
-        setIsSubmittingAuth(false);
-        return;
-      }
       await loadCoordinatorSession(preselectedEventId);
     } catch (err) {
       setAuthError(err?.message || 'Coordinator authentication failed.');
@@ -202,22 +197,24 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Student Email</label>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Mail ID (Username)</label>
               <input
                 type="email"
                 className="iw-input"
                 placeholder="name.year@vitstudent.ac.in"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Coordinator Password</label>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Register Number (Password)</label>
               <input
                 type="password"
                 className="iw-input"
-                placeholder="Enter your coordinator password"
+                placeholder="Enter your registration number (e.g. 24MIS0320)"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required

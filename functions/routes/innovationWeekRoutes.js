@@ -309,27 +309,40 @@ router.post('/coordinator/login', async (req, res) => {
     if (regNoInput && regNoInput !== iw.normalizeRegNo(coord.regNo)) {
       return res.status(401).json({ error: 'Registration number does not match this coordinator account.' });
     }
-    if (iw.normalizeRegNo(password) === iw.normalizeRegNo(coord.regNo)) {
-      return res.status(401).json({ error: 'Registration number alone cannot be used as your password. Use your coordinator password or activation code.' });
-    }
 
     let authenticated = false;
-    let needsPasswordChange = false;
+    const normalizedPasswordAsReg = iw.normalizeRegNo(password);
     if (coord.passwordHash) {
       authenticated = await iw.verifyPassword(password, coord.passwordHash);
+      if (!authenticated && normalizedPasswordAsReg && normalizedPasswordAsReg !== password) {
+        authenticated = await iw.verifyPassword(normalizedPasswordAsReg, coord.passwordHash);
+      }
+    } else if (coord.regNo && normalizedPasswordAsReg === iw.normalizeRegNo(coord.regNo)) {
+      authenticated = true;
+      const upgradedHash = await iw.hashPassword(normalizedPasswordAsReg);
+      await db.collection(iw.COLLECTIONS.COORDINATORS).doc(coord.id).set(
+        {
+          ...coord,
+          passwordHash: upgradedHash,
+          activationCodeHash: null,
+          mustActivate: false,
+          activatedAt: coord.activatedAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
     } else if (coord.activationCodeHash) {
       authenticated = await iw.verifyPassword(password, coord.activationCodeHash);
-      needsPasswordChange = authenticated;
     }
 
     if (!authenticated) {
-      return res.status(401).json({ error: 'Invalid coordinator credentials.' });
+      return res.status(401).json({ error: 'Invalid coordinator email or registration number.' });
     }
 
     issueCoordCookie(res, coord);
     return res.json({
       success: true,
-      needsPasswordChange,
+      needsPasswordChange: false,
       coordinator: iw.sanitizeCoordinator(coord)
     });
   } catch (err) {
@@ -827,13 +840,8 @@ router.post('/admin/coordinators', requireAuth, requireAdmin, async (req, res) =
     if (!iw.isValidVitRegNo(regNo)) {
       return res.status(400).json({ error: 'Please provide a valid 9-character VIT registration number.' });
     }
-    if (customPassword) {
-      if (customPassword.length < 8) {
-        return res.status(400).json({ error: 'Coordinator credential/password must be at least 8 characters long.' });
-      }
-      if (iw.normalizeRegNo(customPassword) === regNo) {
-        return res.status(400).json({ error: 'Coordinator password cannot be the registration number alone.' });
-      }
+    if (customPassword && customPassword.length < 6) {
+      return res.status(400).json({ error: 'Coordinator password must be at least 6 characters long.' });
     }
 
     const db = getDb();
@@ -849,19 +857,16 @@ router.post('/admin/coordinators', requireAuth, requireAdmin, async (req, res) =
     }
 
     const now = new Date().toISOString();
-    let issuedActivationCode = null;
+    const issuedActivationCode = null;
     let passwordHash = existingById.exists ? existingById.data().passwordHash || null : null;
-    let activationCodeHash = existingById.exists ? existingById.data().activationCodeHash || null : null;
-    let mustActivate = existingById.exists ? Boolean(existingById.data().mustActivate) : true;
+    let activationCodeHash = null;
+    let mustActivate = false;
 
     if (customPassword) {
-      passwordHash = await iw.hashPassword(customPassword);
-      activationCodeHash = null;
-      mustActivate = false;
+      const normalizedCustom = iw.normalizeRegNo(customPassword);
+      passwordHash = await iw.hashPassword(normalizedCustom === regNo ? regNo : customPassword);
     } else if (!passwordHash) {
-      issuedActivationCode = iw.generateActivationCode();
-      activationCodeHash = await iw.hashPassword(issuedActivationCode);
-      mustActivate = true;
+      passwordHash = await iw.hashPassword(regNo);
     }
 
     const prevEvents = existingById.exists && Array.isArray(existingById.data().assignedEventIds)
