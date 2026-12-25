@@ -3,6 +3,28 @@
    Restrained institutional palette (#190059 navy, slate neutrals, #1d4ed8 accent)
    ========================================================================== */
 
+@font-face {
+  font-family: 'DSEG7-Classic';
+  src:
+    url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff2') format('woff2'),
+    url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff') format('woff'),
+    url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DSEG7-Classic';
+  src:
+    url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'),
+    url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff') format('woff'),
+    url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 .iw-shell {
   min-height: 100vh;
   background: #f8fafc;
@@ -209,9 +231,10 @@
 }
 
 .iw-glass-digit {
-  font-family: 'Space Grotesk', 'Manrope', sans-serif;
-  font-size: clamp(32px, 4.6vw, 54px);
-  font-weight: 300;
+  font-family: 'DSEG7-Classic', 'Space Grotesk', monospace;
+  font-size: clamp(28px, 4.1vw, 46px);
+  font-weight: 700;
+  font-style: normal;
   line-height: 1;
   color: #190059;
   font-variant-numeric: tabular-nums;
