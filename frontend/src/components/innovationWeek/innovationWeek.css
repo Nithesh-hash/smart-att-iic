@@ -231,6 +231,11 @@
 }
 
 .iw-glass-digit {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: 'DSEG7-Classic', 'Space Grotesk', monospace;
   font-size: clamp(28px, 4.1vw, 46px);
   font-weight: 700;
@@ -239,17 +244,44 @@
   color: #190059;
   font-variant-numeric: tabular-nums;
   user-select: none;
-  animation: iw-digit-tick 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
 }
 
-@keyframes iw-digit-tick {
+.iw-digit-fall-in {
+  animation: iw-digit-fall-in 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.iw-digit-fall-out {
+  animation: iw-digit-fall-out 380ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes iw-digit-fall-in {
   0% {
-    opacity: 0.35;
-    transform: translateY(-4px);
+    opacity: 0;
+    transform: translateY(-115%);
   }
   100% {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes iw-digit-fall-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(115%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iw-digit-fall-in,
+  .iw-digit-fall-out {
+    animation-duration: 1ms;
   }
 }
 

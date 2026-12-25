@@ -81,6 +81,33 @@ function computeRemainingTime(isoTarget) {
   };
 }
 
+function CountdownDigitCard({ digit }) {
+  const [pair, setPair] = useState({ curr: digit, prev: null, tick: 0 });
+  if (digit !== pair.curr) {
+    setPair({ curr: digit, prev: pair.curr, tick: pair.tick + 1 });
+  }
+
+  return (
+    <div className="iw-glass-card">
+      {pair.prev !== null && (
+        <span
+          key={`out-${pair.tick}`}
+          className="iw-glass-digit iw-digit-fall-out"
+          aria-hidden="true"
+        >
+          {pair.prev}
+        </span>
+      )}
+      <span
+        key={`in-${pair.tick}`}
+        className={`iw-glass-digit ${pair.tick > 0 ? 'iw-digit-fall-in' : ''}`}
+      >
+        {pair.curr}
+      </span>
+    </div>
+  );
+}
+
 export default function EventsListingView({ onCoordinatorLoginClick }) {
   const [events, setEvents] = useState([]);
   const [dates, setDates] = useState([]);
@@ -223,11 +250,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
             <div key={grp.key} className="iw-countdown-group">
               <div className="iw-digit-pair">
                 {grp.digits.map((ch, idx) => (
-                  <div key={`${grp.key}-${idx}`} className="iw-glass-card">
-                    <span key={`${grp.key}-${idx}-${ch}`} className="iw-glass-digit">
-                      {ch}
-                    </span>
-                  </div>
+                  <CountdownDigitCard key={`${grp.key}-${idx}`} digit={ch} />
                 ))}
               </div>
               <span className="iw-countdown-label">{grp.label}</span>
