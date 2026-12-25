@@ -9,14 +9,12 @@ import {
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
-  ArrowLeft,
-  UserCheck
+  ArrowLeft
 } from 'lucide-react';
 import MobileIDScanner from '../scanner/MobileIDScanner';
 import {
   fetchCoordinatorProfile,
   loginCoordinator,
-  activateCoordinatorAccount,
   logoutCoordinator,
   verifyCoordinatorEventAccess,
   submitCoordinatorScan,
@@ -29,12 +27,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [isInitializing, setIsInitializing] = useState(true);
 
   // Auth form state
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'activate'
   const [email, setEmail] = useState('');
-  const [regNo, setRegNo] = useState('');
   const [password, setPassword] = useState('');
-  const [activationCode, setActivationCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
 
@@ -118,34 +112,13 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         password
       });
       if (res.needsPasswordChange) {
-        setAuthMode('activate');
-        setActivationCode(password);
-        setAuthError('Initial activation code verified. Please complete activation by entering your Register Number and setting a personal password.');
+        setAuthError('Your credentials have not been activated yet. Credentials are activated by the Developer and Admin of this system — please approach them.');
         setIsSubmittingAuth(false);
         return;
       }
       await loadCoordinatorSession(preselectedEventId);
     } catch (err) {
       setAuthError(err?.message || 'Coordinator authentication failed.');
-    } finally {
-      setIsSubmittingAuth(false);
-    }
-  };
-
-  const handleActivate = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    setIsSubmittingAuth(true);
-    try {
-      await activateCoordinatorAccount({
-        email: email.trim().toLowerCase(),
-        regNo: regNo.trim().toUpperCase(),
-        activationCode: activationCode.trim(),
-        newPassword
-      });
-      await loadCoordinatorSession(preselectedEventId);
-    } catch (err) {
-      setAuthError(err?.message || 'Account activation failed.');
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -202,12 +175,12 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     );
   }
 
-  // Unauthenticated -> Coordinator Login / Activation Gate
+  // Unauthenticated -> Coordinator Sign-In Gate
   if (!coordinator) {
     return (
       <div style={{ maxWidth: 440, margin: '20px auto' }}>
         <div className="iw-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
             <div style={{ width: 40, height: 40, borderRadius: 9, background: '#f5f3ff', color: '#190059', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <ShieldCheck size={22} />
             </div>
@@ -221,112 +194,54 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-            <button
-              type="button"
-              className={`iw-day-tab ${authMode === 'login' ? 'active' : ''}`}
-              style={{ flex: 1 }}
-              onClick={() => { setAuthMode('login'); setAuthError(''); }}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              className={`iw-day-tab ${authMode === 'activate' ? 'active' : ''}`}
-              style={{ flex: 1 }}
-              onClick={() => { setAuthMode('activate'); setAuthError(''); }}
-            >
-              Activate Credential
-            </button>
-          </div>
-
           {authError && (
             <div style={{ padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 7, color: '#991b1b', fontSize: 13, marginBottom: 14 }}>
               {authError}
             </div>
           )}
 
-          {authMode === 'login' ? (
-            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Student Email</label>
-                <input
-                  type="email"
-                  className="iw-input"
-                  placeholder="name.year@vitstudent.ac.in"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Coordinator Password</label>
-                <input
-                  type="password"
-                  className="iw-input"
-                  placeholder="Enter your coordinator password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth}>
-                <KeyRound size={15} />
-                <span>{isSubmittingAuth ? 'Verifying...' : 'Sign In to Scanner'}</span>
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleActivate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Assigned VIT Email</label>
-                <input
-                  type="email"
-                  className="iw-input"
-                  placeholder="coordinator@vitstudent.ac.in"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Registration Number</label>
-                <input
-                  type="text"
-                  className="iw-input"
-                  placeholder="e.g. 24MIS0320"
-                  value={regNo}
-                  onChange={(e) => setRegNo(e.target.value.toUpperCase())}
-                  required
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Admin Activation Code</label>
-                <input
-                  type="text"
-                  className="iw-input"
-                  placeholder="e.g. IW27-XXXXXX"
-                  value={activationCode}
-                  onChange={(e) => setActivationCode(e.target.value.trim())}
-                  required
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Set Personal Password (min 8 chars, not Reg No)</label>
-                <input
-                  type="password"
-                  className="iw-input"
-                  placeholder="Minimum 8 characters"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth}>
-                <UserCheck size={15} />
-                <span>{isSubmittingAuth ? 'Activating...' : 'Activate & Open Scanner'}</span>
-              </button>
-            </form>
-          )}
+          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Student Email</label>
+              <input
+                type="email"
+                className="iw-input"
+                placeholder="name.year@vitstudent.ac.in"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Coordinator Password</label>
+              <input
+                type="password"
+                className="iw-input"
+                placeholder="Enter your coordinator password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+            <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth}>
+              <KeyRound size={15} />
+              <span>{isSubmittingAuth ? 'Verifying...' : 'Sign In to Scanner'}</span>
+            </button>
+          </form>
+
+          <p
+            style={{
+              margin: '16px 0 0',
+              paddingTop: 12,
+              borderTop: '1px solid #e2e8f0',
+              fontSize: 12.5,
+              lineHeight: 1.5,
+              color: '#64748b',
+              textAlign: 'center'
+            }}
+          >
+            Credentials are activated by the <strong style={{ color: '#334155' }}>Developer</strong> and <strong style={{ color: '#334155' }}>Admin</strong> of this system — approach them for activation.
+          </p>
         </div>
       </div>
     );
