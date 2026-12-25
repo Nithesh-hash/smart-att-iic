@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, QrCode, Shield, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import EventsListingView from './innovationWeek/EventsListingView';
 import CoordinatorScannerView from './innovationWeek/CoordinatorScannerView';
 import IWAdminDashboard from './innovationWeek/IWAdminDashboard';
@@ -38,30 +38,16 @@ export default function InnovationWeek2027({ onBackToLogin }) {
           </div>
 
           <nav className="iw-nav-pills" aria-label="Innovation Week Navigation">
-            <button
-              type="button"
-              className={`iw-nav-btn ${activeSection === SECTIONS.EVENTS ? 'iw-nav-active' : ''}`}
-              onClick={() => setActiveSection(SECTIONS.EVENTS)}
-            >
-              <Calendar size={15} />
-              <span>Events Listing</span>
-            </button>
-            <button
-              type="button"
-              className={`iw-nav-btn ${activeSection === SECTIONS.SCANNER ? 'iw-nav-active' : ''}`}
-              onClick={() => setActiveSection(SECTIONS.SCANNER)}
-            >
-              <QrCode size={15} />
-              <span>Coordinator Scanner</span>
-            </button>
-            <button
-              type="button"
-              className={`iw-nav-btn ${activeSection === SECTIONS.ADMIN ? 'iw-nav-active' : ''}`}
-              onClick={() => setActiveSection(SECTIONS.ADMIN)}
-            >
-              <Shield size={15} />
-              <span>Admin Dashboard</span>
-            </button>
+            {activeSection !== SECTIONS.EVENTS && (
+              <button
+                type="button"
+                className="iw-nav-btn iw-nav-btn-ghost"
+                onClick={() => setActiveSection(SECTIONS.EVENTS)}
+              >
+                <ArrowLeft size={15} />
+                <span>Back to Events</span>
+              </button>
+            )}
             <button
               type="button"
               className="iw-nav-btn iw-nav-btn-ghost"
