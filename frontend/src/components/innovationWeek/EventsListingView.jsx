@@ -92,8 +92,6 @@ const FIVE_DAY_MILESTONES = [
     accent: '#ff6b42',
     dayLabel: 'DAY ONE',
     badge: 'DAY ONE · MON 15TH MAR',
-    headline: 'One flagship event, every day.',
-    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
     footnote: 'Day one is Monday, 15th March. One flagship event kicks off the week — full lineup coming soon.'
   },
   {
@@ -105,8 +103,6 @@ const FIVE_DAY_MILESTONES = [
     accent: '#fbbf24',
     dayLabel: 'DAY TWO',
     badge: 'DAY TWO · TUE 16TH MAR',
-    headline: 'One flagship event, every day.',
-    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
     footnote: 'Day two is Tuesday, 16th March. A fresh flagship event takes the stage — full lineup coming soon.'
   },
   {
@@ -118,8 +114,6 @@ const FIVE_DAY_MILESTONES = [
     accent: '#356BEB',
     dayLabel: 'DAY THREE',
     badge: 'DAY THREE · WED 17TH MAR',
-    headline: 'One flagship event, every day.',
-    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
     footnote: 'Day three is Wednesday, 17th March. Midweek brings the next flagship event — full lineup coming soon.'
   },
   {
@@ -131,8 +125,6 @@ const FIVE_DAY_MILESTONES = [
     accent: '#a78bfa',
     dayLabel: 'DAY FOUR',
     badge: 'DAY FOUR · THU 18TH MAR',
-    headline: 'One flagship event, every day.',
-    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
     footnote: 'Day four is Thursday, 18th March. Another flagship event anchors the day — full lineup coming soon.'
   },
   {
@@ -144,8 +136,6 @@ const FIVE_DAY_MILESTONES = [
     accent: '#2dd4bf',
     dayLabel: 'DAY FIVE',
     badge: 'DAY FIVE · FRI 19TH MAR',
-    headline: 'One flagship event, every day.',
-    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
     footnote: 'Day five is Friday, 19th March. The final flagship event closes the week — full lineup coming soon.'
   }
 ];
@@ -452,11 +442,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                   </div>
                 </div>
 
-                <div className="iw-ed-flagship-card">
-                  <h3 className="iw-ed-flagship-title">{activeDayItem.headline}</h3>
-                  <p className="iw-ed-flagship-subtext">{activeDayItem.subtext}</p>
-                  <p className="iw-ed-flagship-footnote">{activeDayItem.footnote}</p>
-                </div>
+                <p className="iw-ed-flagship-footnote">{activeDayItem.footnote}</p>
               </div>
             )}
           </section>

@@ -941,40 +941,12 @@
   color: #94a3b8;
 }
 
-.iw-ed-flagship-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 6px 0 4px;
-}
-
-.iw-ed-flagship-title {
-  margin: 0;
-  font-family: var(--iw-font-display, 'Unbounded', 'Space Grotesk', sans-serif);
-  font-size: clamp(20px, 2.4vw, 28px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  line-height: 1.18;
-}
-
-.iw-ed-flagship-subtext {
+.iw-ed-flagship-footnote {
   margin: 0;
   font-family: 'Space Grotesk', sans-serif;
   font-size: 14.5px;
   font-weight: 500;
-  color: #cbd5e1;
-  line-height: 1.5;
-}
-
-.iw-ed-flagship-footnote {
-  margin: 4px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: #94a3b8;
+  color: #e2e8f0;
   line-height: 1.5;
 }
 
