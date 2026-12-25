@@ -11,6 +11,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { fetchPublicEvents } from '../../services/iw2027Service';
+import KineticTypographyBand from './KineticTypographyBand';
 
 function formatDayHeading(isoDate, dayNumber) {
   if (!isoDate) return 'THE EVENTS · OFFICIAL INNOVATION WEEK 2027 LINEUP';
@@ -269,75 +270,81 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
 
   return (
     <div>
-      {/* Dark Glassmorphism Digital Countdown */}
-      <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
-        <h1 className="iw-hero-lockup">
-          <span className="iw-hero-solid">Innovation Week</span>
-          <span className="iw-hero-year">2027</span>
-        </h1>
-        <p className="iw-countdown-subtitle">begins in</p>
+      {/* Full-bleed Kinetic Typography Stage Framing Hero Countdown & 5-Day Timeline */}
+      <div className="iw-kinetic-hero-zone">
+        <KineticTypographyBand variant="backdrop" />
+        <div className="iw-kinetic-hero-inner">
+          {/* Frosted Glassmorphism Digital Countdown */}
+          <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
+            <h1 className="iw-hero-lockup">
+              <span className="iw-hero-solid">Innovation Week</span>
+              <span className="iw-hero-year">2027</span>
+            </h1>
+            <p className="iw-countdown-subtitle">begins in</p>
 
-        <div className="iw-countdown-grid">
-          {countdown.groups.map((grp) => (
-            <div key={grp.key} className="iw-countdown-group">
-              <div className="iw-digit-pair">
-                {grp.digits.map((ch, idx) => (
-                  <CountdownDigitCard key={`${grp.key}-${idx}`} digit={ch} />
-                ))}
-              </div>
-              <span className="iw-countdown-label">{grp.label}</span>
+            <div className="iw-countdown-grid">
+              {countdown.groups.map((grp) => (
+                <div key={grp.key} className="iw-countdown-group">
+                  <div className="iw-digit-pair">
+                    {grp.digits.map((ch, idx) => (
+                      <CountdownDigitCard key={`${grp.key}-${idx}`} digit={ch} />
+                    ))}
+                  </div>
+                  <span className="iw-countdown-label">{grp.label}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
 
-        {countdown.diff === 0 && (
-          <div className="iw-countdown-meta">
-            Inauguration Underway · Innovation Week 2027 is Live
-          </div>
-        )}
-      </section>
+            {countdown.diff === 0 && (
+              <div className="iw-countdown-meta">
+                Inauguration Underway · Innovation Week 2027 is Live
+              </div>
+            )}
+          </section>
 
-      {/* Five-Day Event Timeline Below Countdown */}
-      <section className="iw-timeline-card" aria-label="Five-Day Event Timeline">
-        <div className="iw-timeline-header">
-          <h2 className="iw-timeline-title">
-            Innovation Week: 15<sup className="iw-sup">TH</sup> to 19<sup className="iw-sup">TH</sup> March 2027
-          </h2>
-          {selectedDay !== 'ALL' && (
-            <button
-              type="button"
-              className="iw-btn-secondary"
-              style={{ padding: '4px 10px', fontSize: 12 }}
-              onClick={() => setSelectedDay('ALL')}
-            >
-              Show All 5 Days
-            </button>
-          )}
+          {/* Five-Day Event Timeline Below Countdown */}
+          <section className="iw-timeline-card" aria-label="Five-Day Event Timeline">
+            <div className="iw-timeline-header">
+              <h2 className="iw-timeline-title">
+                Innovation Week: 15<sup className="iw-sup">TH</sup> to 19<sup className="iw-sup">TH</sup> March 2027
+              </h2>
+              {selectedDay !== 'ALL' && (
+                <button
+                  type="button"
+                  className="iw-btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => setSelectedDay('ALL')}
+                >
+                  Show All 5 Days
+                </button>
+              )}
+            </div>
+            <div className="iw-timeline-track">
+              {fiveDaySchedule.map((item) => {
+                const isSelected = selectedDay === item.date;
+                return (
+                  <button
+                    key={item.date}
+                    type="button"
+                    className={`iw-timeline-step ${isSelected ? 'active' : ''}`}
+                    onClick={() => setSelectedDay(isSelected ? 'ALL' : item.date)}
+                  >
+                    <div className="iw-timeline-weekday-row">
+                      <span className="iw-timeline-daytag">Day {item.day} · {item.weekday}</span>
+                    </div>
+                    <div className="iw-timeline-daynum">
+                      {item.dayNum}<sup className="iw-timeline-sup">{item.suffix}</sup>
+                    </div>
+                    <span className="iw-timeline-count">
+                      {item.eventCount} {item.eventCount === 1 ? 'Event' : 'Events'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </div>
-        <div className="iw-timeline-track">
-          {fiveDaySchedule.map((item) => {
-            const isSelected = selectedDay === item.date;
-            return (
-              <button
-                key={item.date}
-                type="button"
-                className={`iw-timeline-step ${isSelected ? 'active' : ''}`}
-                onClick={() => setSelectedDay(isSelected ? 'ALL' : item.date)}
-              >
-                <div className="iw-timeline-weekday-row">
-                  <span className="iw-timeline-daytag">Day {item.day} · {item.weekday}</span>
-                </div>
-                <div className="iw-timeline-daynum">
-                  {item.dayNum}<sup className="iw-timeline-sup">{item.suffix}</sup>
-                </div>
-                <span className="iw-timeline-count">
-                  {item.eventCount} {item.eventCount === 1 ? 'Event' : 'Events'}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      </div>
 
       {/* Continuous Left-to-Right 24-Event Marquee (Space Grotesk 600) */}
       <section className="iw-marquee" aria-label="Innovation Week 2027 Official Events Marquee">
@@ -360,6 +367,11 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
           </div>
         </div>
       </section>
+
+      {/* Editorial Kinetic Transition Band between Showcase & Category Listing */}
+      <div className="iw-kinetic-interlude-wrap" aria-hidden="true">
+        <KineticTypographyBand variant="interlude" />
+      </div>
 
       {/* Category Track Filter Tabs */}
       {categoriesWithCounts.length > 0 && (

@@ -43,6 +43,24 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-ext-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D1, U+02D7-02FF, U+2000-206F;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 .iw-shell {
   --iw-font-display: 'Unbounded', 'Manrope', sans-serif;
   --iw-font-body: 'Bricolage Grotesque', 'Manrope', sans-serif;
@@ -50,6 +68,7 @@
   min-height: 100vh;
   background: #f8fafc;
   color: #0f172a;
+  overflow-x: clip;
 }
 
 .iw-topbar {
@@ -1065,4 +1084,247 @@
   background: #190059;
   border-color: #190059;
   color: #ffffff;
+}
+
+/* ==========================================================================
+   KINETIC TYPOGRAPHY MOTION-DESIGN BACKDROPS & EDITORIAL INTERLUDES
+   ========================================================================== */
+
+.iw-kinetic-hero-zone {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: -24px;
+  margin-bottom: 18px;
+  padding: 34px 20px 30px;
+  background: #0a0c14;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.iw-kinetic-hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.iw-kinetic-hero-zone .iw-timeline-card {
+  margin-bottom: 0;
+}
+
+.iw-kinetic-interlude-wrap {
+  position: relative;
+  height: 112px;
+  border-radius: 16px;
+  background: #0a0c14;
+  overflow: hidden;
+  margin-bottom: 22px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
+}
+
+.iw-kinetic-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+
+.iw-kinetic-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.iw-kinetic-glow-blue {
+  width: 340px;
+  height: 340px;
+  top: -80px;
+  left: 8%;
+  background: #356beb;
+}
+
+.iw-kinetic-glow-violet {
+  width: 320px;
+  height: 320px;
+  bottom: -90px;
+  left: 44%;
+  background: #7c3aed;
+  opacity: 0.2;
+}
+
+.iw-kinetic-glow-teal {
+  width: 300px;
+  height: 300px;
+  top: -50px;
+  right: 8%;
+  background: #14b8a6;
+  opacity: 0.18;
+}
+
+.iw-kinetic-shape {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  will-change: transform;
+}
+
+.iw-kinetic-shape-ring {
+  width: 140px;
+  height: 140px;
+  border-radius: 9999px;
+  border-color: rgba(53, 107, 235, 0.26);
+  top: 12%;
+  right: 6%;
+  animation: iw-shape-drift 18s ease-in-out infinite alternate;
+}
+
+.iw-kinetic-shape-diamond {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  border-color: rgba(139, 92, 246, 0.26);
+  bottom: 14%;
+  left: 4%;
+  transform: rotate(28deg);
+  animation: iw-shape-drift 22s ease-in-out infinite alternate-reverse;
+}
+
+.iw-kinetic-shape-prism {
+  width: 64px;
+  height: 64px;
+  border-radius: 9999px;
+  border-color: rgba(20, 184, 166, 0.24);
+  top: 46%;
+  left: 22%;
+  animation: iw-shape-drift 15s ease-in-out infinite alternate;
+}
+
+@keyframes iw-shape-drift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(16px, -14px, 0) rotate(16deg);
+  }
+}
+
+.iw-kinetic-rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  height: 100%;
+  width: 100%;
+  gap: 4px;
+}
+
+.iw-kinetic-row-tilt {
+  width: 120%;
+  margin-left: -10%;
+  transform: rotate(var(--row-tilt, 0deg));
+  overflow: hidden;
+}
+
+.iw-kinetic-row-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: iw-kinetic-ltr var(--row-duration, 48s) linear infinite;
+}
+
+.iw-kinetic-seq {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.iw-kinetic-phrase {
+  display: inline-block;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-right: 0.48em;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+}
+
+.iw-kinetic-size-md {
+  font-size: clamp(36px, 4.6vw, 68px);
+}
+
+.iw-kinetic-size-lg {
+  font-size: clamp(46px, 6.2vw, 94px);
+}
+
+.iw-kinetic-size-xl {
+  font-size: clamp(56px, 7.6vw, 118px);
+}
+
+.iw-kinetic-solid.iw-kinetic-tone-light {
+  color: rgba(248, 250, 252, 0.085);
+}
+
+.iw-kinetic-solid.iw-kinetic-tone-muted {
+  color: rgba(148, 163, 184, 0.08);
+}
+
+.iw-kinetic-solid.iw-kinetic-tone-blue {
+  color: rgba(53, 107, 235, 0.14);
+}
+
+.iw-kinetic-solid.iw-kinetic-tone-teal {
+  color: rgba(20, 184, 166, 0.09);
+}
+
+.iw-kinetic-outline {
+  color: transparent;
+}
+
+.iw-kinetic-outline.iw-kinetic-tone-light {
+  -webkit-text-stroke: 1.4px rgba(248, 250, 252, 0.15);
+}
+
+.iw-kinetic-outline.iw-kinetic-tone-blue {
+  -webkit-text-stroke: 1.4px rgba(96, 165, 250, 0.22);
+}
+
+.iw-kinetic-outline.iw-kinetic-tone-violet {
+  -webkit-text-stroke: 1.4px rgba(167, 139, 250, 0.2);
+}
+
+@keyframes iw-kinetic-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+@media (max-width: 760px) {
+  .iw-kinetic-hero-zone {
+    padding: 22px 14px 20px;
+  }
+  .iw-kinetic-interlude-wrap {
+    height: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iw-kinetic-row-track,
+  .iw-kinetic-shape {
+    animation: none;
+    transform: none;
+  }
 }
