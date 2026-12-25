@@ -128,12 +128,40 @@ function toPublicEvent(ev) {
   };
 }
 
+function buildOpeningConfig(settingsData = {}) {
+  const openingDate = String(settingsData?.openingDate || '2027-03-15').trim();
+  const openingTime = String(settingsData?.openingTime || '09:00').trim();
+  // Normalize HH:MM (24h) for exact Asia/Kolkata (+05:30) timestamp
+  let hh = 9;
+  let mm = 0;
+  const m24 = openingTime.match(/^(\d{1,2}):(\d{2})$/);
+  const m12 = openingTime.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i);
+  if (m24) {
+    hh = Math.min(23, Math.max(0, parseInt(m24[1], 10)));
+    mm = Math.min(59, Math.max(0, parseInt(m24[2], 10)));
+  } else if (m12) {
+    hh = parseInt(m12[1], 10);
+    mm = m12[2] ? parseInt(m12[2], 10) : 0;
+    const mod = m12[3].toUpperCase();
+    if (mod === 'PM' && hh < 12) hh += 12;
+    if (mod === 'AM' && hh === 12) hh = 0;
+  }
+  const time24 = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  return {
+    openingDate,
+    openingTime: time24,
+    timeZone: 'Asia/Kolkata',
+    isoTarget: `${openingDate}T${time24}:00+05:30`
+  };
+}
+
 router.get('/public/events', async (req, res) => {
   try {
     const db = getDb();
-    const [evSnap, sessSnap] = await Promise.all([
+    const [evSnap, sessSnap, settingsSnap] = await Promise.all([
       db.collection(iw.COLLECTIONS.EVENTS).get(),
-      db.collection(iw.COLLECTIONS.SESSIONS).get()
+      db.collection(iw.COLLECTIONS.SESSIONS).get(),
+      db.collection(iw.COLLECTIONS.SETTINGS).doc('global').get()
     ]);
 
     const publishedEvents = evSnap.docs
@@ -144,7 +172,8 @@ router.get('/public/events', async (req, res) => {
     const { events, dates } = iw.attachDayNumbersAndGroupEvents(publishedEvents, sessions);
     return res.json({
       events: events.map(toPublicEvent),
-      dates
+      dates,
+      openingConfig: buildOpeningConfig(settingsSnap.exists ? settingsSnap.data() : {})
     });
   } catch (err) {
     console.error('GET /public/events error:', err);
@@ -736,10 +765,14 @@ router.patch('/admin/settings', requireAuth, requireAdmin, async (req, res) => {
     const db = getDb();
     const ref = db.collection(iw.COLLECTIONS.SETTINGS).doc('global');
     const snap = await ref.get();
-    const prev = snap.exists ? snap.data() : { allowGlobalOverride: false, windowBufferMinutes: 15 };
+    const prev = snap.exists
+      ? snap.data()
+      : { allowGlobalOverride: false, windowBufferMinutes: 15, openingDate: '2027-03-15', openingTime: '09:00' };
     const next = {
       allowGlobalOverride: req.body?.allowGlobalOverride !== undefined ? Boolean(req.body.allowGlobalOverride) : prev.allowGlobalOverride,
       windowBufferMinutes: req.body?.windowBufferMinutes !== undefined ? Math.max(0, Number(req.body.windowBufferMinutes) || 0) : prev.windowBufferMinutes,
+      openingDate: req.body?.openingDate !== undefined ? String(req.body.openingDate).trim() : (prev.openingDate || '2027-03-15'),
+      openingTime: req.body?.openingTime !== undefined ? String(req.body.openingTime).trim() : (prev.openingTime || '09:00'),
       updatedBy: req.user.email,
       updatedAt: new Date().toISOString()
     };

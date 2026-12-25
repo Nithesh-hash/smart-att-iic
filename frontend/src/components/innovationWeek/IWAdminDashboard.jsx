@@ -532,7 +532,17 @@ export default function IWAdminDashboard() {
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#334155' }}>
+            <span>Opening (IST):</span>
+            <input
+              type="time"
+              className="iw-input"
+              style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }}
+              value={overview.settings?.openingTime || '09:00'}
+              onChange={(e) => updateIWSettings({ openingDate: '2027-03-15', openingTime: e.target.value }).then(loadOverview)}
+            />
+          </label>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
             <input
               type="checkbox"

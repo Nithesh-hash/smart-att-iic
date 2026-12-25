@@ -31,9 +31,61 @@ function formatReadableDate(isoDate) {
   return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+const DEFAULT_OPENING_CONFIG = {
+  openingDate: '2027-03-15',
+  openingTime: '09:00',
+  timeZone: 'Asia/Kolkata',
+  isoTarget: '2027-03-15T09:00:00+05:30'
+};
+
+const FIVE_DAY_MILESTONES = [
+  { day: 1, date: '2027-03-15', label: '15 Mar 2027' },
+  { day: 2, date: '2027-03-16', label: '16 Mar 2027' },
+  { day: 3, date: '2027-03-17', label: '17 Mar 2027' },
+  { day: 4, date: '2027-03-18', label: '18 Mar 2027' },
+  { day: 5, date: '2027-03-19', label: '19 Mar 2027' }
+];
+
+function computeRemainingTime(isoTarget) {
+  const targetMs = Date.parse(isoTarget || DEFAULT_OPENING_CONFIG.isoTarget);
+  const diff = Math.max(0, (isNaN(targetMs) ? Date.parse(DEFAULT_OPENING_CONFIG.isoTarget) : targetMs) - Date.now());
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  return {
+    diff,
+    groups: [
+      { key: 'days', label: 'DAYS', digits: String(days).padStart(2, '0').split('') },
+      { key: 'hours', label: 'HOURS', digits: String(hours).padStart(2, '0').split('') },
+      { key: 'mins', label: 'MINS', digits: String(mins).padStart(2, '0').split('') },
+      { key: 'secs', label: 'SECS', digits: String(secs).padStart(2, '0').split('') }
+    ]
+  };
+}
+
+function formatOpeningDisplayIST(isoTarget) {
+  const dt = new Date(isoTarget || DEFAULT_OPENING_CONFIG.isoTarget);
+  if (isNaN(dt.getTime())) return '15 March 2027 · 09:00 AM IST';
+  return `${dt.toLocaleDateString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric'
+  })} · ${dt.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  }).toUpperCase()} IST`;
+}
+
 export default function EventsListingView({ onCoordinatorLoginClick }) {
   const [events, setEvents] = useState([]);
   const [dates, setDates] = useState([]);
+  const [openingConfig, setOpeningConfig] = useState(DEFAULT_OPENING_CONFIG);
+  const [countdown, setCountdown] = useState(() => computeRemainingTime(DEFAULT_OPENING_CONFIG.isoTarget));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +100,10 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
       const res = await fetchPublicEvents();
       setEvents(Array.isArray(res?.events) ? res.events : []);
       setDates(Array.isArray(res?.dates) ? res.dates : []);
+      if (res?.openingConfig?.isoTarget) {
+        setOpeningConfig(res.openingConfig);
+        setCountdown(computeRemainingTime(res.openingConfig.isoTarget));
+      }
     } catch (err) {
       setError(err?.message || 'Unable to load Innovation Week 2027 events. Ensure the local backend server is running.');
     } finally {
@@ -58,6 +114,30 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
   useEffect(() => {
     loadEvents();
   }, []);
+
+  useEffect(() => {
+    const updateTick = () => {
+      setCountdown(computeRemainingTime(openingConfig?.isoTarget));
+    };
+    updateTick();
+    const timer = setInterval(updateTick, 1000);
+    return () => clearInterval(timer);
+  }, [openingConfig?.isoTarget]);
+
+  const fiveDaySchedule = useMemo(() => {
+    const countsByDate = new Map();
+    events.forEach((ev) => {
+      const evDates = new Set(
+        (ev.sessions || []).map((s) => s.date).filter(Boolean)
+      );
+      if (evDates.size === 0 && ev.primaryDate) evDates.add(ev.primaryDate);
+      evDates.forEach((d) => countsByDate.set(d, (countsByDate.get(d) || 0) + 1));
+    });
+    return FIVE_DAY_MILESTONES.map((item) => ({
+      ...item,
+      eventCount: countsByDate.get(item.date) || 0
+    }));
+  }, [events]);
 
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
@@ -102,24 +182,76 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
 
   return (
     <div>
-      {/* Institutional Hero */}
-      <section className="iw-hero-banner">
-        <div>
-          <h1 className="iw-hero-title">Innovation Week 2027</h1>
-          <p className="iw-hero-desc">
-            Official VIT-IST event schedule and public programme directory. Explore sessions, timings, and venues across Innovation Week 2027.
-          </p>
-        </div>
-        <div className="iw-hero-badge">
+      {/* Dark Glassmorphism Digital Countdown */}
+      <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
+        <div className="iw-countdown-eyebrow">
           <img
             src="/innovation-week-2027-logo.png"
             alt="Innovation Week 2027"
-            style={{ height: 40, width: 'auto', objectFit: 'contain', filter: 'brightness(1.15)' }}
+            style={{ height: 15, width: 'auto', objectFit: 'contain' }}
           />
-          <div>
-            <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600 }}>Published Events</div>
-            <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.1 }}>{events.length}</div>
-          </div>
+          <span>VIT-IST · Official Countdown</span>
+        </div>
+
+        <h1 className="iw-countdown-heading">Innovation Week 2027 begins in</h1>
+
+        <div className="iw-countdown-grid">
+          {countdown.groups.map((grp) => (
+            <div key={grp.key} className="iw-countdown-group">
+              <div className="iw-digit-pair">
+                {grp.digits.map((ch, idx) => (
+                  <div key={`${grp.key}-${idx}`} className="iw-glass-card">
+                    <span key={`${grp.key}-${idx}-${ch}`} className="iw-glass-digit">
+                      {ch}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <span className="iw-countdown-label">{grp.label}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="iw-countdown-meta">
+          {countdown.diff > 0
+            ? `${formatOpeningDisplayIST(openingConfig?.isoTarget)} (${openingConfig?.timeZone || 'Asia/Kolkata'})`
+            : 'Inauguration Underway · Innovation Week 2027 is Live'}
+        </div>
+      </section>
+
+      {/* Five-Day Event Timeline Below Countdown */}
+      <section className="iw-timeline-card" aria-label="Five-Day Event Timeline">
+        <div className="iw-timeline-header">
+          <h2 className="iw-timeline-title">Five-Day Event Timeline · 15–19 March 2027</h2>
+          {selectedDay !== 'ALL' && (
+            <button
+              type="button"
+              className="iw-btn-secondary"
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => setSelectedDay('ALL')}
+            >
+              Show All 5 Days
+            </button>
+          )}
+        </div>
+        <div className="iw-timeline-track">
+          {fiveDaySchedule.map((item) => {
+            const isSelected = selectedDay === item.date;
+            return (
+              <button
+                key={item.date}
+                type="button"
+                className={`iw-timeline-step ${isSelected ? 'active' : ''}`}
+                onClick={() => setSelectedDay(isSelected ? 'ALL' : item.date)}
+              >
+                <span className="iw-timeline-day">Day {item.day}</span>
+                <span className="iw-timeline-date">{item.label}</span>
+                <span className="iw-timeline-count">
+                  {item.eventCount} {item.eventCount === 1 ? 'Event' : 'Events'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
