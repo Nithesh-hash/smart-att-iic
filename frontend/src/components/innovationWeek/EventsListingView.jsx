@@ -286,38 +286,38 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
 
   return (
     <div>
-      {/* Full-bleed Kinetic Typography Stage Framing Hero Countdown & 5-Day Timeline */}
-      <div className="iw-kinetic-hero-zone">
-        <KineticTypographyBand variant="backdrop" />
-        <div className="iw-kinetic-hero-inner">
-          {/* Frosted Glassmorphism Digital Countdown */}
-          <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
-            <h1 className="iw-hero-lockup">
-              <span className="iw-hero-solid">Innovation Week</span>
-              <span className="iw-hero-year">2027</span>
-            </h1>
-            <p className="iw-countdown-subtitle">begins in</p>
+      {/* Light Frosted Glassmorphism Digital Countdown */}
+      <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
+        <h1 className="iw-hero-lockup">
+          <span className="iw-hero-solid">Innovation Week</span>
+          <span className="iw-hero-year">2027</span>
+        </h1>
+        <p className="iw-countdown-subtitle">begins in</p>
 
-            <div className="iw-countdown-grid">
-              {countdown.groups.map((grp) => (
-                <div key={grp.key} className="iw-countdown-group">
-                  <div className="iw-digit-pair">
-                    {grp.digits.map((ch, idx) => (
-                      <CountdownDigitCard key={`${grp.key}-${idx}`} digit={ch} />
-                    ))}
-                  </div>
-                  <span className="iw-countdown-label">{grp.label}</span>
-                </div>
-              ))}
-            </div>
-
-            {countdown.diff === 0 && (
-              <div className="iw-countdown-meta">
-                Inauguration Underway · Innovation Week 2027 is Live
+        <div className="iw-countdown-grid">
+          {countdown.groups.map((grp) => (
+            <div key={grp.key} className="iw-countdown-group">
+              <div className="iw-digit-pair">
+                {grp.digits.map((ch, idx) => (
+                  <CountdownDigitCard key={`${grp.key}-${idx}`} digit={ch} />
+                ))}
               </div>
-            )}
-          </section>
+              <span className="iw-countdown-label">{grp.label}</span>
+            </div>
+          ))}
+        </div>
 
+        {countdown.diff === 0 && (
+          <div className="iw-countdown-meta">
+            Inauguration Underway · Innovation Week 2027 is Live
+          </div>
+        )}
+      </section>
+
+      {/* Deep Charcoal Five-Day Schedule Zone with 6-Row Crossing Kinetic Typography */}
+      <div className="iw-ed-schedule-zone">
+        <KineticTypographyBand />
+        <div className="iw-ed-schedule-inner">
           {/* Editorial Five-Day Horizontal Festival Timeline */}
           <section className="iw-ed-timeline" aria-label="Innovation Week Five-Day Schedule">
             <div className="iw-ed-header">
