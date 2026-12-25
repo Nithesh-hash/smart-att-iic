@@ -1264,6 +1264,11 @@
   flex-shrink: 0;
 }
 
+.iw-event-action .iw-btn-primary {
+  border-radius: 9999px;
+  padding: 10px 20px;
+}
+
 @media (max-width: 780px) {
   .iw-event-card {
     padding: 14px;
