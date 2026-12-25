@@ -17,6 +17,12 @@ const {
   seedOfficialIW2027Events,
   ensureOfficialIW2027EventsSeeded
 } = require('../seed/officialIW2027Events');
+const {
+  ADMIN_SEED_EMAIL,
+  ADMIN_SEED_REG_NO,
+  ADMIN_SEED_NAME,
+  upsertAdminUser
+} = require('../seed/seedAdmin');
 
 const router = express.Router();
 
@@ -30,7 +36,8 @@ function signCoordToken(coord) {
       coordId: coord.id,
       email: coord.email,
       regNo: coord.regNo,
-      role: 'iw_coordinator'
+      role: 'iw_coordinator',
+      isGlobalAdmin: Boolean(coord.isGlobalAdmin)
     },
     COORD_JWT_SECRET,
     { expiresIn: '12h' }
@@ -82,12 +89,30 @@ async function requireCoordinatorAuth(req, res, next) {
     }
 
     const db = getDb();
+    if (decoded.isGlobalAdmin === true && iw.normalizeEmail(decoded.email) === ADMIN_SEED_EMAIL) {
+      const adminUser = await upsertAdminUser(db);
+      if (adminUser.is_active === false) {
+        return res.status(403).json({ error: 'Administrator account is disabled.' });
+      }
+      req.coordinator = {
+        id: decoded.coordId,
+        name: adminUser.name || ADMIN_SEED_NAME,
+        email: ADMIN_SEED_EMAIL,
+        regNo: adminUser.reg_no || ADMIN_SEED_REG_NO,
+        isActive: true,
+        isGlobalAdmin: true,
+        role: 'admin',
+        assignedEventIds: []
+      };
+      return next();
+    }
+
     const coordSnap = await db.collection(iw.COLLECTIONS.COORDINATORS).doc(decoded.coordId).get();
     if (!coordSnap.exists) {
       return res.status(401).json({ error: 'Coordinator account not found.' });
     }
 
-    const coord = { id: coordSnap.id, ...coordSnap.data() };
+    const coord = { id: coordSnap.id, ...coordSnap.data(), isGlobalAdmin: false };
     if (coord.isActive !== true) {
       return res.status(403).json({ error: 'Your coordinator access has been revoked by an administrator.' });
     }
@@ -295,13 +320,53 @@ router.post('/coordinator/login', async (req, res) => {
     }
 
     const db = getDb();
+    const normalizedPasswordAsReg = iw.normalizeRegNo(password);
+
+    // Seeded Super-Admin / Global Coordinator credential: sees & scans ALL Innovation Week events
+    if (email === ADMIN_SEED_EMAIL) {
+      const adminUser = await upsertAdminUser(db);
+      if (adminUser.is_active === false) {
+        return res.status(403).json({ error: 'Administrator account is disabled.' });
+      }
+      if (regNoInput && regNoInput !== iw.normalizeRegNo(adminUser.reg_no || ADMIN_SEED_REG_NO)) {
+        return res.status(401).json({ error: 'Registration number does not match this account.' });
+      }
+
+      let adminVerified = await iw.verifyPassword(password, adminUser.password_hash);
+      if (!adminVerified && normalizedPasswordAsReg && normalizedPasswordAsReg !== password) {
+        adminVerified = await iw.verifyPassword(normalizedPasswordAsReg, adminUser.password_hash);
+      }
+
+      if (!adminVerified) {
+        return res.status(401).json({ error: 'Invalid coordinator email or registration number.' });
+      }
+
+      const globalAdminCoord = {
+        id: `iwc_${ADMIN_SEED_REG_NO}`,
+        name: adminUser.name || ADMIN_SEED_NAME,
+        email: ADMIN_SEED_EMAIL,
+        regNo: adminUser.reg_no || ADMIN_SEED_REG_NO,
+        isActive: true,
+        isGlobalAdmin: true,
+        role: 'admin',
+        assignedEventIds: []
+      };
+
+      issueCoordCookie(res, globalAdminCoord);
+      return res.json({
+        success: true,
+        needsPasswordChange: false,
+        coordinator: iw.sanitizeCoordinator(globalAdminCoord)
+      });
+    }
+
     const snap = await db.collection(iw.COLLECTIONS.COORDINATORS).where('email', '==', email).limit(1).get();
     if (snap.empty) {
       return res.status(401).json({ error: 'Invalid coordinator email or credential.' });
     }
 
     const docSnap = snap.docs[0];
-    const coord = { id: docSnap.id, ...docSnap.data() };
+    const coord = { id: docSnap.id, ...docSnap.data(), isGlobalAdmin: false };
 
     if (coord.isActive !== true) {
       return res.status(403).json({ error: 'Your coordinator access has been revoked by an administrator.' });
@@ -311,7 +376,6 @@ router.post('/coordinator/login', async (req, res) => {
     }
 
     let authenticated = false;
-    const normalizedPasswordAsReg = iw.normalizeRegNo(password);
     if (coord.passwordHash) {
       authenticated = await iw.verifyPassword(password, coord.passwordHash);
       if (!authenticated && normalizedPasswordAsReg && normalizedPasswordAsReg !== password) {
@@ -360,22 +424,44 @@ router.get('/coordinator/me', requireCoordinatorAuth, async (req, res) => {
   try {
     const db = getDb();
     const coord = req.coordinator;
+    const isGlobalAdmin = Boolean(coord.isGlobalAdmin);
     const assignedIds = Array.isArray(coord.assignedEventIds) ? coord.assignedEventIds : [];
 
-    if (assignedIds.length === 0) {
+    if (!isGlobalAdmin && assignedIds.length === 0) {
       return res.json({ coordinator: iw.sanitizeCoordinator(coord), events: [] });
     }
 
-    const [evDocs, sessSnap, attSnap] = await Promise.all([
-      Promise.all(assignedIds.map((id) => db.collection(iw.COLLECTIONS.EVENTS).doc(id).get())),
-      db.collection(iw.COLLECTIONS.SESSIONS).get(),
-      db.collection(iw.COLLECTIONS.ATTENDANCE).get()
-    ]);
+    let rawEvents = [];
+    let sessions = [];
+    let attSnap;
 
-    const rawEvents = evDocs
-      .filter((d) => d.exists && !d.data()?.archived)
-      .map((d) => ({ id: d.id, ...d.data() }));
-    const sessions = sessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (isGlobalAdmin) {
+      if (!isTestingMode()) {
+        await ensureOfficialIW2027EventsSeeded(db);
+      }
+      const [allEvSnap, sessSnap, allAttSnap] = await Promise.all([
+        db.collection(iw.COLLECTIONS.EVENTS).get(),
+        db.collection(iw.COLLECTIONS.SESSIONS).get(),
+        db.collection(iw.COLLECTIONS.ATTENDANCE).get()
+      ]);
+      rawEvents = allEvSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((d) => !d.archived);
+      sessions = sessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      attSnap = allAttSnap;
+    } else {
+      const [evDocs, sessSnap, allAttSnap] = await Promise.all([
+        Promise.all(assignedIds.map((id) => db.collection(iw.COLLECTIONS.EVENTS).doc(id).get())),
+        db.collection(iw.COLLECTIONS.SESSIONS).get(),
+        db.collection(iw.COLLECTIONS.ATTENDANCE).get()
+      ]);
+      rawEvents = evDocs
+        .filter((d) => d.exists && !d.data()?.archived)
+        .map((d) => ({ id: d.id, ...d.data() }));
+      sessions = sessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      attSnap = allAttSnap;
+    }
+
     const { events } = iw.attachDayNumbersAndGroupEvents(rawEvents, sessions);
 
     const countsByEvent = new Map();

@@ -251,7 +251,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         <div className="iw-card" style={{ marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#190059' }}>
-              Assigned Innovation Week Events
+              {coordinator.isGlobalAdmin ? 'All Innovation Week Events (Admin Access)' : 'Assigned Innovation Week Events'}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
               Signed in as <strong>{coordinator.name}</strong> ({coordinator.email} · {coordinator.regNo})

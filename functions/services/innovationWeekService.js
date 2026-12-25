@@ -150,8 +150,9 @@ async function evaluateCoordinatorScanAuthorization(db, { coordinator, eventId, 
     };
   }
 
+  const isGlobalAdmin = Boolean(coordinator.isGlobalAdmin);
   const assignedIds = Array.isArray(coordinator.assignedEventIds) ? coordinator.assignedEventIds : [];
-  if (!assignedIds.includes(eventId)) {
+  if (!isGlobalAdmin && !assignedIds.includes(eventId)) {
     return {
       allowed: false,
       statusCode: 403,
@@ -186,7 +187,7 @@ async function evaluateCoordinatorScanAuthorization(db, { coordinator, eventId, 
   }
 
   const globalSettings = settingsSnap.exists ? settingsSnap.data() : {};
-  const adminOverride = Boolean(eventData.adminScanningOverride) || Boolean(globalSettings.allowGlobalOverride);
+  const adminOverride = isGlobalAdmin || Boolean(eventData.adminScanningOverride) || Boolean(globalSettings.allowGlobalOverride);
 
   if (eventData.scanningEnabled === false && !adminOverride) {
     return {
