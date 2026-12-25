@@ -663,38 +663,40 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                         </p>
                       )}
 
-                      <div className="iw-event-meta-row">
-                        <div className="iw-meta-line">
-                          <Calendar size={14} color="#190059" />
-                          <span>{formatReadableDate(displaySession.date || ev.primaryDate)}</span>
+                      <div className="iw-event-footer">
+                        <div className="iw-event-meta-row">
+                          <div className="iw-meta-line">
+                            <Calendar size={14} color="#190059" />
+                            <span>{formatReadableDate(displaySession.date || ev.primaryDate)}</span>
+                          </div>
+                          <div className="iw-meta-line">
+                            <Clock size={14} color="#190059" />
+                            <span>
+                              {displaySession.startTime && displaySession.startTime !== 'Dates TBA'
+                                ? (displaySession.endTime
+                                  ? `${displaySession.startTime} – ${displaySession.endTime}`
+                                  : displaySession.startTime)
+                                : 'Time TBA'}
+                              {ev.sessions?.length > 1 ? ` (${ev.sessions.length} sessions)` : ''}
+                            </span>
+                          </div>
+                          <div className="iw-meta-line">
+                            <MapPin size={14} color="#190059" />
+                            <span>{displaySession.venue || ev.primaryVenue || 'VIT Vellore'}</span>
+                          </div>
                         </div>
-                        <div className="iw-meta-line">
-                          <Clock size={14} color="#190059" />
-                          <span>
-                            {displaySession.startTime && displaySession.startTime !== 'Dates TBA'
-                              ? (displaySession.endTime
-                                ? `${displaySession.startTime} – ${displaySession.endTime}`
-                                : displaySession.startTime)
-                              : 'Time TBA'}
-                            {ev.sessions?.length > 1 ? ` (${ev.sessions.length} sessions)` : ''}
-                          </span>
-                        </div>
-                        <div className="iw-meta-line">
-                          <MapPin size={14} color="#190059" />
-                          <span>{displaySession.venue || ev.primaryVenue || 'VIT Vellore'}</span>
+
+                        <div className="iw-event-action">
+                          <button
+                            type="button"
+                            className="iw-btn-primary"
+                            onClick={() => setSelectedEvent(ev)}
+                          >
+                            <span>View Event Details</span>
+                            <ArrowRight size={15} />
+                          </button>
                         </div>
                       </div>
-                    </div>
-
-                    <div className="iw-event-action">
-                      <button
-                        type="button"
-                        className="iw-btn-primary"
-                        onClick={() => setSelectedEvent(ev)}
-                      >
-                        <span>View Event Details</span>
-                        <ArrowRight size={15} />
-                      </button>
                     </div>
                   </article>
                 );
