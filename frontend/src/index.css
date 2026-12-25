@@ -507,9 +507,10 @@ textarea {
   color: #0f2557;
   border: 1.5px solid #c7d9f7;
   border-radius: 9999px;
-  font-size: 14px;
+  font-family: 'Unbounded', 'Manrope', sans-serif;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.02em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;

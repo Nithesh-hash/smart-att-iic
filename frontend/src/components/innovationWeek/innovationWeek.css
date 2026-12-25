@@ -26,6 +26,9 @@
 }
 
 .iw-shell {
+  --iw-font-display: 'Unbounded', 'Manrope', sans-serif;
+  --iw-font-body: 'Bricolage Grotesque', 'Manrope', sans-serif;
+  font-family: var(--iw-font-body);
   min-height: 100vh;
   background: #f8fafc;
   color: #0f172a;
@@ -76,10 +79,11 @@
 
 .iw-brand-title {
   margin: 0;
-  font-size: 15px;
+  font-family: var(--iw-font-display);
+  font-size: 14px;
   font-weight: 800;
   color: #190059;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .iw-brand-sub {
@@ -169,10 +173,11 @@
 
 .iw-countdown-heading {
   margin: 0 0 28px;
-  font-size: clamp(19px, 2.5vw, 25px);
-  font-weight: 700;
+  font-family: var(--iw-font-display);
+  font-size: clamp(18px, 2.3vw, 24px);
+  font-weight: 800;
   color: #190059;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.03em;
 }
 
 .iw-countdown-grid {
@@ -321,9 +326,10 @@
 
 .iw-timeline-title {
   margin: 0;
-  font-size: 12.5px;
+  font-family: var(--iw-font-display);
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #475569;
 }
@@ -538,10 +544,18 @@
 
 .iw-day-heading {
   margin: 0;
-  font-size: 17px;
+  font-family: var(--iw-font-display);
+  font-size: 15.5px;
   font-weight: 800;
   color: #190059;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.02em;
+}
+
+.iw-event-body h3,
+.iw-modal-card h2,
+.iw-modal-card h3 {
+  font-family: var(--iw-font-display);
+  letter-spacing: -0.025em;
 }
 
 .iw-events-grid {
