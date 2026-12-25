@@ -29,6 +29,7 @@ import {
 export default function MobileIDScanner({
   selectedEvent,
   onStudentScanned,
+  onInvalidScan,
   isPaused = false
 }) {
   const [isScanning, setIsScanning] = useState(false);
@@ -65,6 +66,9 @@ export default function MobileIDScanner({
 
       // Beep immediately on any scanned ID barcode
       playScanWarningSound();
+      if (onInvalidScan && typeof onInvalidScan === 'function') {
+        onInvalidScan(decodedText, 'Mobile Barcode Scanner');
+      }
       setRecentScanFeedback({
         type: 'error',
         text: `Scanned: ${decodedText.substring(0, 16)}`,
@@ -273,6 +277,9 @@ export default function MobileIDScanner({
     const clean = String(manualRegNo || '').trim().toUpperCase();
     if (!isValidVitRegNo(clean)) {
       playScanWarningSound();
+      if (onInvalidScan && typeof onInvalidScan === 'function') {
+        onInvalidScan(manualRegNo, 'Manual Entry');
+      }
       setManualError('Please enter a valid 9-character VIT Registration Number (e.g. 24MIS0319).');
       return;
     }

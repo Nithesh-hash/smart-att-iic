@@ -21,6 +21,7 @@ const eventRoutes = require('./routes/eventRoutes');
 const scannerRoutes = require('./routes/scannerRoutes');
 const studentDirectoryRoutes = require('./routes/studentDirectoryRoutes');
 const exportRoutes = require('./routes/exportRoutes');
+const innovationWeekRoutes = require('./routes/innovationWeekRoutes');
 const { ensureAdminSeeded } = require('./seed/seedAdmin');
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api', eventRoutes);
 app.use('/api/scanner', scannerRoutes);
 app.use('/api/students', studentDirectoryRoutes);
 app.use('/api/exports', exportRoutes);
+app.use('/api/iw2027', innovationWeekRoutes);
 
 // In-memory Multer configuration (20 MB limit)
 const storage = multer.memoryStorage();

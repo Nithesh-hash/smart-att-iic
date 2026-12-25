@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node index.js",
     "seed": "node seed/seedAdmin.js",
-    "test": "node test-e2e.js && node tests/auth-and-rbac.test.js && node tests/load-burst-test.js",
+    "test": "node test-e2e.js && node tests/auth-and-rbac.test.js && node tests/load-burst-test.js && node tests/iw2027.test.js",
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "deploy": "firebase deploy --only functions"

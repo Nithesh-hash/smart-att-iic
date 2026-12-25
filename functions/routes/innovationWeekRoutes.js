@@ -1,0 +1,1028 @@
+/**
+ * Innovation Week 2027 — Express API Routes
+ *
+ * Three strictly separated access levels:
+ * 1. Public (/public/*): published events listing & details (no credentials/scans exposed)
+ * 2. Event Coordinator (/coordinator/*): HttpOnly JWT cookie (`iw2027_coord_session`),
+ *    strictly scoped to assigned events + active status + session window/override.
+ * 3. Admin (/admin/*): existing `requireAuth, requireAdmin` portal admin role only.
+ */
+
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const { getDb } = require('../db/firebaseAdmin');
+const { requireAuth, requireAdmin } = require('../auth/middleware');
+const iw = require('../services/innovationWeekService');
+
+const router = express.Router();
+
+const COORD_COOKIE_NAME = 'iw2027_coord_session';
+const COORD_JWT_SECRET = process.env.IW2027_JWT_SECRET || process.env.AUTH_JWT_SECRET || 'smart-att-iw2027-coord-secret-key';
+const SESSION_MS = 12 * 60 * 60 * 1000;
+
+function signCoordToken(coord) {
+  return jwt.sign(
+    {
+      coordId: coord.id,
+      email: coord.email,
+      regNo: coord.regNo,
+      role: 'iw_coordinator'
+    },
+    COORD_JWT_SECRET,
+    { expiresIn: '12h' }
+  );
+}
+
+function issueCoordCookie(res, coord) {
+  const token = signCoordToken(coord);
+  const isProd = process.env.NODE_ENV === 'production';
+  res.cookie(COORD_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isProd,
+    path: '/',
+    maxAge: SESSION_MS
+  });
+  return token;
+}
+
+function clearCoordCookie(res) {
+  const isProd = process.env.NODE_ENV === 'production';
+  res.clearCookie(COORD_COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isProd,
+    path: '/'
+  });
+}
+
+async function requireCoordinatorAuth(req, res, next) {
+  try {
+    let token = req.cookies?.[COORD_COOKIE_NAME] || null;
+    if (!token && req.headers?.authorization?.startsWith('Bearer ')) {
+      token = req.headers.authorization.slice(7).trim();
+    }
+    if (!token) {
+      return res.status(401).json({ error: 'Coordinator authentication required.' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, COORD_JWT_SECRET);
+    } catch {
+      return res.status(401).json({ error: 'Coordinator session expired or invalid. Please sign in again.' });
+    }
+
+    if (decoded.role !== 'iw_coordinator' || !decoded.coordId) {
+      return res.status(403).json({ error: 'Invalid coordinator credential scope.' });
+    }
+
+    const db = getDb();
+    const coordSnap = await db.collection(iw.COLLECTIONS.COORDINATORS).doc(decoded.coordId).get();
+    if (!coordSnap.exists) {
+      return res.status(401).json({ error: 'Coordinator account not found.' });
+    }
+
+    const coord = { id: coordSnap.id, ...coordSnap.data() };
+    if (coord.isActive !== true) {
+      return res.status(403).json({ error: 'Your coordinator access has been revoked by an administrator.' });
+    }
+
+    req.coordinator = coord;
+    return next();
+  } catch (err) {
+    console.error('Coordinator auth middleware error:', err);
+    return res.status(500).json({ error: 'Coordinator authorization check failed.' });
+  }
+}
+
+/* ============================================================================
+ * 1. PUBLIC EVENT LISTING & DETAILS (No auth required, zero sensitive data)
+ * ============================================================================ */
+
+function toPublicEvent(ev) {
+  return {
+    id: ev.id,
+    name: ev.name,
+    description: ev.description || '',
+    posterUrl: ev.posterUrl || '',
+    category: ev.category || 'Innovation Week',
+    status: ev.status || 'Upcoming',
+    capacity: ev.capacity || null,
+    scanningEnabled: ev.scanningEnabled !== false,
+    primaryDate: ev.primaryDate || '',
+    primaryStartTime: ev.primaryStartTime || '',
+    primaryEndTime: ev.primaryEndTime || '',
+    primaryVenue: ev.primaryVenue || '',
+    sessions: (ev.sessions || []).map((s) => ({
+      id: s.id,
+      eventId: s.eventId,
+      label: s.label || 'Main Session',
+      date: s.date || '',
+      dayNumber: s.dayNumber || 1,
+      startTime: s.startTime || '',
+      endTime: s.endTime || '',
+      venue: s.venue || '',
+      scanningEnabled: s.scanningEnabled !== false
+    }))
+  };
+}
+
+router.get('/public/events', async (req, res) => {
+  try {
+    const db = getDb();
+    const [evSnap, sessSnap] = await Promise.all([
+      db.collection(iw.COLLECTIONS.EVENTS).get(),
+      db.collection(iw.COLLECTIONS.SESSIONS).get()
+    ]);
+
+    const publishedEvents = evSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((e) => !e.archived);
+    const sessions = sessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+    const { events, dates } = iw.attachDayNumbersAndGroupEvents(publishedEvents, sessions);
+    return res.json({
+      events: events.map(toPublicEvent),
+      dates
+    });
+  } catch (err) {
+    console.error('GET /public/events error:', err);
+    return res.status(500).json({ error: 'Failed to load Innovation Week 2027 events.' });
+  }
+});
+
+router.get('/public/events/:eventId', async (req, res) => {
+  try {
+    const db = getDb();
+    const [evSnap, allSessSnap] = await Promise.all([
+      db.collection(iw.COLLECTIONS.EVENTS).doc(req.params.eventId).get(),
+      db.collection(iw.COLLECTIONS.SESSIONS).get()
+    ]);
+
+    if (!evSnap.exists || evSnap.data()?.archived) {
+      return res.status(404).json({ error: 'Event not found.' });
+    }
+
+    const ev = { id: evSnap.id, ...evSnap.data() };
+    const sessions = allSessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const { events } = iw.attachDayNumbersAndGroupEvents([ev], sessions);
+    return res.json({ event: toPublicEvent(events[0]) });
+  } catch (err) {
+    console.error('GET /public/events/:eventId error:', err);
+    return res.status(500).json({ error: 'Failed to load event details.' });
+  }
+});
+
+/* ============================================================================
+ * 2. COORDINATOR AUTHENTICATION & EVENT-SCOPED SCANNING
+ * ============================================================================ */
+
+router.post('/coordinator/activate', async (req, res) => {
+  try {
+    const email = iw.normalizeEmail(req.body?.email);
+    const regNo = iw.normalizeRegNo(req.body?.regNo);
+    const activationCode = String(req.body?.activationCode || '').trim();
+    const newPassword = String(req.body?.newPassword || '').trim();
+
+    if (!iw.isValidVitStudentEmail(email)) {
+      return res.status(400).json({ error: 'Coordinator email must end with @vitstudent.ac.in.' });
+    }
+    if (!iw.isValidVitRegNo(regNo)) {
+      return res.status(400).json({ error: 'Please enter a valid 9-character VIT registration number.' });
+    }
+    if (!activationCode || !newPassword || newPassword.length < 8) {
+      return res.status(400).json({ error: 'Activation code and a new password (at least 8 characters) are required.' });
+    }
+    if (iw.normalizeRegNo(newPassword) === regNo) {
+      return res.status(400).json({ error: 'Password cannot be your registration number alone. Choose a strong personal password.' });
+    }
+
+    const db = getDb();
+    const snap = await db.collection(iw.COLLECTIONS.COORDINATORS).where('email', '==', email).limit(1).get();
+    if (snap.empty) {
+      return res.status(401).json({ error: 'No Innovation Week coordinator assignment found for this email.' });
+    }
+
+    const coordDoc = snap.docs[0];
+    const coord = { id: coordDoc.id, ...coordDoc.data() };
+    if (coord.isActive !== true) {
+      return res.status(403).json({ error: 'Coordinator access has been revoked by an administrator.' });
+    }
+    if (iw.normalizeRegNo(coord.regNo) !== regNo) {
+      return res.status(401).json({ error: 'Registration number does not match the assigned coordinator profile.' });
+    }
+
+    const codeMatches = coord.activationCodeHash
+      ? await iw.verifyPassword(activationCode, coord.activationCodeHash)
+      : false;
+    if (!codeMatches) {
+      return res.status(401).json({ error: 'Invalid activation code. Request a fresh activation code from the Admin.' });
+    }
+
+    const passwordHash = await iw.hashPassword(newPassword);
+    const updated = {
+      ...coord,
+      passwordHash,
+      activationCodeHash: null,
+      mustActivate: false,
+      activatedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    await db.collection(iw.COLLECTIONS.COORDINATORS).doc(coord.id).set(updated);
+    issueCoordCookie(res, updated);
+
+    return res.json({
+      success: true,
+      coordinator: iw.sanitizeCoordinator(updated)
+    });
+  } catch (err) {
+    console.error('POST /coordinator/activate error:', err);
+    return res.status(500).json({ error: 'Coordinator activation failed.' });
+  }
+});
+
+router.post('/coordinator/login', async (req, res) => {
+  try {
+    const email = iw.normalizeEmail(req.body?.email);
+    const regNoInput = req.body?.regNo ? iw.normalizeRegNo(req.body.regNo) : '';
+    const password = String(req.body?.password || '').trim();
+
+    if (!iw.isValidVitStudentEmail(email)) {
+      return res.status(400).json({ error: 'Only official VIT student emails (@vitstudent.ac.in) are permitted.' });
+    }
+    if (!password) {
+      return res.status(400).json({ error: 'Password is required.' });
+    }
+
+    const db = getDb();
+    const snap = await db.collection(iw.COLLECTIONS.COORDINATORS).where('email', '==', email).limit(1).get();
+    if (snap.empty) {
+      return res.status(401).json({ error: 'Invalid coordinator email or credential.' });
+    }
+
+    const docSnap = snap.docs[0];
+    const coord = { id: docSnap.id, ...docSnap.data() };
+
+    if (coord.isActive !== true) {
+      return res.status(403).json({ error: 'Your coordinator access has been revoked by an administrator.' });
+    }
+    if (regNoInput && regNoInput !== iw.normalizeRegNo(coord.regNo)) {
+      return res.status(401).json({ error: 'Registration number does not match this coordinator account.' });
+    }
+    if (iw.normalizeRegNo(password) === iw.normalizeRegNo(coord.regNo)) {
+      return res.status(401).json({ error: 'Registration number alone cannot be used as your password. Use your coordinator password or activation code.' });
+    }
+
+    let authenticated = false;
+    let needsPasswordChange = false;
+    if (coord.passwordHash) {
+      authenticated = await iw.verifyPassword(password, coord.passwordHash);
+    } else if (coord.activationCodeHash) {
+      authenticated = await iw.verifyPassword(password, coord.activationCodeHash);
+      needsPasswordChange = authenticated;
+    }
+
+    if (!authenticated) {
+      return res.status(401).json({ error: 'Invalid coordinator credentials.' });
+    }
+
+    issueCoordCookie(res, coord);
+    return res.json({
+      success: true,
+      needsPasswordChange,
+      coordinator: iw.sanitizeCoordinator(coord)
+    });
+  } catch (err) {
+    console.error('POST /coordinator/login error:', err);
+    return res.status(500).json({ error: 'Coordinator sign-in failed.' });
+  }
+});
+
+router.post('/coordinator/logout', (req, res) => {
+  clearCoordCookie(res);
+  return res.json({ success: true });
+});
+
+router.get('/coordinator/me', requireCoordinatorAuth, async (req, res) => {
+  try {
+    const db = getDb();
+    const coord = req.coordinator;
+    const assignedIds = Array.isArray(coord.assignedEventIds) ? coord.assignedEventIds : [];
+
+    if (assignedIds.length === 0) {
+      return res.json({ coordinator: iw.sanitizeCoordinator(coord), events: [] });
+    }
+
+    const [evDocs, sessSnap, attSnap] = await Promise.all([
+      Promise.all(assignedIds.map((id) => db.collection(iw.COLLECTIONS.EVENTS).doc(id).get())),
+      db.collection(iw.COLLECTIONS.SESSIONS).get(),
+      db.collection(iw.COLLECTIONS.ATTENDANCE).get()
+    ]);
+
+    const rawEvents = evDocs
+      .filter((d) => d.exists && !d.data()?.archived)
+      .map((d) => ({ id: d.id, ...d.data() }));
+    const sessions = sessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const { events } = iw.attachDayNumbersAndGroupEvents(rawEvents, sessions);
+
+    const countsByEvent = new Map();
+    attSnap.docs.forEach((d) => {
+      const evId = d.data()?.eventId;
+      if (evId) countsByEvent.set(evId, (countsByEvent.get(evId) || 0) + 1);
+    });
+
+    const enriched = events.map((ev) => ({
+      ...ev,
+      totalScanned: countsByEvent.get(ev.id) || 0
+    }));
+
+    return res.json({
+      coordinator: iw.sanitizeCoordinator(coord),
+      events: enriched
+    });
+  } catch (err) {
+    console.error('GET /coordinator/me error:', err);
+    return res.status(500).json({ error: 'Failed to load coordinator profile and assigned events.' });
+  }
+});
+
+router.get('/coordinator/events/:eventId/access', requireCoordinatorAuth, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const sessionId = req.query?.sessionId ? String(req.query.sessionId) : null;
+    const db = getDb();
+
+    const authResult = await iw.evaluateCoordinatorScanAuthorization(db, {
+      coordinator: req.coordinator,
+      eventId,
+      sessionId
+    });
+
+    if (!authResult.allowed) {
+      return res.status(authResult.statusCode).json({
+        allowed: false,
+        code: authResult.code,
+        error: authResult.message
+      });
+    }
+
+    const activeSessionId = authResult.session.id;
+    const [attSnap, logSnap] = await Promise.all([
+      db.collection(iw.COLLECTIONS.ATTENDANCE).where('eventId', '==', eventId).get(),
+      db.collection(iw.COLLECTIONS.SCAN_LOGS).where('eventId', '==', eventId).get()
+    ]);
+
+    const sessionAtt = attSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((r) => r.sessionId === activeSessionId)
+      .sort((a, b) => (b.serverTimestampMs || 0) - (a.serverTimestampMs || 0));
+
+    const sessionLogs = logSnap.docs
+      .map((d) => d.data())
+      .filter((l) => l.sessionId === activeSessionId);
+
+    return res.json({
+      allowed: true,
+      event: authResult.event,
+      session: authResult.session,
+      adminOverride: authResult.adminOverride,
+      stats: {
+        totalSuccessful: sessionAtt.length,
+        totalDuplicates: sessionLogs.filter((l) => l.scanType === 'DUPLICATE').length,
+        totalInvalid: sessionLogs.filter((l) => l.scanType === 'INVALID_ID').length
+      },
+      recentRecords: sessionAtt.slice(0, 50)
+    });
+  } catch (err) {
+    console.error('GET /coordinator/events/:eventId/access error:', err);
+    return res.status(500).json({ error: 'Failed to validate scanning session access.' });
+  }
+});
+
+router.post('/coordinator/events/:eventId/scan', requireCoordinatorAuth, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const sessionId = req.body?.sessionId ? String(req.body.sessionId) : null;
+    const db = getDb();
+
+    const authResult = await iw.evaluateCoordinatorScanAuthorization(db, {
+      coordinator: req.coordinator,
+      eventId,
+      sessionId
+    });
+
+    if (!authResult.allowed) {
+      return res.status(authResult.statusCode).json({
+        success: false,
+        unauthorized: true,
+        code: authResult.code,
+        error: authResult.message,
+        message: authResult.message
+      });
+    }
+
+    const scanOutcome = await iw.recordInnovationWeekScan(db, {
+      coordinator: req.coordinator,
+      eventData: authResult.event,
+      session: authResult.session,
+      rawRegNo: req.body?.regNo || req.body?.reg_no,
+      source: req.body?.source || req.body?.method || 'Mobile Barcode Scanner',
+      isManualEntry: Boolean(req.body?.isManualEntry)
+    });
+
+    return res.status(scanOutcome.statusCode).json(scanOutcome.body);
+  } catch (err) {
+    console.error('POST /coordinator/events/:eventId/scan error:', err);
+    return res.status(500).json({ success: false, error: 'Failed to record attendance scan.' });
+  }
+});
+
+router.post('/coordinator/events/:eventId/log-invalid', requireCoordinatorAuth, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const sessionId = req.body?.sessionId ? String(req.body.sessionId) : null;
+    const db = getDb();
+
+    const authResult = await iw.evaluateCoordinatorScanAuthorization(db, {
+      coordinator: req.coordinator,
+      eventId,
+      sessionId
+    });
+
+    if (!authResult.allowed) {
+      return res.status(authResult.statusCode).json({ error: authResult.message });
+    }
+
+    const scanOutcome = await iw.recordInnovationWeekScan(db, {
+      coordinator: req.coordinator,
+      eventData: authResult.event,
+      session: authResult.session,
+      rawRegNo: req.body?.rawInput || 'INVALID',
+      source: req.body?.source || 'Mobile Barcode Scanner',
+      isManualEntry: false
+    });
+
+    return res.status(scanOutcome.statusCode).json(scanOutcome.body);
+  } catch (err) {
+    console.error('POST /coordinator/events/:eventId/log-invalid error:', err);
+    return res.status(500).json({ error: 'Failed to log invalid scan.' });
+  }
+});
+
+/* ============================================================================
+ * 3. ADMIN DASHBOARD ROUTES (Existing Admin Role Only)
+ * ============================================================================ */
+
+router.get('/admin/overview', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDb();
+    const [evSnap, sessSnap, coordSnap, attSnap, logSnap, jobSnap, settingsSnap] = await Promise.all([
+      db.collection(iw.COLLECTIONS.EVENTS).get(),
+      db.collection(iw.COLLECTIONS.SESSIONS).get(),
+      db.collection(iw.COLLECTIONS.COORDINATORS).get(),
+      db.collection(iw.COLLECTIONS.ATTENDANCE).get(),
+      db.collection(iw.COLLECTIONS.SCAN_LOGS).get(),
+      db.collection(iw.COLLECTIONS.JOBS).get(),
+      db.collection(iw.COLLECTIONS.SETTINGS).doc('global').get()
+    ]);
+
+    const rawEvents = evSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const sessions = sessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const { events, dates } = iw.attachDayNumbersAndGroupEvents(rawEvents, sessions);
+
+    const attByEvent = new Map();
+    const dupByEvent = new Map();
+    const invByEvent = new Map();
+
+    attSnap.docs.forEach((d) => {
+      const evId = d.data()?.eventId;
+      if (evId) attByEvent.set(evId, (attByEvent.get(evId) || 0) + 1);
+    });
+
+    let totalDuplicates = 0;
+    let totalInvalid = 0;
+    logSnap.docs.forEach((d) => {
+      const l = d.data();
+      if (l.scanType === 'DUPLICATE') {
+        totalDuplicates++;
+        if (l.eventId) dupByEvent.set(l.eventId, (dupByEvent.get(l.eventId) || 0) + 1);
+      } else if (l.scanType === 'INVALID_ID') {
+        totalInvalid++;
+        if (l.eventId) invByEvent.set(l.eventId, (invByEvent.get(l.eventId) || 0) + 1);
+      }
+    });
+
+    const enrichedEvents = events.map((ev) => ({
+      ...ev,
+      successfulScans: attByEvent.get(ev.id) || 0,
+      duplicateScans: dupByEvent.get(ev.id) || 0,
+      invalidScans: invByEvent.get(ev.id) || 0
+    }));
+
+    const coordinators = coordSnap.docs.map((d) => iw.sanitizeCoordinator({ id: d.id, ...d.data() }));
+    const jobs = jobSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => new Date(b.processedAt || 0) - new Date(a.processedAt || 0));
+
+    return res.json({
+      events: enrichedEvents,
+      dates,
+      coordinators,
+      jobs,
+      settings: settingsSnap.exists
+        ? settingsSnap.data()
+        : { allowGlobalOverride: false, windowBufferMinutes: 15 },
+      stats: {
+        totalEvents: rawEvents.filter((e) => !e.archived).length,
+        totalSessions: sessions.length,
+        totalCoordinators: coordinators.filter((c) => c.isActive).length,
+        totalSuccessfulScans: attSnap.size,
+        totalDuplicateScans: totalDuplicates,
+        totalInvalidScans: totalInvalid
+      }
+    });
+  } catch (err) {
+    console.error('GET /admin/overview error:', err);
+    return res.status(500).json({ error: 'Failed to load Innovation Week admin overview.' });
+  }
+});
+
+router.post('/admin/events', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || '').trim();
+    if (!name) {
+      return res.status(400).json({ error: 'Event name is required.' });
+    }
+
+    const rawSessions = Array.isArray(body.sessions) ? body.sessions : [];
+    if (rawSessions.length === 0) {
+      return res.status(400).json({ error: 'At least one scheduled session (date, start time, end time, venue) is required.' });
+    }
+
+    const db = getDb();
+    const now = new Date().toISOString();
+    const eventId = `iw_ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+    const eventDoc = {
+      id: eventId,
+      name,
+      description: String(body.description || '').trim(),
+      posterUrl: String(body.posterUrl || '').trim(),
+      category: String(body.category || 'Innovation Week 2027').trim(),
+      status: ['Upcoming', 'Active', 'Completed'].includes(body.status) ? body.status : 'Upcoming',
+      capacity: body.capacity ? Number(body.capacity) : null,
+      scanningEnabled: body.scanningEnabled !== false,
+      adminScanningOverride: Boolean(body.adminScanningOverride),
+      archived: false,
+      createdBy: req.user.email,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    const createdSessions = [];
+    for (let idx = 0; idx < rawSessions.length; idx++) {
+      const s = rawSessions[idx];
+      if (!s.date) {
+        return res.status(400).json({ error: `Session ${idx + 1} is missing an event date.` });
+      }
+      const sessionId = s.id || `iw_sess_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+      const sessDoc = {
+        id: sessionId,
+        eventId,
+        label: String(s.label || `Session ${idx + 1}`).trim(),
+        date: String(s.date).trim(),
+        startTime: String(s.startTime || '09:00 AM').trim(),
+        endTime: String(s.endTime || '05:00 PM').trim(),
+        venue: String(s.venue || 'VIT Campus').trim(),
+        scanningEnabled: s.scanningEnabled !== false,
+        createdAt: now,
+        updatedAt: now
+      };
+      createdSessions.push(sessDoc);
+    }
+
+    const batch = db.batch();
+    batch.set(db.collection(iw.COLLECTIONS.EVENTS).doc(eventId), eventDoc);
+    for (const s of createdSessions) {
+      batch.set(db.collection(iw.COLLECTIONS.SESSIONS).doc(s.id), s);
+    }
+    await batch.commit();
+
+    return res.status(201).json({ event: { ...eventDoc, sessions: createdSessions } });
+  } catch (err) {
+    console.error('POST /admin/events error:', err);
+    return res.status(500).json({ error: 'Failed to create Innovation Week event.' });
+  }
+});
+
+router.put('/admin/events/:eventId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const db = getDb();
+    const evRef = db.collection(iw.COLLECTIONS.EVENTS).doc(eventId);
+    const evSnap = await evRef.get();
+    if (!evSnap.exists) {
+      return res.status(404).json({ error: 'Event not found.' });
+    }
+
+    const existing = evSnap.data();
+    const body = req.body || {};
+    const now = new Date().toISOString();
+
+    const updatedEvent = {
+      ...existing,
+      id: eventId,
+      name: body.name !== undefined ? String(body.name).trim() : existing.name,
+      description: body.description !== undefined ? String(body.description).trim() : existing.description,
+      posterUrl: body.posterUrl !== undefined ? String(body.posterUrl).trim() : existing.posterUrl,
+      category: body.category !== undefined ? String(body.category).trim() : existing.category,
+      status: ['Upcoming', 'Active', 'Completed'].includes(body.status) ? body.status : existing.status,
+      capacity: body.capacity !== undefined ? (body.capacity ? Number(body.capacity) : null) : existing.capacity,
+      scanningEnabled: body.scanningEnabled !== undefined ? Boolean(body.scanningEnabled) : existing.scanningEnabled,
+      adminScanningOverride: body.adminScanningOverride !== undefined ? Boolean(body.adminScanningOverride) : existing.adminScanningOverride,
+      archived: body.archived !== undefined ? Boolean(body.archived) : existing.archived,
+      updatedAt: now
+    };
+
+    const batch = db.batch();
+    batch.set(evRef, updatedEvent);
+
+    let finalSessions = [];
+    if (Array.isArray(body.sessions) && body.sessions.length > 0) {
+      const existingSessSnap = await db.collection(iw.COLLECTIONS.SESSIONS).where('eventId', '==', eventId).get();
+      const incomingIds = new Set();
+
+      body.sessions.forEach((s, idx) => {
+        const sid = s.id || `iw_sess_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+        incomingIds.add(sid);
+        const sessDoc = {
+          id: sid,
+          eventId,
+          label: String(s.label || `Session ${idx + 1}`).trim(),
+          date: String(s.date || '').trim(),
+          startTime: String(s.startTime || '09:00 AM').trim(),
+          endTime: String(s.endTime || '05:00 PM').trim(),
+          venue: String(s.venue || 'VIT Campus').trim(),
+          scanningEnabled: s.scanningEnabled !== false,
+          createdAt: s.createdAt || now,
+          updatedAt: now
+        };
+        finalSessions.push(sessDoc);
+        batch.set(db.collection(iw.COLLECTIONS.SESSIONS).doc(sid), sessDoc);
+      });
+
+      existingSessSnap.docs.forEach((d) => {
+        if (!incomingIds.has(d.id)) {
+          batch.delete(d.ref);
+        }
+      });
+    } else {
+      const sessSnap = await db.collection(iw.COLLECTIONS.SESSIONS).where('eventId', '==', eventId).get();
+      finalSessions = sessSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+
+    await batch.commit();
+    return res.json({ event: { ...updatedEvent, sessions: iw.sortSessionsChronologically(finalSessions) } });
+  } catch (err) {
+    console.error('PUT /admin/events/:eventId error:', err);
+    return res.status(500).json({ error: 'Failed to update event.' });
+  }
+});
+
+router.delete('/admin/events/:eventId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const db = getDb();
+
+    if (req.query?.archive === 'true') {
+      const evRef = db.collection(iw.COLLECTIONS.EVENTS).doc(eventId);
+      const snap = await evRef.get();
+      if (!snap.exists) return res.status(404).json({ error: 'Event not found.' });
+      await evRef.set({ ...snap.data(), archived: true, updatedAt: new Date().toISOString() });
+      return res.json({ success: true, archived: true });
+    }
+
+    const [sessSnap, coordSnap] = await Promise.all([
+      db.collection(iw.COLLECTIONS.SESSIONS).where('eventId', '==', eventId).get(),
+      db.collection(iw.COLLECTIONS.COORDINATORS).get()
+    ]);
+
+    const ops = [db.collection(iw.COLLECTIONS.EVENTS).doc(eventId).delete()];
+    sessSnap.docs.forEach((d) => ops.push(d.ref.delete()));
+    coordSnap.docs.forEach((d) => {
+      const data = d.data();
+      if (Array.isArray(data.assignedEventIds) && data.assignedEventIds.includes(eventId)) {
+        ops.push(d.ref.set({
+          ...data,
+          assignedEventIds: data.assignedEventIds.filter((id) => id !== eventId),
+          updatedAt: new Date().toISOString()
+        }));
+      }
+    });
+    await Promise.all(ops);
+
+    return res.json({ success: true });
+  } catch (err) {
+    console.error('DELETE /admin/events/:eventId error:', err);
+    return res.status(500).json({ error: 'Failed to delete event.' });
+  }
+});
+
+router.patch('/admin/settings', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDb();
+    const ref = db.collection(iw.COLLECTIONS.SETTINGS).doc('global');
+    const snap = await ref.get();
+    const prev = snap.exists ? snap.data() : { allowGlobalOverride: false, windowBufferMinutes: 15 };
+    const next = {
+      allowGlobalOverride: req.body?.allowGlobalOverride !== undefined ? Boolean(req.body.allowGlobalOverride) : prev.allowGlobalOverride,
+      windowBufferMinutes: req.body?.windowBufferMinutes !== undefined ? Math.max(0, Number(req.body.windowBufferMinutes) || 0) : prev.windowBufferMinutes,
+      updatedBy: req.user.email,
+      updatedAt: new Date().toISOString()
+    };
+    await ref.set(next);
+    return res.json({ settings: next });
+  } catch (err) {
+    console.error('PATCH /admin/settings error:', err);
+    return res.status(500).json({ error: 'Failed to update admin settings.' });
+  }
+});
+
+router.post('/admin/coordinators', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const email = iw.normalizeEmail(req.body?.email);
+    const regNo = iw.normalizeRegNo(req.body?.regNo);
+    const assignedEventIds = Array.isArray(req.body?.assignedEventIds) ? [...new Set(req.body.assignedEventIds.filter(Boolean))] : [];
+    const customPassword = req.body?.password ? String(req.body.password).trim() : '';
+
+    if (!name || name.length < 2) {
+      return res.status(400).json({ error: 'Coordinator full name is required.' });
+    }
+    if (!iw.isValidVitStudentEmail(email)) {
+      return res.status(400).json({ error: 'Coordinator username must be an official @vitstudent.ac.in email address.' });
+    }
+    if (!iw.isValidVitRegNo(regNo)) {
+      return res.status(400).json({ error: 'Please provide a valid 9-character VIT registration number.' });
+    }
+    if (customPassword) {
+      if (customPassword.length < 8) {
+        return res.status(400).json({ error: 'Coordinator credential/password must be at least 8 characters long.' });
+      }
+      if (iw.normalizeRegNo(customPassword) === regNo) {
+        return res.status(400).json({ error: 'Coordinator password cannot be the registration number alone.' });
+      }
+    }
+
+    const db = getDb();
+    const coordId = `iwc_${regNo}`;
+    const coordRef = db.collection(iw.COLLECTIONS.COORDINATORS).doc(coordId);
+    const [existingById, existingByEmail] = await Promise.all([
+      coordRef.get(),
+      db.collection(iw.COLLECTIONS.COORDINATORS).where('email', '==', email).limit(1).get()
+    ]);
+
+    if (!existingByEmail.empty && existingByEmail.docs[0].id !== coordId) {
+      return res.status(409).json({ error: `Email ${email} is already bound to coordinator ${existingByEmail.docs[0].data().regNo}.` });
+    }
+
+    const now = new Date().toISOString();
+    let issuedActivationCode = null;
+    let passwordHash = existingById.exists ? existingById.data().passwordHash || null : null;
+    let activationCodeHash = existingById.exists ? existingById.data().activationCodeHash || null : null;
+    let mustActivate = existingById.exists ? Boolean(existingById.data().mustActivate) : true;
+
+    if (customPassword) {
+      passwordHash = await iw.hashPassword(customPassword);
+      activationCodeHash = null;
+      mustActivate = false;
+    } else if (!passwordHash) {
+      issuedActivationCode = iw.generateActivationCode();
+      activationCodeHash = await iw.hashPassword(issuedActivationCode);
+      mustActivate = true;
+    }
+
+    const prevEvents = existingById.exists && Array.isArray(existingById.data().assignedEventIds)
+      ? existingById.data().assignedEventIds
+      : [];
+    const mergedEvents = [...new Set([...prevEvents, ...assignedEventIds])];
+
+    const payload = {
+      id: coordId,
+      name,
+      email,
+      regNo,
+      assignedEventIds: mergedEvents,
+      passwordHash,
+      activationCodeHash,
+      mustActivate,
+      isActive: true,
+      assignedBy: req.user.email,
+      createdAt: existingById.exists ? existingById.data().createdAt : now,
+      updatedAt: now
+    };
+
+    await coordRef.set(payload);
+
+    return res.status(existingById.exists ? 200 : 201).json({
+      coordinator: iw.sanitizeCoordinator(payload),
+      issuedActivationCode
+    });
+  } catch (err) {
+    console.error('POST /admin/coordinators error:', err);
+    return res.status(500).json({ error: 'Failed to assign coordinator.' });
+  }
+});
+
+router.put('/admin/coordinators/:coordId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { coordId } = req.params;
+    const db = getDb();
+    const ref = db.collection(iw.COLLECTIONS.COORDINATORS).doc(coordId);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Coordinator not found.' });
+    }
+
+    const existing = snap.data();
+    const body = req.body || {};
+    let issuedActivationCode = null;
+    let activationCodeHash = existing.activationCodeHash || null;
+    let passwordHash = existing.passwordHash || null;
+    let mustActivate = Boolean(existing.mustActivate);
+
+    if (body.regenerateActivationCode) {
+      issuedActivationCode = iw.generateActivationCode();
+      activationCodeHash = await iw.hashPassword(issuedActivationCode);
+      passwordHash = null;
+      mustActivate = true;
+    }
+
+    const updated = {
+      ...existing,
+      id: coordId,
+      name: body.name !== undefined ? String(body.name).trim() : existing.name,
+      assignedEventIds: Array.isArray(body.assignedEventIds) ? [...new Set(body.assignedEventIds.filter(Boolean))] : existing.assignedEventIds,
+      isActive: body.isActive !== undefined ? Boolean(body.isActive) : existing.isActive,
+      passwordHash,
+      activationCodeHash,
+      mustActivate,
+      updatedAt: new Date().toISOString()
+    };
+
+    await ref.set(updated);
+    return res.json({
+      coordinator: iw.sanitizeCoordinator(updated),
+      issuedActivationCode
+    });
+  } catch (err) {
+    console.error('PUT /admin/coordinators/:coordId error:', err);
+    return res.status(500).json({ error: 'Failed to update coordinator.' });
+  }
+});
+
+router.delete('/admin/coordinators/:coordId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { coordId } = req.params;
+    const db = getDb();
+    const ref = db.collection(iw.COLLECTIONS.COORDINATORS).doc(coordId);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Coordinator not found.' });
+    }
+
+    await ref.set({
+      ...snap.data(),
+      isActive: false,
+      assignedEventIds: [],
+      updatedAt: new Date().toISOString()
+    });
+
+    return res.json({ success: true });
+  } catch (err) {
+    console.error('DELETE /admin/coordinators/:coordId error:', err);
+    return res.status(500).json({ error: 'Failed to revoke coordinator access.' });
+  }
+});
+
+router.get('/admin/attendance', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const {
+      eventId = '',
+      sessionId = '',
+      date = '',
+      search = '',
+      scanType = 'VALID',
+      page = '1',
+      pageSize = '50'
+    } = req.query || {};
+
+    const db = getDb();
+    const [attSnap, logSnap] = await Promise.all([
+      eventId ? db.collection(iw.COLLECTIONS.ATTENDANCE).where('eventId', '==', eventId).get() : db.collection(iw.COLLECTIONS.ATTENDANCE).get(),
+      eventId ? db.collection(iw.COLLECTIONS.SCAN_LOGS).where('eventId', '==', eventId).get() : db.collection(iw.COLLECTIONS.SCAN_LOGS).get()
+    ]);
+
+    const validItems = attSnap.docs.map((d) => ({
+      ...d.data(),
+      scanType: 'VALID'
+    }));
+    const logItems = logSnap.docs.map((d) => d.data());
+    const dupCount = logItems.filter((l) => l.scanType === 'DUPLICATE').length;
+    const invCount = logItems.filter((l) => l.scanType === 'INVALID_ID').length;
+
+    let combined = [];
+    if (scanType === 'VALID') combined = validItems;
+    else if (scanType === 'DUPLICATE') combined = logItems.filter((l) => l.scanType === 'DUPLICATE');
+    else if (scanType === 'INVALID_ID') combined = logItems.filter((l) => l.scanType === 'INVALID_ID');
+    else combined = [...validItems, ...logItems];
+
+    if (sessionId) {
+      combined = combined.filter((item) => item.sessionId === sessionId);
+    }
+    if (date) {
+      combined = combined.filter((item) => (item.sessionDate || '').includes(date));
+    }
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      combined = combined.filter((item) =>
+        String(item.regNo || item.rawInput || '').toLowerCase().includes(q) ||
+        String(item.eventName || '').toLowerCase().includes(q) ||
+        String(item.school || '').toLowerCase().includes(q) ||
+        String(item.coordinatorEmail || item.coordinatorName || '').toLowerCase().includes(q)
+      );
+    }
+
+    combined.sort((a, b) => (b.serverTimestampMs || 0) - (a.serverTimestampMs || 0));
+
+    const pNum = Math.max(1, parseInt(page, 10) || 1);
+    const pSize = Math.min(200, Math.max(10, parseInt(pageSize, 10) || 50));
+    const start = (pNum - 1) * pSize;
+    const paged = combined.slice(start, start + pSize);
+
+    return res.json({
+      items: paged,
+      total: combined.length,
+      page: pNum,
+      pageSize: pSize,
+      totalPages: Math.max(1, Math.ceil(combined.length / pSize)),
+      stats: {
+        totalSuccessful: validItems.length,
+        totalDuplicates: dupCount,
+        totalInvalid: invCount
+      }
+    });
+  } catch (err) {
+    console.error('GET /admin/attendance error:', err);
+    return res.status(500).json({ error: 'Failed to load Innovation Week attendance records.' });
+  }
+});
+
+router.get('/admin/events/:eventId/export', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDb();
+    const out = await iw.buildSingleEventAttendanceWorkbook(db, req.params.eventId);
+    if (!out) {
+      return res.status(404).json({ error: 'Event not found.' });
+    }
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${out.filename}"`);
+    return res.send(Buffer.from(out.buffer));
+  } catch (err) {
+    console.error('GET /admin/events/:eventId/export error:', err);
+    return res.status(500).json({ error: 'Failed to export event attendance Excel.' });
+  }
+});
+
+router.post('/admin/bulk-segregate', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const eventIds = Array.isArray(req.body?.eventIds) ? req.body.eventIds : [];
+    const db = getDb();
+    const result = await iw.executeBulkSegregationForEvents(db, {
+      eventIds,
+      processedBy: req.user.email
+    });
+
+    if (req.query?.format === 'zip') {
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${result.zipFilename}"`);
+      return res.send(result.zipBuffer);
+    }
+
+    return res.json({
+      success: true,
+      summary: result.summary,
+      zipFilename: result.zipFilename,
+      zipBase64: result.zipBuffer.toString('base64')
+    });
+  } catch (err) {
+    console.error('POST /admin/bulk-segregate error:', err);
+    return res.status(400).json({ error: err.message || 'Bulk segregation processing failed.' });
+  }
+});
+
+module.exports = router;
