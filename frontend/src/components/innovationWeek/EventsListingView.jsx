@@ -391,7 +391,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               <div key={activeDayItem.date} className="iw-ed-agenda">
                 <div className="iw-ed-agenda-head">
                   <div className="iw-ed-agenda-title">
-                    <span className="iw-ed-agenda-dot" style={{ background: activeDayItem.accent }} />
+                    <span className="iw-ed-agenda-dot" />
                     <span>
                       {activeDayItem.dayNum} {activeDayItem.month} — {activeDayItem.weekday}
                     </span>
