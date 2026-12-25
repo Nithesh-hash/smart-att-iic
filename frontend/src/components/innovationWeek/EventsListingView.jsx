@@ -433,55 +433,64 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                       ? 'iw-status-completed'
                       : 'iw-status-upcoming';
 
+                const fallbackThumb = ev.order
+                  ? `/iw2027-events/${String(ev.order).padStart(2, '0')}.webp`
+                  : '';
+                const thumbSrc = ev.posterUrl || fallbackThumb;
+
                 return (
                   <article key={`${group.dateIso || 'tba'}_${ev.id}`} className="iw-event-card">
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          {ev.category && (
-                            <span
-                              className="iw-cat-pill"
-                              style={{ color: '#0f172a', background: catStyle.bg, borderColor: catStyle.border }}
-                            >
-                              <span className="iw-cat-dot" style={{ background: catStyle.color }} />
-                              {ev.category}
-                            </span>
-                          )}
-                          <span className={`iw-status-badge ${statusClass}`}>{ev.status}</span>
+                    <div className="iw-event-thumb-wrap">
+                      {thumbSrc ? (
+                        <img
+                          src={thumbSrc}
+                          alt={ev.name}
+                          className="iw-event-thumb"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : (
+                        <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: catStyle.color, background: catStyle.bg }}>
+                          <Calendar size={32} />
                         </div>
-                        {ev.posterUrl ? (
-                          <img
-                            src={ev.posterUrl}
-                            alt={ev.name}
-                            style={{ height: 34, width: 34, borderRadius: 6, objectFit: 'cover', border: '1px solid #e2e8f0' }}
-                          />
-                        ) : ev.order ? (
-                          <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>
-                            #{String(ev.order).padStart(2, '0')}
+                      )}
+                      {ev.order && (
+                        <span className="iw-event-num-badge">
+                          #{String(ev.order).padStart(2, '0')}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="iw-event-body">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        {ev.category && (
+                          <span
+                            className="iw-cat-pill"
+                            style={{ color: '#0f172a', background: catStyle.bg, borderColor: catStyle.border }}
+                          >
+                            <span className="iw-cat-dot" style={{ background: catStyle.color }} />
+                            {ev.category}
                           </span>
-                        ) : null}
+                        )}
+                        <span className={`iw-status-badge ${statusClass}`}>{ev.status}</span>
                       </div>
 
-                      <h3 style={{ margin: '0 0 6px', fontSize: 16.5, fontWeight: 800, color: '#0f172a' }}>
+                      <h3 style={{ margin: 0, fontSize: 17.5, fontWeight: 800, color: '#0f172a' }}>
                         {ev.name}
                       </h3>
 
                       {ev.description && (
                         <p style={{
-                          margin: '0 0 12px',
-                          fontSize: 13,
+                          margin: 0,
+                          fontSize: 13.5,
                           color: '#475569',
-                          lineHeight: 1.5,
-                          display: '-webkit-box',
-                          WebkitLineClamp: 3,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden'
+                          lineHeight: 1.5
                         }}>
                           {ev.description}
                         </p>
                       )}
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div className="iw-event-meta-row">
                         <div className="iw-meta-line">
                           <Calendar size={14} color="#190059" />
                           <span>{formatReadableDate(displaySession.date || ev.primaryDate)}</span>
@@ -504,15 +513,16 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      className="iw-btn-primary"
-                      style={{ width: '100%' }}
-                      onClick={() => setSelectedEvent(ev)}
-                    >
-                      <span>View Event Details</span>
-                      <ArrowRight size={15} />
-                    </button>
+                    <div className="iw-event-action">
+                      <button
+                        type="button"
+                        className="iw-btn-primary"
+                        onClick={() => setSelectedEvent(ev)}
+                      >
+                        <span>View Event Details</span>
+                        <ArrowRight size={15} />
+                      </button>
+                    </div>
                   </article>
                 );
               })}
@@ -566,11 +576,11 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               </button>
             </div>
 
-            {selectedEvent.posterUrl && (
+            {(selectedEvent.posterUrl || selectedEvent.order) && (
               <img
-                src={selectedEvent.posterUrl}
+                src={selectedEvent.posterUrl || `/iw2027-events/${String(selectedEvent.order).padStart(2, '0')}.webp`}
                 alt={selectedEvent.name}
-                style={{ width: '100%', maxHeight: 220, objectFit: 'contain', background: '#f8fafc', borderRadius: 8, marginBottom: 14, border: '1px solid #e2e8f0' }}
+                style={{ width: '100%', maxHeight: 240, objectFit: 'cover', background: '#f8fafc', borderRadius: 10, marginBottom: 14, border: '1px solid #e2e8f0' }}
               />
             )}
 

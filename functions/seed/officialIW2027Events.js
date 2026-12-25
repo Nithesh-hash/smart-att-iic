@@ -179,17 +179,45 @@ async function seedOfficialIW2027Events(dbParam = null, { force = false, created
   ]);
 
   const settings = settingsSnap.exists ? settingsSnap.data() : {};
+  const existingById = new Map();
+  const existingByName = new Map();
+  evSnap.docs.forEach((d) => {
+    const data = d.data();
+    existingById.set(d.id, { id: d.id, ...data });
+    if (data?.name) existingByName.set(String(data.name).trim().toLowerCase(), { id: d.id, ...data });
+  });
+
   if (!force && (settings.officialEventsSeeded === true || evSnap.size > 0)) {
+    // Backfill official photos onto already-seeded official events once
+    if (settings.officialEventPostersVersion !== 2 && evSnap.size > 0) {
+      const now = new Date().toISOString();
+      const backfillBatch = db.batch();
+      let updatedCount = 0;
+      for (const item of OFFICIAL_IW2027_EVENTS) {
+        const pad = String(item.order).padStart(2, '0');
+        const eventId = `iw_ev_official_${pad}`;
+        const existing = existingById.get(eventId) || existingByName.get(item.name.toLowerCase());
+        if (existing && !existing.posterUrl) {
+          backfillBatch.set(
+            db.collection(COLLECTIONS.EVENTS).doc(existing.id),
+            { posterUrl: `/iw2027-events/${pad}.webp`, updatedAt: now },
+            { merge: true }
+          );
+          updatedCount++;
+        }
+      }
+      backfillBatch.set(
+        db.collection(COLLECTIONS.SETTINGS).doc('global'),
+        { officialEventPostersVersion: 2 },
+        { merge: true }
+      );
+      await backfillBatch.commit();
+      return { skipped: true, backfilledPosters: updatedCount, count: evSnap.size };
+    }
     return { skipped: true, count: evSnap.size };
   }
 
   const now = new Date().toISOString();
-  const existingByName = new Map();
-  evSnap.docs.forEach((d) => {
-    const data = d.data();
-    if (data?.name) existingByName.set(String(data.name).trim().toLowerCase(), { id: d.id, ...data });
-  });
-
   const batch = db.batch();
   let createdCount = 0;
 
@@ -206,7 +234,7 @@ async function seedOfficialIW2027Events(dbParam = null, { force = false, created
       name: item.name,
       description: item.description,
       highlights: Array.isArray(item.highlights) ? item.highlights : [],
-      posterUrl: existing?.posterUrl || '',
+      posterUrl: existing?.posterUrl || `/iw2027-events/${pad}.webp`,
       category: item.category,
       status: existing?.status || 'Upcoming',
       capacity: existing?.capacity || null,
