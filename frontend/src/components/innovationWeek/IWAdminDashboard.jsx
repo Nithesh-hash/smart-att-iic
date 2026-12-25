@@ -267,6 +267,7 @@ export default function IWAdminDashboard() {
         setBannerMsg({ type: 'success', text: `Created event "${evForm.name}".` });
       }
       setEventModalOpen(false);
+      window.dispatchEvent(new CustomEvent('iw2027_events_updated'));
       await loadOverview();
     } catch (err) {
       setBannerMsg({ type: 'error', text: err?.message || 'Failed to save event.' });
@@ -278,6 +279,7 @@ export default function IWAdminDashboard() {
   const handleToggleEventFlag = async (ev, field) => {
     try {
       await updateIWEvent(ev.id, { [field]: !ev[field] });
+      window.dispatchEvent(new CustomEvent('iw2027_events_updated'));
       await loadOverview();
     } catch (err) {
       setBannerMsg({ type: 'error', text: err?.message || 'Failed to update event setting.' });
@@ -290,6 +292,7 @@ export default function IWAdminDashboard() {
     try {
       await deleteIWEvent(ev.id, archiveOnly);
       setBannerMsg({ type: 'success', text: archiveOnly ? `Archived "${ev.name}".` : `Deleted "${ev.name}".` });
+      window.dispatchEvent(new CustomEvent('iw2027_events_updated'));
       await loadOverview();
     } catch (err) {
       setBannerMsg({ type: 'error', text: err?.message || 'Failed to update event.' });

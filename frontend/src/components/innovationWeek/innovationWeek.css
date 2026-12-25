@@ -928,3 +928,546 @@
     padding: 10px 14px;
   }
 }
+
+/* ==========================================================================
+   INNOVATION WEEK 2027 — 3D FLOATING EXHIBITION GALLERY
+   ========================================================================== */
+
+.iw3d-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.iw3d-mode-heading {
+  margin: 0;
+  font-family: var(--iw-font-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: #190059;
+  letter-spacing: -0.02em;
+}
+
+.iw3d-mode-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.iw3d-mode-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.iw3d-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.iw3d-mode-btn.active {
+  background: #0b0d17;
+  border-color: #0b0d17;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(11, 13, 23, 0.18);
+}
+
+.iw3d-loading-stage {
+  height: 540px;
+  border-radius: 20px;
+  background: #06070c;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.iw3d-gallery-shell {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #111526 0%, #06070c 72%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.32);
+  color: #f8fafc;
+}
+
+.iw3d-gallery-shell.fullscreen {
+  border-radius: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.iw3d-hud-top {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: rgba(8, 10, 18, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.iw3d-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #e2e8f0;
+}
+
+.iw3d-count-badge {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.iw3d-zone-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.iw3d-zone-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.iw3d-zone-pill:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.iw3d-zone-pill.active {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--zone-color, #e2e8f0);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.08);
+}
+
+.iw3d-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.iw3d-zone-cnt {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.iw3d-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iw3d-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.iw3d-icon-btn:hover,
+.iw3d-icon-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.iw3d-canvas-stage {
+  position: relative;
+  height: clamp(500px, 68vh, 720px);
+  width: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.iw3d-gallery-shell.fullscreen .iw3d-canvas-stage {
+  flex: 1;
+  height: auto;
+}
+
+.iw3d-canvas-stage:active {
+  cursor: grabbing;
+}
+
+.iw3d-hud-bottom {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.iw3d-hover-readout {
+  pointer-events: none;
+}
+
+.iw3d-hover-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background: rgba(7, 9, 16, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid #ff5b2e;
+  color: #ffffff;
+  font-size: 12.5px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.iw3d-hover-cat {
+  font-size: 11px;
+  color: #94a3b8;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.iw3d-hover-cta {
+  font-size: 11px;
+  color: #cbd5e1;
+  opacity: 0.85;
+}
+
+.iw3d-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border-radius: 9999px;
+  background: rgba(7, 9, 16, 0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.iw3d-depth-control {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  background: rgba(7, 9, 16, 0.8);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.iw3d-depth-control input[type='range'] {
+  width: 110px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+/* Fallback / Mobile Touch Exhibition Grid */
+.iw3d-fallback {
+  padding: 18px;
+}
+
+.iw3d-fallback-zones {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.iw3d-fallback-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.iw3d-fallback-card {
+  text-align: left;
+  background: rgba(15, 19, 34, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 3px solid var(--zone-color, #ff5b2e);
+  border-radius: 14px;
+  overflow: hidden;
+  color: #f8fafc;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.iw3d-fallback-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--zone-color, #ff5b2e);
+}
+
+.iw3d-fallback-img {
+  width: 100%;
+  height: 132px;
+  object-fit: cover;
+  display: block;
+}
+
+.iw3d-fallback-body {
+  padding: 12px 14px 14px;
+}
+
+.iw3d-fallback-cat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.iw3d-fallback-body h4 {
+  margin: 0 0 6px;
+  font-family: var(--iw-font-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.iw3d-fallback-body p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+/* Glass Event Details Overlay */
+.iw3d-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(3, 4, 9, 0.72);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.iw3d-overlay-card {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(17, 21, 36, 0.96) 0%, rgba(9, 11, 20, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  color: #f8fafc;
+}
+
+.iw3d-overlay-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(7, 9, 16, 0.78);
+  color: #f8fafc;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.iw3d-overlay-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.iw3d-overlay-media {
+  width: 100%;
+  height: 220px;
+  overflow: hidden;
+  background: #0b0e18;
+}
+
+.iw3d-overlay-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.iw3d-overlay-content {
+  padding: 20px 22px 22px;
+}
+
+.iw3d-overlay-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.iw3d-overlay-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.iw3d-overlay-status {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.iw3d-overlay-content h3 {
+  margin: 0 0 10px;
+  font-family: var(--iw-font-display);
+  font-size: 21px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.025em;
+}
+
+.iw3d-overlay-desc {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+
+.iw3d-overlay-highlights {
+  margin: 0 0 16px;
+  padding-left: 18px;
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.iw3d-overlay-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 18px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.iw3d-overlay-meta > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iw3d-overlay-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.iw3d-btn-secondary {
+  padding: 9px 16px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.iw3d-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 9px;
+  border: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .iw3d-canvas-stage {
+    height: 440px;
+  }
+  .iw3d-hover-cta,
+  .iw3d-hover-cat {
+    display: none;
+  }
+  .iw3d-hud-bottom {
+    justify-content: center;
+  }
+}
