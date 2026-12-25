@@ -243,7 +243,11 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
           <span>VIT-IST · Official Countdown</span>
         </div>
 
-        <h1 className="iw-countdown-heading">Innovation Week 2027 begins in</h1>
+        <h1 className="iw-hero-lockup">
+          <span className="iw-hero-solid">Innovation Week</span>
+          <span className="iw-hero-year">2027</span>
+        </h1>
+        <p className="iw-countdown-subtitle">begins in</p>
 
         <div className="iw-countdown-grid">
           {countdown.groups.map((grp) => (

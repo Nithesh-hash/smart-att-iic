@@ -171,6 +171,38 @@
   margin-bottom: 14px;
 }
 
+.iw-hero-lockup {
+  margin: 4px 0 8px;
+  font-family: var(--iw-font-display);
+  font-size: clamp(22px, 4.1vw, 50px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.28em;
+}
+
+.iw-hero-solid {
+  color: #12131a;
+}
+
+.iw-hero-year {
+  color: transparent;
+  -webkit-text-stroke: 1.8px #12131a;
+}
+
+.iw-countdown-subtitle {
+  margin: 0 0 26px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
 .iw-countdown-heading {
   margin: 0 0 28px;
   font-family: var(--iw-font-display);
