@@ -83,11 +83,71 @@ const OFFICIAL_MARQUEE_EVENT_NAMES = [
 ];
 
 const FIVE_DAY_MILESTONES = [
-  { day: 1, date: '2027-03-15', weekday: 'MONDAY', month: 'MARCH', dayNum: '15', accent: '#ff6b42' },
-  { day: 2, date: '2027-03-16', weekday: 'TUESDAY', month: 'MARCH', dayNum: '16', accent: '#fbbf24' },
-  { day: 3, date: '2027-03-17', weekday: 'WEDNESDAY', month: 'MARCH', dayNum: '17', accent: '#356BEB' },
-  { day: 4, date: '2027-03-18', weekday: 'THURSDAY', month: 'MARCH', dayNum: '18', accent: '#a78bfa' },
-  { day: 5, date: '2027-03-19', weekday: 'FRIDAY', month: 'MARCH', dayNum: '19', accent: '#2dd4bf' }
+  {
+    day: 1,
+    date: '2027-03-15',
+    weekday: 'MONDAY',
+    month: 'MARCH',
+    dayNum: '15',
+    accent: '#ff6b42',
+    dayLabel: 'DAY ONE',
+    badge: 'DAY ONE · MON 15TH MAR',
+    headline: 'One flagship event, every day.',
+    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
+    footnote: 'Day one is Monday, 15th March. One flagship event kicks off the week — full lineup coming soon.'
+  },
+  {
+    day: 2,
+    date: '2027-03-16',
+    weekday: 'TUESDAY',
+    month: 'MARCH',
+    dayNum: '16',
+    accent: '#fbbf24',
+    dayLabel: 'DAY TWO',
+    badge: 'DAY TWO · TUE 16TH MAR',
+    headline: 'One flagship event, every day.',
+    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
+    footnote: 'Day two is Tuesday, 16th March. A fresh flagship event takes the stage — full lineup coming soon.'
+  },
+  {
+    day: 3,
+    date: '2027-03-17',
+    weekday: 'WEDNESDAY',
+    month: 'MARCH',
+    dayNum: '17',
+    accent: '#356BEB',
+    dayLabel: 'DAY THREE',
+    badge: 'DAY THREE · WED 17TH MAR',
+    headline: 'One flagship event, every day.',
+    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
+    footnote: 'Day three is Wednesday, 17th March. Midweek brings the next flagship event — full lineup coming soon.'
+  },
+  {
+    day: 4,
+    date: '2027-03-18',
+    weekday: 'THURSDAY',
+    month: 'MARCH',
+    dayNum: '18',
+    accent: '#a78bfa',
+    dayLabel: 'DAY FOUR',
+    badge: 'DAY FOUR · THU 18TH MAR',
+    headline: 'One flagship event, every day.',
+    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
+    footnote: 'Day four is Thursday, 18th March. Another flagship event anchors the day — full lineup coming soon.'
+  },
+  {
+    day: 5,
+    date: '2027-03-19',
+    weekday: 'FRIDAY',
+    month: 'MARCH',
+    dayNum: '19',
+    accent: '#2dd4bf',
+    dayLabel: 'DAY FIVE',
+    badge: 'DAY FIVE · FRI 19TH MAR',
+    headline: 'One flagship event, every day.',
+    subtext: 'Five days, five headline moments — plus workshops, talks and showcases all week.',
+    footnote: 'Day five is Friday, 19th March. The final flagship event closes the week — full lineup coming soon.'
+  }
 ];
 
 function computeRemainingTime(isoTarget) {
@@ -242,10 +302,6 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
     return events.filter((ev) => {
       if (statusFilter !== 'ALL' && ev.status !== statusFilter) return false;
       if (selectedCategory !== 'ALL' && String(ev.category || '').trim() !== selectedCategory) return false;
-      if (selectedDay !== 'ALL') {
-        const hasDay = ev.sessions?.some((s) => s.date === selectedDay) || ev.primaryDate === selectedDay;
-        if (!hasDay) return false;
-      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = ev.name?.toLowerCase().includes(q);
@@ -258,12 +314,12 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
       }
       return true;
     });
-  }, [events, statusFilter, selectedCategory, selectedDay, searchQuery]);
+  }, [events, statusFilter, selectedCategory, searchQuery]);
 
   // Group events chronologically by scheduled session date (or primary date)
   const groupedByDay = useMemo(() => {
     const dayDates = dates.length > 0
-      ? (selectedDay === 'ALL' ? dates : dates.filter((d) => d === selectedDay))
+      ? dates
       : Array.from(new Set(filteredEvents.map((e) => e.primaryDate).filter(Boolean))).sort();
 
     const groups = dayDates.map((dateIso) => {
@@ -277,12 +333,12 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
     const unscheduled = filteredEvents.filter(
       (ev) => !ev.primaryDate && (!ev.sessions || ev.sessions.length === 0 || ev.sessions.every((s) => !s.date))
     );
-    if (unscheduled.length > 0 && selectedDay === 'ALL') {
+    if (unscheduled.length > 0) {
       groups.push({ dateIso: '', dayNum: groups.length + 1, events: unscheduled });
     }
 
     return groups;
-  }, [filteredEvents, dates, selectedDay]);
+  }, [filteredEvents, dates]);
 
   return (
     <div>
@@ -375,7 +431,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                               {item.dayNum} {item.month} — {item.weekday}
                             </span>
                             <span className="iw-ed-count">
-                              {item.eventCount} Scheduled {item.eventCount === 1 ? 'Event' : 'Events'}
+                              {item.dayLabel}
                             </span>
                           </div>
                         </div>
@@ -386,49 +442,21 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               </div>
             </div>
 
-            {/* Smooth Focused-Day Scheduled Events Readout (Real Database Data Only) */}
+            {/* Smooth Focused-Day Flagship Editorial Readout */}
             {activeDayItem && (
               <div key={activeDayItem.date} className="iw-ed-agenda">
                 <div className="iw-ed-agenda-head">
                   <div className="iw-ed-agenda-title">
                     <span className="iw-ed-agenda-dot" />
-                    <span>
-                      {activeDayItem.dayNum} {activeDayItem.month} — {activeDayItem.weekday}
-                    </span>
+                    <span>{activeDayItem.badge}</span>
                   </div>
-                  <span className="iw-ed-agenda-count">
-                    {activeDayItem.eventCount} Scheduled {activeDayItem.eventCount === 1 ? 'Event' : 'Events'}
-                  </span>
                 </div>
 
-                {activeDayItem.scheduledEvents.length === 0 ? (
-                  <p className="iw-ed-agenda-empty">
-                    No events scheduled for {activeDayItem.dayNum} {activeDayItem.month} ({activeDayItem.weekday}) yet — official schedule dates TBA.
-                  </p>
-                ) : (
-                  <div className="iw-ed-agenda-list">
-                    {activeDayItem.scheduledEvents.map((ev) => {
-                      const daySess = ev.sessions?.find((s) => s.date === activeDayItem.date) || ev.sessions?.[0] || {};
-                      return (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          className="iw-ed-agenda-row"
-                          onClick={() => setSelectedEvent(ev)}
-                        >
-                          <span className="iw-ed-agenda-name">{ev.name}</span>
-                          <span className="iw-ed-agenda-meta">
-                            {daySess.startTime && daySess.startTime !== 'Dates TBA'
-                              ? (daySess.endTime ? `${daySess.startTime} – ${daySess.endTime}` : daySess.startTime)
-                              : 'Time TBA'}
-                            {' · '}
-                            {daySess.venue || ev.primaryVenue || 'VIT Vellore'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <div className="iw-ed-flagship-card">
+                  <h3 className="iw-ed-flagship-title">{activeDayItem.headline}</h3>
+                  <p className="iw-ed-flagship-subtext">{activeDayItem.subtext}</p>
+                  <p className="iw-ed-flagship-footnote">{activeDayItem.footnote}</p>
+                </div>
               </div>
             )}
           </section>
