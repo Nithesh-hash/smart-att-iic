@@ -55,11 +55,11 @@ const DEFAULT_OPENING_CONFIG = {
 };
 
 const FIVE_DAY_MILESTONES = [
-  { day: 1, date: '2027-03-15', weekday: 'Mon', dayNum: '15', suffix: 'TH', accent: '#ff5b2e', activeInk: '#0f172a' },
-  { day: 2, date: '2027-03-16', weekday: 'Tue', dayNum: '16', suffix: 'TH', accent: '#ffbf1f', activeInk: '#0f172a' },
-  { day: 3, date: '2027-03-17', weekday: 'Wed', dayNum: '17', suffix: 'TH', accent: '#6b4dff', activeInk: '#ffffff' },
-  { day: 4, date: '2027-03-18', weekday: 'Thu', dayNum: '18', suffix: 'TH', accent: '#10b99a', activeInk: '#0f172a' },
-  { day: 5, date: '2027-03-19', weekday: 'Fri', dayNum: '19', suffix: 'TH', accent: '#ff4fa3', activeInk: '#0f172a' }
+  { day: 1, date: '2027-03-15', weekday: 'Mon', dayNum: '15', suffix: 'TH' },
+  { day: 2, date: '2027-03-16', weekday: 'Tue', dayNum: '16', suffix: 'TH' },
+  { day: 3, date: '2027-03-17', weekday: 'Wed', dayNum: '17', suffix: 'TH' },
+  { day: 4, date: '2027-03-18', weekday: 'Thu', dayNum: '18', suffix: 'TH' },
+  { day: 5, date: '2027-03-19', weekday: 'Fri', dayNum: '19', suffix: 'TH' }
 ];
 
 function computeRemainingTime(isoTarget) {
@@ -293,14 +293,11 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               <button
                 key={item.date}
                 type="button"
-                style={{ '--day-accent': item.accent, '--day-active-ink': item.activeInk }}
                 className={`iw-timeline-step ${isSelected ? 'active' : ''}`}
                 onClick={() => setSelectedDay(isSelected ? 'ALL' : item.date)}
               >
-                <span className="iw-timeline-accent-bar" aria-hidden="true" />
                 <div className="iw-timeline-weekday-row">
-                  <span className="iw-timeline-dot" aria-hidden="true" />
-                  <span className="iw-timeline-weekday">{item.weekday}</span>
+                  <span className="iw-timeline-daytag">Day {item.day} · {item.weekday}</span>
                 </div>
                 <div className="iw-timeline-daynum">
                   {item.dayNum}<sup className="iw-timeline-sup">{item.suffix}</sup>
