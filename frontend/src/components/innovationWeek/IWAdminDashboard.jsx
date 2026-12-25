@@ -1382,7 +1382,7 @@ export default function IWAdminDashboard() {
                       <input
                         type="text"
                         className="iw-input"
-                        placeholder="24MIS0320"
+                        placeholder="24MIS0319"
                         value={coordForm.regNo}
                         onChange={(e) => setCoordForm((p) => ({ ...p, regNo: e.target.value.toUpperCase() }))}
                         required

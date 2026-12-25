@@ -213,7 +213,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               <input
                 type="password"
                 className="iw-input"
-                placeholder="Enter your registration number (e.g. 24MIS0320)"
+                placeholder="Enter your registration number (e.g. 24MIS0319)"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
