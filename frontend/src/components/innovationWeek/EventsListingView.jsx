@@ -55,11 +55,11 @@ const DEFAULT_OPENING_CONFIG = {
 };
 
 const FIVE_DAY_MILESTONES = [
-  { day: 1, date: '2027-03-15', label: '15 Mar 2027' },
-  { day: 2, date: '2027-03-16', label: '16 Mar 2027' },
-  { day: 3, date: '2027-03-17', label: '17 Mar 2027' },
-  { day: 4, date: '2027-03-18', label: '18 Mar 2027' },
-  { day: 5, date: '2027-03-19', label: '19 Mar 2027' }
+  { day: 1, date: '2027-03-15', weekday: 'Mon', dayNum: '15', suffix: 'TH', accent: '#ff5b2e', activeInk: '#0f172a' },
+  { day: 2, date: '2027-03-16', weekday: 'Tue', dayNum: '16', suffix: 'TH', accent: '#ffbf1f', activeInk: '#0f172a' },
+  { day: 3, date: '2027-03-17', weekday: 'Wed', dayNum: '17', suffix: 'TH', accent: '#6b4dff', activeInk: '#ffffff' },
+  { day: 4, date: '2027-03-18', weekday: 'Thu', dayNum: '18', suffix: 'TH', accent: '#10b99a', activeInk: '#0f172a' },
+  { day: 5, date: '2027-03-19', weekday: 'Fri', dayNum: '19', suffix: 'TH', accent: '#ff4fa3', activeInk: '#0f172a' }
 ];
 
 function computeRemainingTime(isoTarget) {
@@ -268,7 +268,9 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
       {/* Five-Day Event Timeline Below Countdown */}
       <section className="iw-timeline-card" aria-label="Five-Day Event Timeline">
         <div className="iw-timeline-header">
-          <h2 className="iw-timeline-title">Five-Day Event Timeline · 15–19 March 2027</h2>
+          <h2 className="iw-timeline-title">
+            Innovation Week: 15<sup className="iw-sup">TH</sup> to 19<sup className="iw-sup">TH</sup> March 2027
+          </h2>
           {selectedDay !== 'ALL' && (
             <button
               type="button"
@@ -287,11 +289,18 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               <button
                 key={item.date}
                 type="button"
+                style={{ '--day-accent': item.accent, '--day-active-ink': item.activeInk }}
                 className={`iw-timeline-step ${isSelected ? 'active' : ''}`}
                 onClick={() => setSelectedDay(isSelected ? 'ALL' : item.date)}
               >
-                <span className="iw-timeline-day">Day {item.day}</span>
-                <span className="iw-timeline-date">{item.label}</span>
+                <span className="iw-timeline-accent-bar" aria-hidden="true" />
+                <div className="iw-timeline-weekday-row">
+                  <span className="iw-timeline-dot" aria-hidden="true" />
+                  <span className="iw-timeline-weekday">{item.weekday}</span>
+                </div>
+                <div className="iw-timeline-daynum">
+                  {item.dayNum}<sup className="iw-timeline-sup">{item.suffix}</sup>
+                </div>
                 <span className="iw-timeline-count">
                   {item.eventCount} {item.eventCount === 1 ? 'Event' : 'Events'}
                 </span>
