@@ -75,7 +75,6 @@ export default function DeveloperBadge() {
                 </svg>
               </a>
             </div>
-            <p className="dev-author-role-sub">Lead Developer & Architect</p>
           </div>
 
           {/* Speech Bubble Arrow pointing towards the button */}
