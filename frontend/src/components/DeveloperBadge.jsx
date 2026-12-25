@@ -33,18 +33,20 @@ export default function DeveloperBadge() {
 
   return (
     <div className="dev-badge-floating-root" ref={containerRef}>
-      {/* Popover Card (Image 4) */}
+      {/* Popover Card */}
       {isOpen && (
         <div className="dev-speech-bubble-card animate-dev-slide-up">
-          {/* Top Row: SYSTEM DEVELOPER Pill & Smart Attendance Segregator */}
-          <div className="dev-card-top-row">
-            <span className="dev-role-pill">SYSTEM DEVELOPER</span>
+          {/* Top-Left Full Heading + Right-Aligned Developer Pill Below */}
+          <div className="dev-card-header-stack">
             <span className="dev-org-title">Smart Attendance Segregator</span>
+            <div className="dev-card-role-row">
+              <span className="dev-role-pill">SYSTEM DEVELOPER</span>
+            </div>
           </div>
 
           <div className="dev-card-divider" />
 
-          {/* Bottom Section: Nithesh Kumar T + LinkedIn Link */}
+          {/* Bottom Section: Nithesh Kumar T + 3D LinkedIn Icon */}
           <div className="dev-card-bottom-section">
             <div className="dev-author-name-row">
               <span className="dev-author-fullname">Nithesh Kumar T</span>
@@ -52,24 +54,49 @@ export default function DeveloperBadge() {
                 href="https://www.linkedin.com/in/nithesh-kumar-t-b4028130a/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="dev-linkedin-icon-btn"
+                className="dev-linkedin-icon-btn dev-linkedin-3d"
                 title="Connect on LinkedIn"
               >
                 <svg
                   className="linkedin-svg-icon"
-                  width="20"
-                  height="20"
+                  width="24"
+                  height="24"
                   viewBox="0 0 24 24"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
                 >
-                  <rect width="24" height="24" rx="4" fill="#0A66C2" />
+                  <defs>
+                    <linearGradient id="li3dSurface" x1="2" y1="1" x2="22" y2="23" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#3B9DFF" />
+                      <stop offset="48%" stopColor="#0A66C2" />
+                      <stop offset="100%" stopColor="#004182" />
+                    </linearGradient>
+                    <linearGradient id="li3dGloss" x1="12" y1="0" x2="12" y2="14" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="24" height="24" rx="6" fill="url(#li3dSurface)" />
+                  <rect x="0.6" y="0.6" width="22.8" height="22.8" rx="5.5" stroke="white" strokeOpacity="0.32" strokeWidth="1.2" />
+                  <path d="M2 5.5C2 3.29 3.79 1.5 6 1.5H18C20.21 1.5 22 3.29 22 5.5V10.5C17 12.2 7 12.2 2 10.5V5.5Z" fill="url(#li3dGloss)" />
                   <path
-                    d="M7.4 9.1H4.8V17.5H7.4V9.1ZM6.1 5.4C5.3 5.4 4.6 6.1 4.6 6.9C4.6 7.7 5.3 8.4 6.1 8.4C6.9 8.4 7.6 7.7 7.6 6.9C7.6 6.1 6.9 5.4 6.1 5.4Z"
+                    d="M7.6 9.3H5V17.7H7.6V9.3ZM6.3 5.5C5.5 5.5 4.8 6.2 4.8 7C4.8 7.8 5.5 8.5 6.3 8.5C7.1 8.5 7.8 7.8 7.8 7C7.8 6.2 7.1 5.5 6.3 5.5Z"
+                    fill="black"
+                    fillOpacity="0.22"
+                    transform="translate(0, 0.7)"
+                  />
+                  <path
+                    d="M11.8 9.3H9.3V17.7H11.8V13.3C11.8 10.9 14.9 10.7 14.9 13.3V17.7H17.5V12.3C17.5 8.2 12.9 8.4 11.8 10.4V9.3Z"
+                    fill="black"
+                    fillOpacity="0.22"
+                    transform="translate(0, 0.7)"
+                  />
+                  <path
+                    d="M7.6 9.3H5V17.7H7.6V9.3ZM6.3 5.5C5.5 5.5 4.8 6.2 4.8 7C4.8 7.8 5.5 8.5 6.3 8.5C7.1 8.5 7.8 7.8 7.8 7C7.8 6.2 7.1 5.5 6.3 5.5Z"
                     fill="white"
                   />
                   <path
-                    d="M11.6 9.1H9.1V17.5H11.6V13.1C11.6 10.7 14.7 10.5 14.7 13.1V17.5H17.3V12.1C17.3 8 12.7 8.2 11.6 10.2V9.1Z"
+                    d="M11.8 9.3H9.3V17.7H11.8V13.3C11.8 10.9 14.9 10.7 14.9 13.3V17.7H17.5V12.3C17.5 8.2 12.9 8.4 11.8 10.4V9.3Z"
                     fill="white"
                   />
                 </svg>

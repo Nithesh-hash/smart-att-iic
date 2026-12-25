@@ -2987,58 +2987,93 @@ input:checked + .switch-slider:before {
   transform: rotate(45deg);
 }
 
-.dev-card-top-row {
+.dev-card-header-stack {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
 }
 
+.dev-org-title {
+  font-family: 'Unbounded', 'Manrope', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #190059;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  text-align: left;
+  width: 100%;
+}
+
+.dev-card-role-row {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+}
+
 .dev-role-pill {
+  font-family: 'Space Grotesk', 'Manrope', sans-serif;
   background: #eef2ff;
   color: #4338ca;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 6px;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.9px;
   border: 1px solid #e0e7ff;
-}
-
-.dev-org-title {
-  font-size: 12.5px;
-  color: #64748b;
-  font-weight: 500;
   white-space: nowrap;
 }
 
 .dev-card-divider {
   height: 1px;
   background: #f1f5f9;
-  margin: 14px 0 12px 0;
+  margin: 12px 0;
 }
 
 .dev-author-name-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .dev-author-fullname {
-  font-size: 18px;
+  font-family: 'Bricolage Grotesque', 'Manrope', sans-serif;
+  font-size: 19px;
   font-weight: 700;
   color: #0f172a;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.02em;
 }
 
 .dev-linkedin-icon-btn {
   display: inline-flex;
   align-items: center;
-  transition: transform 0.15s ease;
+  justify-content: center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
 }
 
-.dev-linkedin-icon-btn:hover {
-  transform: scale(1.1);
+.dev-linkedin-3d {
+  border-radius: 7px;
+  transform: perspective(180px) rotateX(8deg) rotateY(-8deg);
+  box-shadow:
+    0 3px 0 #003870,
+    0 7px 14px rgba(10, 102, 194, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+
+.dev-linkedin-3d:hover {
+  transform: perspective(180px) rotateX(0deg) rotateY(0deg) translateY(-2px) scale(1.06);
+  box-shadow:
+    0 5px 0 #003870,
+    0 10px 18px rgba(10, 102, 194, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.dev-linkedin-3d:active {
+  transform: perspective(180px) translateY(1.5px);
+  box-shadow:
+    0 1px 0 #003870,
+    0 3px 6px rgba(10, 102, 194, 0.28);
 }
 
 .dev-author-role-sub {
