@@ -504,13 +504,13 @@ textarea {
   padding: 9px 18px;
   margin-top: 22px;
   background: linear-gradient(135deg, #f8faff 0%, #eaf2ff 100%);
-  color: #0f2557;
+  color: #12131a;
   border: 1.5px solid #c7d9f7;
   border-radius: 9999px;
   font-family: 'Unbounded', 'Manrope', sans-serif;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -521,6 +521,24 @@ textarea {
     box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.2s ease,
     background 0.2s ease;
+}
+
+.iw-login-btn-lockup {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.34em;
+  line-height: 1;
+}
+
+.iw-login-btn-solid {
+  color: #12131a;
+  font-weight: 900;
+}
+
+.iw-login-btn-year {
+  color: transparent;
+  font-weight: 900;
+  -webkit-text-stroke: 1.15px #12131a;
 }
 
 .btn-innovation-week-login:hover {

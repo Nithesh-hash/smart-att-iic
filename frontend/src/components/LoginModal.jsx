@@ -136,7 +136,10 @@ export default function LoginModal({
               alt="Innovation Week 2027 Logo"
               className="innovation-week-btn-logo"
             />
-            <span>Innovation Week 2027</span>
+            <span className="iw-login-btn-lockup">
+              <span className="iw-login-btn-solid">Innovation Week</span>
+              <span className="iw-login-btn-year">2027</span>
+            </span>
           </button>
 
           {/* Try ID Scanning Quick Access */}
