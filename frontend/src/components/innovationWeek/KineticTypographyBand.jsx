@@ -15,10 +15,11 @@ const CROSSING_ROWS = [
  * 6 alternating horizontal crossing kinetic typography rows ("INNOVATION WEEK 2027 · ...")
  * Rendered in condensed Bebas Neue (solid white/grey & outlined) behind the 5-day schedule.
  */
-export default function KineticTypographyBand({ className = '' }) {
+export default function KineticTypographyBand({ className = '', theme = 'dark' }) {
+  const themeClass = theme === 'light' ? 'iw-kinetic-theme-light' : '';
   return (
     <div
-      className={`iw-kinetic-layer ${className}`.trim()}
+      className={`iw-kinetic-layer ${themeClass} ${className}`.trim()}
       aria-hidden="true"
     >
       <div className="iw-kinetic-rows">
