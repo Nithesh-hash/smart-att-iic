@@ -83,11 +83,11 @@ const OFFICIAL_MARQUEE_EVENT_NAMES = [
 ];
 
 const FIVE_DAY_MILESTONES = [
-  { day: 1, date: '2027-03-15', weekday: 'Mon', dayNum: '15', suffix: 'TH' },
-  { day: 2, date: '2027-03-16', weekday: 'Tue', dayNum: '16', suffix: 'TH' },
-  { day: 3, date: '2027-03-17', weekday: 'Wed', dayNum: '17', suffix: 'TH' },
-  { day: 4, date: '2027-03-18', weekday: 'Thu', dayNum: '18', suffix: 'TH' },
-  { day: 5, date: '2027-03-19', weekday: 'Fri', dayNum: '19', suffix: 'TH' }
+  { day: 1, date: '2027-03-15', weekday: 'MONDAY', month: 'MARCH', dayNum: '15', accent: '#ff6b42' },
+  { day: 2, date: '2027-03-16', weekday: 'TUESDAY', month: 'MARCH', dayNum: '16', accent: '#fbbf24' },
+  { day: 3, date: '2027-03-17', weekday: 'WEDNESDAY', month: 'MARCH', dayNum: '17', accent: '#356BEB' },
+  { day: 4, date: '2027-03-18', weekday: 'THURSDAY', month: 'MARCH', dayNum: '18', accent: '#a78bfa' },
+  { day: 5, date: '2027-03-19', weekday: 'FRIDAY', month: 'MARCH', dayNum: '19', accent: '#2dd4bf' }
 ];
 
 function computeRemainingTime(isoTarget) {
@@ -191,19 +191,35 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
   }, [openingConfig?.isoTarget]);
 
   const fiveDaySchedule = useMemo(() => {
-    const countsByDate = new Map();
+    const eventsByDate = new Map();
     events.forEach((ev) => {
       const evDates = new Set(
         (ev.sessions || []).map((s) => s.date).filter(Boolean)
       );
       if (evDates.size === 0 && ev.primaryDate) evDates.add(ev.primaryDate);
-      evDates.forEach((d) => countsByDate.set(d, (countsByDate.get(d) || 0) + 1));
+      evDates.forEach((d) => {
+        if (!eventsByDate.has(d)) eventsByDate.set(d, []);
+        eventsByDate.get(d).push(ev);
+      });
     });
-    return FIVE_DAY_MILESTONES.map((item) => ({
-      ...item,
-      eventCount: countsByDate.get(item.date) || 0
-    }));
+    return FIVE_DAY_MILESTONES.map((item) => {
+      const list = eventsByDate.get(item.date) || [];
+      return {
+        ...item,
+        eventCount: list.length,
+        scheduledEvents: list
+      };
+    });
   }, [events]);
+
+  const activeDayItem = useMemo(
+    () => fiveDaySchedule.find((d) => d.date === selectedDay) || null,
+    [fiveDaySchedule, selectedDay]
+  );
+
+  const timelineProgressPct = activeDayItem
+    ? `${((activeDayItem.day - 1) * 20) + 10}%`
+    : '100%';
 
   const categoriesWithCounts = useMemo(() => {
     const counts = new Map();
@@ -302,46 +318,116 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
             )}
           </section>
 
-          {/* Five-Day Event Timeline Below Countdown */}
-          <section className="iw-timeline-card" aria-label="Five-Day Event Timeline">
-            <div className="iw-timeline-header">
-              <h2 className="iw-timeline-title">
-                Innovation Week: 15<sup className="iw-sup">TH</sup> to 19<sup className="iw-sup">TH</sup> March 2027
-              </h2>
+          {/* Editorial Five-Day Horizontal Festival Timeline */}
+          <section className="iw-ed-timeline" aria-label="Innovation Week Five-Day Schedule">
+            <div className="iw-ed-header">
+              <div className="iw-ed-header-meta">
+                <span className="iw-ed-kicker">FIVE-DAY FESTIVAL TIMELINE</span>
+                <span className="iw-ed-sep" aria-hidden="true">/</span>
+                <span className="iw-ed-range">15–19 MARCH 2027</span>
+              </div>
               {selectedDay !== 'ALL' && (
                 <button
                   type="button"
-                  className="iw-btn-secondary"
-                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  className="iw-ed-reset-btn"
                   onClick={() => setSelectedDay('ALL')}
                 >
-                  Show All 5 Days
+                  All 5 Days
                 </button>
               )}
             </div>
-            <div className="iw-timeline-track">
-              {fiveDaySchedule.map((item) => {
-                const isSelected = selectedDay === item.date;
-                return (
-                  <button
-                    key={item.date}
-                    type="button"
-                    className={`iw-timeline-step ${isSelected ? 'active' : ''}`}
-                    onClick={() => setSelectedDay(isSelected ? 'ALL' : item.date)}
-                  >
-                    <div className="iw-timeline-weekday-row">
-                      <span className="iw-timeline-daytag">Day {item.day} · {item.weekday}</span>
-                    </div>
-                    <div className="iw-timeline-daynum">
-                      {item.dayNum}<sup className="iw-timeline-sup">{item.suffix}</sup>
-                    </div>
-                    <span className="iw-timeline-count">
-                      {item.eventCount} {item.eventCount === 1 ? 'Event' : 'Events'}
-                    </span>
-                  </button>
-                );
-              })}
+
+            <div className="iw-ed-scroll-wrap">
+              <div className="iw-ed-axis-group">
+                {/* Connected Horizontal Rail + Smooth Active Progress Line */}
+                <div className="iw-ed-rail" aria-hidden="true">
+                  <div
+                    className={`iw-ed-rail-progress ${activeDayItem ? 'focused' : ''}`}
+                    style={{
+                      width: timelineProgressPct,
+                      '--rail-color': activeDayItem?.accent || '#356BEB'
+                    }}
+                  />
+                </div>
+
+                <div className="iw-ed-track">
+                  {fiveDaySchedule.map((item, idx) => {
+                    const isSelected = selectedDay === item.date;
+                    return (
+                      <button
+                        key={item.date}
+                        type="button"
+                        style={{ '--day-accent': item.accent, '--reveal-idx': idx }}
+                        className={`iw-ed-day ${isSelected ? 'active' : ''}`}
+                        onClick={() => setSelectedDay(isSelected ? 'ALL' : item.date)}
+                      >
+                        <span className="iw-ed-node" aria-hidden="true">
+                          <span className="iw-ed-node-core" />
+                        </span>
+
+                        <div className="iw-ed-numeral-row">
+                          <span className="iw-ed-numeral">{item.dayNum}</span>
+                          <div className="iw-ed-label-stack">
+                            <span className="iw-ed-date-full">
+                              {item.dayNum} {item.month} — {item.weekday}
+                            </span>
+                            <span className="iw-ed-count">
+                              {item.eventCount} Scheduled {item.eventCount === 1 ? 'Event' : 'Events'}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
+
+            {/* Smooth Focused-Day Scheduled Events Readout (Real Database Data Only) */}
+            {activeDayItem && (
+              <div key={activeDayItem.date} className="iw-ed-agenda">
+                <div className="iw-ed-agenda-head">
+                  <div className="iw-ed-agenda-title">
+                    <span className="iw-ed-agenda-dot" style={{ background: activeDayItem.accent }} />
+                    <span>
+                      {activeDayItem.dayNum} {activeDayItem.month} — {activeDayItem.weekday}
+                    </span>
+                  </div>
+                  <span className="iw-ed-agenda-count">
+                    {activeDayItem.eventCount} Scheduled {activeDayItem.eventCount === 1 ? 'Event' : 'Events'}
+                  </span>
+                </div>
+
+                {activeDayItem.scheduledEvents.length === 0 ? (
+                  <p className="iw-ed-agenda-empty">
+                    No events scheduled for {activeDayItem.dayNum} {activeDayItem.month} ({activeDayItem.weekday}) yet — official schedule dates TBA.
+                  </p>
+                ) : (
+                  <div className="iw-ed-agenda-list">
+                    {activeDayItem.scheduledEvents.map((ev) => {
+                      const daySess = ev.sessions?.find((s) => s.date === activeDayItem.date) || ev.sessions?.[0] || {};
+                      return (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          className="iw-ed-agenda-row"
+                          onClick={() => setSelectedEvent(ev)}
+                        >
+                          <span className="iw-ed-agenda-name">{ev.name}</span>
+                          <span className="iw-ed-agenda-meta">
+                            {daySess.startTime && daySess.startTime !== 'Dates TBA'
+                              ? (daySess.endTime ? `${daySess.startTime} – ${daySess.endTime}` : daySess.startTime)
+                              : 'Time TBA'}
+                            {' · '}
+                            {daySess.venue || ev.primaryVenue || 'VIT Vellore'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         </div>
       </div>
