@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Calendar,
   Clock,
@@ -8,13 +8,9 @@ import {
   ArrowRight,
   Users,
   X,
-  ShieldCheck,
-  Sparkles,
-  List
+  ShieldCheck
 } from 'lucide-react';
 import { fetchPublicEvents } from '../../services/iw2027Service';
-
-const ExhibitionGallery3D = lazy(() => import('./ExhibitionGallery3D'));
 
 function formatDayHeading(isoDate, dayNumber) {
   if (!isoDate) return 'THE EVENTS · OFFICIAL INNOVATION WEEK 2027 LINEUP';
@@ -124,7 +120,6 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedEvent, setSelectedEvent] = useState(null);
-  const [viewMode, setViewMode] = useState('3d');
 
   const loadEvents = async () => {
     setIsLoading(true);
@@ -317,37 +312,94 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
         </div>
       </section>
 
-      {/* View Mode Switcher Bar */}
-      <div className="iw3d-mode-bar">
-        <div>
-          <h2 className="iw3d-mode-heading">THE EVENTS EXHIBITION</h2>
-          <p className="iw3d-mode-sub">
-            Explore all {events.length} Innovation Week installations in spatial 3D or switch to the schedule list.
-          </p>
-        </div>
-        <div className="iw3d-mode-pills">
+      {/* Category Track Filter Tabs */}
+      {categoriesWithCounts.length > 0 && (
+        <div className="iw-cat-tabs" role="tablist" aria-label="Event Categories">
           <button
             type="button"
-            className={`iw3d-mode-btn ${viewMode === '3d' ? 'active' : ''}`}
-            onClick={() => setViewMode('3d')}
+            role="tab"
+            aria-selected={selectedCategory === 'ALL'}
+            className={`iw-cat-tab ${selectedCategory === 'ALL' ? 'active' : ''}`}
+            onClick={() => setSelectedCategory('ALL')}
           >
-            <Sparkles size={14} />
-            <span>3D Gallery</span>
+            <span>All Events</span>
+            <span className="iw-cat-count">{events.length}</span>
           </button>
-          <button
-            type="button"
-            className={`iw3d-mode-btn ${viewMode === 'list' ? 'active' : ''}`}
-            onClick={() => setViewMode('list')}
-          >
-            <List size={14} />
-            <span>List View</span>
-          </button>
-          <button type="button" className="iw-btn-secondary" onClick={loadEvents} disabled={isLoading}>
-            <RefreshCw size={14} className={isLoading ? 'spinning-icon' : ''} />
-            <span>Sync Events</span>
-          </button>
+          {categoriesWithCounts.map((cat) => (
+            <button
+              key={cat.name}
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === cat.name}
+              className={`iw-cat-tab ${selectedCategory === cat.name ? 'active' : ''}`}
+              onClick={() => setSelectedCategory(cat.name)}
+            >
+              <span className="iw-cat-dot" style={{ background: cat.color }} />
+              <span>{cat.name}</span>
+              <span className="iw-cat-count">{cat.count}</span>
+            </button>
+          ))}
         </div>
+      )}
+
+      {/* Search & Filters */}
+      <div className="iw-toolbar-card">
+        <div className="iw-search-box">
+          <input
+            type="text"
+            className="iw-input"
+            placeholder="Search events by title, venue, or topic..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ paddingLeft: 34 }}
+          />
+          <Search
+            size={15}
+            color="#64748b"
+            style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)' }}
+          />
+        </div>
+
+        <select
+          className="iw-input"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          style={{ width: 'auto', minWidth: 140 }}
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="Upcoming">Upcoming</option>
+          <option value="Active">Active</option>
+          <option value="Completed">Completed</option>
+        </select>
+
+        <button type="button" className="iw-btn-secondary" onClick={loadEvents} disabled={isLoading}>
+          <RefreshCw size={14} className={isLoading ? 'spinning-icon' : ''} />
+          <span>Refresh</span>
+        </button>
       </div>
+
+      {/* Day-wise Navigation Tabs */}
+      {dates.length > 0 && (
+        <div className="iw-day-tabs" style={{ marginBottom: 22 }}>
+          <button
+            type="button"
+            className={`iw-day-tab ${selectedDay === 'ALL' ? 'active' : ''}`}
+            onClick={() => setSelectedDay('ALL')}
+          >
+            All Days ({events.length})
+          </button>
+          {dates.map((d, idx) => (
+            <button
+              key={d}
+              type="button"
+              className={`iw-day-tab ${selectedDay === d ? 'active' : ''}`}
+              onClick={() => setSelectedDay(d)}
+            >
+              Day {idx + 1} · {formatReadableDate(d)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="iw-card" style={{ borderColor: '#fecaca', background: '#fef2f2', color: '#991b1b', marginBottom: 20 }}>
@@ -355,128 +407,22 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
         </div>
       )}
 
-      {isLoading && events.length === 0 ? (
+      {isLoading ? (
         <div className="iw-card" style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>
           <RefreshCw size={24} className="spinning-icon" style={{ margin: '0 auto 10px' }} />
-          <div>Loading Innovation Week 2027 exhibition...</div>
+          <div>Loading Innovation Week 2027 schedule...</div>
         </div>
-      ) : viewMode === '3d' ? (
-        <Suspense
-          fallback={
-            <div className="iw3d-loading-stage">
-              <RefreshCw size={26} className="spinning-icon" />
-              <div>Initializing 3D Floating Exhibition Gallery...</div>
-            </div>
-          }
-        >
-          <ExhibitionGallery3D
-            events={selectedDay === 'ALL' ? events : filteredEvents}
-            onOpenClassicView={() => setViewMode('list')}
-            onViewFullDetails={(ev) => setSelectedEvent(ev)}
-          />
-        </Suspense>
-      ) : (
-        <>
-          {/* Category Track Filter Tabs (matching innovation-week27.in) */}
-          {categoriesWithCounts.length > 0 && (
-            <div className="iw-cat-tabs" role="tablist" aria-label="Event Categories">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedCategory === 'ALL'}
-                className={`iw-cat-tab ${selectedCategory === 'ALL' ? 'active' : ''}`}
-                onClick={() => setSelectedCategory('ALL')}
-              >
-                <span>All Events</span>
-                <span className="iw-cat-count">{events.length}</span>
-              </button>
-              {categoriesWithCounts.map((cat) => (
-                <button
-                  key={cat.name}
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedCategory === cat.name}
-                  className={`iw-cat-tab ${selectedCategory === cat.name ? 'active' : ''}`}
-                  onClick={() => setSelectedCategory(cat.name)}
-                >
-                  <span className="iw-cat-dot" style={{ background: cat.color }} />
-                  <span>{cat.name}</span>
-                  <span className="iw-cat-count">{cat.count}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Search & Filters */}
-          <div className="iw-toolbar-card">
-            <div className="iw-search-box">
-              <input
-                type="text"
-                className="iw-input"
-                placeholder="Search events by title, venue, or topic..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ paddingLeft: 34 }}
-              />
-              <Search
-                size={15}
-                color="#64748b"
-                style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)' }}
-              />
-            </div>
-
-            <select
-              className="iw-input"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ width: 'auto', minWidth: 140 }}
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="Upcoming">Upcoming</option>
-              <option value="Active">Active</option>
-              <option value="Completed">Completed</option>
-            </select>
-
-            <button type="button" className="iw-btn-secondary" onClick={loadEvents} disabled={isLoading}>
-              <RefreshCw size={14} className={isLoading ? 'spinning-icon' : ''} />
-              <span>Refresh</span>
-            </button>
+      ) : groupedByDay.length === 0 ? (
+        <div className="iw-card" style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>
+          <Calendar size={32} style={{ margin: '0 auto 10px', opacity: 0.6 }} />
+          <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>No Innovation Week Events Found</div>
+          <div style={{ fontSize: 13 }}>
+            {events.length === 0
+              ? 'Published events scheduled by Innovation Week Administrators will appear here.'
+              : 'Try adjusting your search query, day tab, or status filter.'}
           </div>
-
-          {/* Day-wise Navigation Tabs */}
-          {dates.length > 0 && (
-            <div className="iw-day-tabs" style={{ marginBottom: 22 }}>
-              <button
-                type="button"
-                className={`iw-day-tab ${selectedDay === 'ALL' ? 'active' : ''}`}
-                onClick={() => setSelectedDay('ALL')}
-              >
-                All Days ({events.length})
-              </button>
-              {dates.map((d, idx) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`iw-day-tab ${selectedDay === d ? 'active' : ''}`}
-                  onClick={() => setSelectedDay(d)}
-                >
-                  Day {idx + 1} · {formatReadableDate(d)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {groupedByDay.length === 0 ? (
-            <div className="iw-card" style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>
-              <Calendar size={32} style={{ margin: '0 auto 10px', opacity: 0.6 }} />
-              <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>No Innovation Week Events Found</div>
-              <div style={{ fontSize: 13 }}>
-                {events.length === 0
-                  ? 'Published events scheduled by Innovation Week Administrators will appear here.'
-                  : 'Try adjusting your search query, day tab, or status filter.'}
-              </div>
-            </div>
-          ) : (
+        </div>
+      ) : (
         groupedByDay.map((group) => (
           <section key={group.dateIso || `day-${group.dayNum}`} className="iw-day-section">
             <div className="iw-day-header">
@@ -593,9 +539,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               })}
             </div>
           </section>
-          ))
-          )}
-        </>
+        ))
       )}
 
       {/* Event Details Modal (Public Read-Only View) */}
