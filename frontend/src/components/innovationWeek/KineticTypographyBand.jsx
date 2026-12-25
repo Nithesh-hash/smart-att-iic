@@ -3,17 +3,21 @@ import React from 'react';
 const PHRASE_REPEATS = [0, 1, 2, 3];
 
 const CROSSING_ROWS = [
-  { id: 'r1', direction: 'ltr', styleType: 'solid', tone: 'white', duration: '34s', tilt: '-1.1deg' },
-  { id: 'r2', direction: 'rtl', styleType: 'outline', tone: 'grey', duration: '46s', tilt: '0.8deg' },
-  { id: 'r3', direction: 'ltr', styleType: 'outline', tone: 'white', duration: '56s', tilt: '0deg' },
-  { id: 'r4', direction: 'rtl', styleType: 'solid', tone: 'grey', duration: '40s', tilt: '-0.8deg' },
-  { id: 'r5', direction: 'ltr', styleType: 'solid', tone: 'white', duration: '64s', tilt: '1deg' },
-  { id: 'r6', direction: 'rtl', styleType: 'outline', tone: 'grey', duration: '50s', tilt: '0deg' }
+  { id: 'r1', direction: 'rtl', styleType: 'solid', tone: 'white', duration: '42s' },
+  { id: 'r2', direction: 'ltr', styleType: 'outline', tone: 'grey', duration: '46s' },
+  { id: 'r3', direction: 'rtl', styleType: 'solid', tone: 'grey', duration: '42s' },
+  { id: 'r4', direction: 'ltr', styleType: 'outline', tone: 'white', duration: '46s' },
+  { id: 'r5', direction: 'rtl', styleType: 'solid', tone: 'white', duration: '42s' },
+  { id: 'r6', direction: 'ltr', styleType: 'outline', tone: 'grey', duration: '46s' },
+  { id: 'r7', direction: 'rtl', styleType: 'solid', tone: 'grey', duration: '42s' },
+  { id: 'r8', direction: 'ltr', styleType: 'outline', tone: 'white', duration: '46s' },
+  { id: 'r9', direction: 'rtl', styleType: 'solid', tone: 'white', duration: '42s' },
+  { id: 'r10', direction: 'ltr', styleType: 'outline', tone: 'grey', duration: '46s' }
 ];
 
 /**
- * 6 alternating horizontal crossing kinetic typography rows ("INNOVATION WEEK 2027 · ...")
- * Rendered in condensed Bebas Neue (solid white/grey & outlined) behind the 5-day schedule.
+ * Parallel bottom-left to top-right slanted kinetic typography rows ("INNOVATION WEEK 2027 · ...")
+ * Alternating right-to-left and left-to-right across a single uniform display font.
  */
 export default function KineticTypographyBand({ className = '', theme = 'dark' }) {
   const themeClass = theme === 'light' ? 'iw-kinetic-theme-light' : '';
@@ -24,11 +28,7 @@ export default function KineticTypographyBand({ className = '', theme = 'dark' }
     >
       <div className="iw-kinetic-rows">
         {CROSSING_ROWS.map((row) => (
-          <div
-            key={row.id}
-            className="iw-kinetic-row-tilt"
-            style={{ '--row-tilt': row.tilt }}
-          >
+          <div key={row.id} className="iw-kinetic-row-band">
             <div
               className={`iw-kinetic-row-track iw-kinetic-dir-${row.direction}`}
               style={{ '--row-duration': row.duration }}
