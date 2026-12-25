@@ -498,6 +498,102 @@ textarea {
   background: #2a007a;
 }
 
+.btn-innovation-week-login {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  margin-top: 10px;
+  background: linear-gradient(135deg, #f8faff 0%, #eff6ff 100%);
+  color: #0f2557;
+  border: 1px solid #d6e2f5;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 1px 2px rgba(15, 37, 87, 0.04);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.btn-innovation-week-login:hover {
+  background: linear-gradient(135deg, #eff6ff 0%, #e1edff 100%);
+  border-color: #93c5fd;
+  box-shadow: 0 6px 14px rgba(15, 37, 87, 0.1);
+  transform: translateY(-1px);
+}
+
+.btn-innovation-week-login:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(15, 37, 87, 0.08);
+}
+
+.innovation-week-btn-logo {
+  height: 22px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.innovation-week-destination-card {
+  width: 400px;
+  max-width: 92vw;
+  text-align: center;
+}
+
+.innovation-week-hero-logo-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.innovation-week-hero-logo {
+  height: 60px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.btn-innovation-week-back {
+  width: 100%;
+  height: 40px;
+  background: #190059;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.btn-innovation-week-back:hover {
+  background: #2a007a;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 480px) {
+  .btn-innovation-week-login {
+    font-size: 13.5px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .innovation-week-btn-logo {
+    height: 20px;
+  }
+}
+
 .login-error-text {
   background: #fef2f2;
   border: 1px solid #fecaca;

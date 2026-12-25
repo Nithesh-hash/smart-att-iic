@@ -5,7 +5,7 @@
  * - "Office of Innovation, Startup and Technology Transfer (VIT-IST)"
  * - "SMART ATTENDANCE SEGREGATOR"
  * - Centered crisp white login card (no OTP, no public registration tab)
- * - Quick link to "Try ID Scanning"
+ * - Quick link to "Innovation Week 2027" and "Try ID Scanning"
  */
 
 import React, { useState, useEffect } from 'react';
@@ -15,7 +15,8 @@ import { loginWithCredentials } from '../services/apiClient';
 
 export default function LoginModal({
   onLoginSuccess,
-  onSwitchToScanner
+  onSwitchToScanner,
+  onOpenInnovationWeek
 }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -112,6 +113,31 @@ export default function LoginModal({
               {isSubmitting ? 'Signing In...' : 'Sign In'}
             </button>
           </form>
+
+          {/* Dedicated Innovation Week 2027 Entry Point */}
+          <button
+            type="button"
+            className="btn-innovation-week-login"
+            onClick={() => {
+              if (onOpenInnovationWeek) {
+                onOpenInnovationWeek();
+              } else {
+                try {
+                  window.history.pushState({}, '', '/innovation-week-2027');
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                } catch {
+                  window.location.href = '/innovation-week-2027';
+                }
+              }
+            }}
+          >
+            <img
+              src="/innovation-week-2027-logo.png"
+              alt="Innovation Week 2027 Logo"
+              className="innovation-week-btn-logo"
+            />
+            <span>Innovation Week 2027</span>
+          </button>
 
           {/* Try ID Scanning Quick Access */}
           {onSwitchToScanner && (

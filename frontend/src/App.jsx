@@ -26,17 +26,19 @@ import AdminPanel from './components/admin/AdminPanel';
 import StudentPortal from './components/student/StudentPortal';
 import EventScannerPortal from './components/scanner/EventScannerPortal';
 import ScannerAuthScreen from './components/scanner/ScannerAuthScreen';
+import InnovationWeek2027 from './components/InnovationWeek2027';
 import ErrorBoundary from './components/ErrorBoundary';
 import { getCurrentSession, logoutSession } from './services/apiClient';
 
 const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes (300,000 ms)
 
 export default function App() {
-  // Portal Mode: 'admin' | 'student' | 'scanner'
+  // Portal Mode: 'admin' | 'student' | 'scanner' | 'innovation-week-2027'
   const [portalMode, setPortalMode] = useState(() => {
     try {
       if (typeof window !== 'undefined') {
         const path = window.location.pathname.toLowerCase();
+        if (path.includes('/innovation-week-2027')) return 'innovation-week-2027';
         if (path.includes('/student')) return 'student';
         if (path.includes('/scanner')) return 'scanner';
         const savedMode = sessionStorage.getItem('smart_att_portal_mode');
@@ -45,6 +47,25 @@ export default function App() {
     } catch (e) {}
     return 'admin';
   });
+
+  useEffect(() => {
+    const handlePopState = () => {
+      try {
+        const path = window.location.pathname.toLowerCase();
+        if (path.includes('/innovation-week-2027')) {
+          setPortalMode('innovation-week-2027');
+        } else if (path.includes('/student')) {
+          setPortalMode('student');
+        } else if (path.includes('/scanner')) {
+          setPortalMode('scanner');
+        } else {
+          setPortalMode('admin');
+        }
+      } catch (e) {}
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Authentication State (hydrated & validated from server HttpOnly session cookie)
   const [currentUser, setCurrentUser] = useState(() => {
@@ -248,12 +269,23 @@ export default function App() {
 
   return (
     <div className="exact-portal-wrapper">
-      {isCheckingAuth && portalMode !== 'student' ? (
+      {isCheckingAuth && portalMode !== 'student' && portalMode !== 'innovation-week-2027' ? (
         <div className="login-page-screen" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '70vh' }}>
           <div style={{ textAlign: 'center', color: '#190059', fontWeight: 600 }}>
             Verifying session...
           </div>
         </div>
+      ) : portalMode === 'innovation-week-2027' ? (
+        /* Dedicated Innovation Week 2027 Route (No Login Required) */
+        <InnovationWeek2027
+          onBackToLogin={() => {
+            setPortalMode('admin');
+            sessionStorage.setItem('smart_att_portal_mode', 'admin');
+            try {
+              window.history.pushState({}, '', '/');
+            } catch (e) {}
+          }}
+        />
       ) : portalMode === 'student' ? (
         /* 1. Student OD Tracking Portal (Separate, Independent Module) */
         <StudentPortal
@@ -292,6 +324,12 @@ export default function App() {
           {!currentUser && portalMode !== 'scanner' && (
             <LoginModal
               onLoginSuccess={handleLoginSuccess}
+              onOpenInnovationWeek={() => {
+                setPortalMode('innovation-week-2027');
+                try {
+                  window.history.pushState({}, '', '/innovation-week-2027');
+                } catch (e) {}
+              }}
               onSwitchToScanner={() => {
                 setPortalMode('scanner');
                 sessionStorage.setItem('smart_att_portal_mode', 'scanner');
