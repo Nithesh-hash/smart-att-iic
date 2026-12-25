@@ -368,11 +368,6 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
         </div>
       </section>
 
-      {/* Editorial Kinetic Transition Band between Showcase & Category Listing */}
-      <div className="iw-kinetic-interlude-wrap" aria-hidden="true">
-        <KineticTypographyBand variant="interlude" />
-      </div>
-
       {/* Category Track Filter Tabs */}
       {categoriesWithCounts.length > 0 && (
         <div className="iw-cat-tabs" role="tablist" aria-label="Event Categories">

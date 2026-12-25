@@ -1113,17 +1113,6 @@
   margin-bottom: 0;
 }
 
-.iw-kinetic-interlude-wrap {
-  position: relative;
-  height: 112px;
-  border-radius: 16px;
-  background: #0a0c14;
-  overflow: hidden;
-  margin-bottom: 22px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
-}
-
 .iw-kinetic-layer {
   position: absolute;
   inset: 0;
