@@ -36,7 +36,7 @@ export default function InnovationWeek2027({ onBackToLogin }) {
           </div>
 
           <nav className="iw-nav-pills" aria-label="Innovation Week Navigation">
-            {activeSection !== SECTIONS.EVENTS && (
+            {activeSection !== SECTIONS.EVENTS ? (
               <button
                 type="button"
                 className="iw-nav-btn iw-nav-btn-ghost"
@@ -45,15 +45,16 @@ export default function InnovationWeek2027({ onBackToLogin }) {
                 <ArrowLeft size={15} />
                 <span>Back to Events</span>
               </button>
+            ) : (
+              <button
+                type="button"
+                className="iw-nav-btn iw-nav-btn-ghost"
+                onClick={onBackToLogin}
+              >
+                <ArrowLeft size={15} />
+                <span>Back to Portal</span>
+              </button>
             )}
-            <button
-              type="button"
-              className="iw-nav-btn iw-nav-btn-ghost"
-              onClick={onBackToLogin}
-            >
-              <ArrowLeft size={15} />
-              <span>Back to Portal</span>
-            </button>
           </nav>
         </div>
       </header>
