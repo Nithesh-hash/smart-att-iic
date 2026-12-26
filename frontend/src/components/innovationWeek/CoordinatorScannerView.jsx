@@ -13,7 +13,9 @@ import {
   Download,
   Search,
   Trash2,
-  X
+  X,
+  Mail,
+  ExternalLink
 } from 'lucide-react';
 import MobileIDScanner from '../scanner/MobileIDScanner';
 import RosterManagerModal from '../scanner/RosterManagerModal';
@@ -57,6 +59,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
+  const [showAdminInfo, setShowAdminInfo] = useState(false);
 
   // Active Event & Session Scanning state
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -361,66 +364,168 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       <div className="iw-coord-auth-stage">
         <KineticTypographyBand theme="light" />
         <div className="iw-coord-auth-card-wrap">
-          <div className="iw-card iw-coord-auth-card">
-          <div style={{ marginBottom: 18 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
-              Coordinator Scanner Sign-In
-            </h2>
-            <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#64748b' }}>
-              Restricted to authorized @vitstudent.ac.in event coordinators
-            </p>
-          </div>
+          {showAdminInfo ? (
+            <div className="iw-card iw-coord-auth-card">
+              <div style={{ marginBottom: 18 }}>
+                <button
+                  type="button"
+                  className="iw-btn-secondary"
+                  onClick={() => setShowAdminInfo(false)}
+                  style={{ padding: '6px 14px', fontSize: 12.5, marginBottom: 14 }}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Back to Sign-In</span>
+                </button>
+                <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#190059' }}>
+                  System Administrator
+                </h2>
+                <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                  Contact the admin below to activate coordinator scanner credentials
+                </p>
+              </div>
 
-          {authError && (
-            <div style={{ padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 7, color: '#991b1b', fontSize: 13, marginBottom: 14 }}>
-              {authError}
+              <div
+                style={{
+                  background: 'rgba(255, 255, 255, 0.68)',
+                  border: '1px solid rgba(203, 213, 225, 0.72)',
+                  borderRadius: 14,
+                  padding: '16px 18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  marginBottom: 18
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
+                    Name
+                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+                    Nithesh Kumar T
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
+                    Role &amp; Organization
+                  </div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: '#334155', marginTop: 2 }}>
+                    Admin · Institution&apos;s Innovation Council (IIC), VIT Vellore
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
+                    VIT Mail ID
+                  </div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: '#190059', marginTop: 2, wordBreak: 'break-word' }}>
+                    nitheshkumar.t2024@vitstudent.ac.in
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <a
+                  href="mailto:nitheshkumar.t2024@vitstudent.ac.in?subject=Coordinator%20Access%20Request%20%E2%80%94%20Innovation%20Week%202027"
+                  className="iw-btn-primary"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <Mail size={15} />
+                  <span>Send Email Request</span>
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/nithesh-kumar-t-b4028130a/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="iw-btn-secondary"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <ExternalLink size={15} />
+                  <span>View LinkedIn Profile</span>
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="iw-card iw-coord-auth-card">
+            <div style={{ marginBottom: 18 }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
+                Coordinator Scanner Sign-In
+              </h2>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                Restricted to authorized @vitstudent.ac.in event coordinators
+              </p>
+            </div>
+
+            {authError && (
+              <div style={{ padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 7, color: '#991b1b', fontSize: 13, marginBottom: 14 }}>
+                {authError}
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Mail ID (Username)</label>
+                <input
+                  type="email"
+                  className="iw-input"
+                  placeholder="name.year@vitstudent.ac.in"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Register Number (Password)</label>
+                <input
+                  type="password"
+                  className="iw-input"
+                  placeholder="Enter your registration number (e.g. 24MIS0319)"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth}>
+                <span>{isSubmittingAuth ? 'Verifying...' : 'Sign In to Scanner'}</span>
+              </button>
+            </form>
+
+            <p
+              style={{
+                margin: '16px 0 0',
+                paddingTop: 12,
+                borderTop: '1px solid #e2e8f0',
+                fontSize: 12.5,
+                lineHeight: 1.5,
+                color: '#64748b',
+                textAlign: 'center'
+              }}
+            >
+              Credentials are activated by the{' '}
+              <button
+                type="button"
+                onClick={() => setShowAdminInfo(true)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  margin: 0,
+                  font: 'inherit',
+                  fontWeight: 700,
+                  color: '#190059',
+                  textDecoration: 'underline',
+                  textUnderlineOffset: 2,
+                  cursor: 'pointer'
+                }}
+              >
+                Admin
+              </button>{' '}
+              of this system — approach them for activation.
+            </p>
             </div>
           )}
-
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Mail ID (Username)</label>
-              <input
-                type="email"
-                className="iw-input"
-                placeholder="name.year@vitstudent.ac.in"
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Register Number (Password)</label>
-              <input
-                type="password"
-                className="iw-input"
-                placeholder="Enter your registration number (e.g. 24MIS0319)"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth}>
-              <span>{isSubmittingAuth ? 'Verifying...' : 'Sign In to Scanner'}</span>
-            </button>
-          </form>
-
-          <p
-            style={{
-              margin: '16px 0 0',
-              paddingTop: 12,
-              borderTop: '1px solid #e2e8f0',
-              fontSize: 12.5,
-              lineHeight: 1.5,
-              color: '#64748b',
-              textAlign: 'center'
-            }}
-          >
-            Credentials are activated by the <strong style={{ color: '#334155' }}>Admin</strong> of this system — approach them for activation.
-          </p>
-          </div>
         </div>
       </div>
     );
