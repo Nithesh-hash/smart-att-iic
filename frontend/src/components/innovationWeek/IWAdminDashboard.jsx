@@ -45,7 +45,8 @@ import {
 const ADMIN_TABS = {
   EVENTS: 'events',
   COORDINATORS: 'coordinators',
-  ATTENDANCE: 'attendance'
+  ATTENDANCE: 'attendance',
+  ANALYTICS: 'analytics'
 };
 
 function createEmptySession(idx = 1) {
@@ -534,99 +535,6 @@ export default function IWAdminDashboard() {
 
   return (
     <div>
-      {/* Event Analytic Section */}
-      <section aria-label="Event Analytic" style={{ marginBottom: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#190059' }}>Event Analytic</h2>
-        </div>
-        <div
-          className="iw-kpi-card"
-          onClick={() => {
-            setAttFilterEvent(gaugeEventScope === 'ALL' ? '' : gaugeEventScope);
-            setActiveTab(ADMIN_TABS.ATTENDANCE);
-          }}
-          style={{
-            maxWidth: 440,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 18,
-            cursor: 'pointer',
-            borderColor: '#c7d2fe',
-            background: '#fafbff'
-          }}
-          title="Click to filter & drill down in Attendance tab"
-        >
-          <svg width="82" height="82" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
-            <circle
-              cx="38"
-              cy="38"
-              r={gaugeRadius}
-              fill="none"
-              stroke="#E2E8F0"
-              strokeWidth="8"
-            />
-            <circle
-              cx="38"
-              cy="38"
-              r={gaugeRadius}
-              fill="none"
-              stroke="#4F46E5"
-              strokeWidth="8"
-              strokeLinecap="round"
-              strokeDasharray={gaugeCirc}
-              strokeDashoffset={gaugeOffset}
-              transform="rotate(-90 38 38)"
-              style={{ transition: 'stroke-dashoffset 0.35s ease' }}
-            />
-            <text
-              x="38"
-              y="42"
-              textAnchor="middle"
-              style={{
-                fontFamily: 'Inter, system-ui, sans-serif',
-                fontSize: '15px',
-                fontWeight: 800,
-                fill: '#1e1b4b'
-              }}
-            >
-              {gaugeStats.pct}%
-            </text>
-          </svg>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className="iw-kpi-label" style={{ color: '#4338ca' }}>Registered vs. OD Scanned</span>
-              <select
-                className="iw-input"
-                value={gaugeEventScope}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => setGaugeEventScope(e.target.value)}
-                style={{ width: 'auto', maxWidth: 180, padding: '3px 8px', fontSize: 12 }}
-                aria-label="Gauge event scope"
-              >
-                <option value="ALL">All Events</option>
-                {(overview.events || []).filter((ev) => !ev.archived).map((ev) => (
-                  <option key={ev.id} value={ev.id}>{ev.name}</option>
-                ))}
-              </select>
-            </div>
-            <div style={{ display: 'flex', gap: 22, marginTop: 10, flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontSize: 22, fontWeight: 800, color: '#4F46E5', lineHeight: 1.1 }}>
-                  {gaugeStats.odScanned}
-                </div>
-                <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>OD Scanned (distinct)</div>
-              </div>
-              <div>
-                <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
-                  {gaugeStats.registered}
-                </div>
-                <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>Registered (distinct)</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Global Policy Bar & Sub-tabs */}
       <div className="iw-toolbar-card">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -645,6 +553,14 @@ export default function IWAdminDashboard() {
           >
             <BarChart3 size={15} />
             <span>Attendance & Bulk Segregation</span>
+          </button>
+          <button
+            type="button"
+            className={`iw-nav-btn ${activeTab === ADMIN_TABS.ANALYTICS ? 'iw-nav-active' : ''}`}
+            onClick={() => setActiveTab(ADMIN_TABS.ANALYTICS)}
+          >
+            <BarChart3 size={15} />
+            <span>Event Analytics</span>
           </button>
         </div>
 
@@ -763,6 +679,106 @@ export default function IWAdminDashboard() {
             <button type="button" className="iw-btn-secondary" onClick={() => setIssuedCodeInfo(null)}>
               Dismiss
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: EVENT ANALYTICS */}
+      {activeTab === ADMIN_TABS.ANALYTICS && (
+        <div>
+          <div style={{ marginBottom: 16 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Event Analytics</h2>
+            <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
+              Distinct Registered students vs. OD Scanned students across all events or per event.
+            </p>
+          </div>
+
+          <div
+            className="iw-kpi-card"
+            onClick={() => {
+              setAttFilterEvent(gaugeEventScope === 'ALL' ? '' : gaugeEventScope);
+              setActiveTab(ADMIN_TABS.ATTENDANCE);
+            }}
+            style={{
+              maxWidth: 480,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 20,
+              cursor: 'pointer',
+              borderColor: '#c7d2fe',
+              background: '#fafbff',
+              padding: '22px 24px'
+            }}
+            title="Click to filter & drill down in Attendance tab"
+          >
+            <svg width="88" height="88" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
+              <circle
+                cx="38"
+                cy="38"
+                r={gaugeRadius}
+                fill="none"
+                stroke="#E2E8F0"
+                strokeWidth="8"
+              />
+              <circle
+                cx="38"
+                cy="38"
+                r={gaugeRadius}
+                fill="none"
+                stroke="#4F46E5"
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={gaugeCirc}
+                strokeDashoffset={gaugeOffset}
+                transform="rotate(-90 38 38)"
+                style={{ transition: 'stroke-dashoffset 0.35s ease' }}
+              />
+              <text
+                x="38"
+                y="42"
+                textAnchor="middle"
+                style={{
+                  fontFamily: 'Inter, system-ui, sans-serif',
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  fill: '#1e1b4b'
+                }}
+              >
+                {gaugeStats.pct}%
+              </text>
+            </svg>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="iw-kpi-label" style={{ color: '#4338ca' }}>Registered vs. OD Scanned</span>
+                <select
+                  className="iw-input"
+                  value={gaugeEventScope}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setGaugeEventScope(e.target.value)}
+                  style={{ width: 'auto', maxWidth: 190, padding: '4px 8px', fontSize: 12 }}
+                  aria-label="Gauge event scope"
+                >
+                  <option value="ALL">All Events</option>
+                  {(overview.events || []).filter((ev) => !ev.archived).map((ev) => (
+                    <option key={ev.id} value={ev.id}>{ev.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: 26, marginTop: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: 24, fontWeight: 800, color: '#4F46E5', lineHeight: 1.1 }}>
+                    {gaugeStats.odScanned}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>OD Scanned (distinct)</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
+                    {gaugeStats.registered}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>Registered (distinct)</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
