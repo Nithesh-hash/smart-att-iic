@@ -2182,10 +2182,10 @@
   margin-top: 0;
   margin-bottom: 18px;
   padding: 26px 20px 36px;
-  background: #08090f;
+  background: #052162;
   overflow: hidden;
   border-top: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .iw-ed-schedule-inner {
@@ -2210,9 +2210,9 @@
   z-index: 1;
   background: radial-gradient(
     ellipse 86% 78% at 50% 54%,
-    rgba(8, 9, 15, 0.72) 0%,
-    rgba(8, 9, 15, 0.42) 60%,
-    rgba(8, 9, 15, 0.78) 100%
+    rgba(5, 33, 98, 0.72) 0%,
+    rgba(5, 33, 98, 0.42) 60%,
+    rgba(5, 33, 98, 0.78) 100%
   );
   pointer-events: none;
 }
