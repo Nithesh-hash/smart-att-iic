@@ -1364,20 +1364,20 @@
   transform: translateY(-4px);
   background: linear-gradient(
     145deg,
-    rgba(13, 14, 28, 0.95) 0%,
-    rgba(25, 0, 89, 0.93) 60%,
-    rgba(12, 18, 38, 0.95) 100%
+    rgba(8, 8, 10, 0.95) 0%,
+    rgba(18, 18, 22, 0.94) 55%,
+    rgba(6, 6, 8, 0.96) 100%
   );
   box-shadow:
-    0 24px 52px rgba(15, 23, 42, 0.28),
-    0 8px 20px rgba(25, 0, 89, 0.22),
+    0 24px 52px rgba(0, 0, 0, 0.36),
+    0 8px 20px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .iw-event-card:hover .iw-event-thumb-wrap {
-  border-color: rgba(255, 255, 255, 0.24);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
 }
 
 .iw-event-card:hover .iw-event-body h3 {
@@ -1385,42 +1385,42 @@
 }
 
 .iw-event-card:hover .iw-event-body p {
-  color: #cbd5e1 !important;
+  color: #d4d4d8 !important;
 }
 
 .iw-event-card:hover .iw-meta-line {
-  color: #e2e8f0;
+  color: #e4e4e7;
 }
 
 .iw-event-card:hover .iw-meta-line svg {
-  stroke: #a5b4fc;
+  stroke: #e4e4e7;
 }
 
 .iw-event-card:hover .iw-cat-pill {
   color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-  border-color: rgba(255, 255, 255, 0.26) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
 }
 
 .iw-event-card:hover .iw-status-badge {
-  color: #f8fafc;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.26);
+  color: #fafafa;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .iw-event-card:hover .iw-event-footer {
-  border-top-color: rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.14);
 }
 
 .iw-event-card:hover .iw-event-action .iw-btn-primary {
   background: #ffffff;
-  color: #190059;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  color: #09090b;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 .iw-event-card:hover .iw-event-action .iw-btn-primary:hover {
-  background: #eef2ff;
-  color: #190059;
+  background: #e4e4e7;
+  color: #09090b;
 }
 
 .iw-event-body h3,
