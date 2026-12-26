@@ -782,40 +782,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
       {/* Event Details Modal (Public Read-Only View) */}
       {selectedEvent && (
         <div className="iw-modal-backdrop" onClick={() => setSelectedEvent(null)}>
-          <div
-            className="iw-modal-card"
-            data-lens="off"
-            onClick={(e) => e.stopPropagation()}
-            onMouseEnter={(e) => {
-              e.currentTarget.setAttribute('data-lens', 'on');
-            }}
-            onMouseMove={(e) => {
-              const card = e.currentTarget;
-              const rect = card.getBoundingClientRect();
-              card.style.setProperty('--lens-x', `${e.clientX - rect.left}px`);
-              card.style.setProperty('--lens-y', `${e.clientY - rect.top}px`);
-
-              const pad = 28;
-              const isNear = (el) => {
-                if (!el) return false;
-                const r = el.getBoundingClientRect();
-                return (
-                  e.clientX >= r.left - pad &&
-                  e.clientX <= r.right + pad &&
-                  e.clientY >= r.top - pad &&
-                  e.clientY <= r.bottom + pad
-                );
-              };
-
-              const excluded =
-                isNear(card.querySelector('.iw-modal-scan-btn')) ||
-                isNear(card.querySelector('.iw-modal-poster-img'));
-              card.setAttribute('data-lens', excluded ? 'off' : 'on');
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.setAttribute('data-lens', 'off');
-            }}
-          >
+          <div className="iw-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="iw-modal-scroll">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
                 <div>
@@ -941,33 +908,6 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                 </button>
               </div>
             </div>
-
-            {/* Magnifying Glass Lens Marquee Reveal */}
-            <div className="iw-modal-lens-reveal" aria-hidden="true">
-              <div className="iw-modal-lens-rows">
-                {Array.from({ length: 12 }).map((_, rowIdx) => (
-                  <div
-                    key={rowIdx}
-                    className={`iw-modal-lens-track ${rowIdx % 2 === 0 ? 'iw-card-mq-rtl' : 'iw-card-mq-ltr'}`}
-                    style={{ '--cmq-dur': `${22 + (rowIdx % 4) * 3}s` }}
-                  >
-                    {[0, 1].map((dup) => (
-                      <div key={dup} className="iw-card-mq-seq">
-                        {Array.from({ length: 5 }).map((__, i) => (
-                          <span
-                            key={i}
-                            className={`iw-modal-lens-text ${rowIdx % 2 === 0 ? 'is-solid' : 'is-outline'}`}
-                          >
-                            INNOVATION WEEK 2027 ·
-                          </span>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="iw-modal-lens-ring" aria-hidden="true" />
           </div>
         </div>
       )}
