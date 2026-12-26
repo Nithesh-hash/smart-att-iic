@@ -661,6 +661,18 @@ export async function fsLoginCoordinatorWithGoogle() {
   const db = getDb();
 
   if (email === SEED_ADMIN_EMAIL) {
+    let realAssignedEventIds = [];
+    try {
+      const adminSnap = await getDocs(
+        query(collection(db, COLLECTIONS.COORDINATORS), where('email', '==', SEED_ADMIN_EMAIL))
+      );
+      if (!adminSnap.empty) {
+        const data = adminSnap.docs[0].data() || {};
+        realAssignedEventIds = Array.isArray(data.assignedEventIds) ? data.assignedEventIds : [];
+      }
+    } catch {
+      // keep empty fallback if lookup fails
+    }
     const adminCoord = buildSanitizedCoordinator({
       id: `iwc_${SEED_ADMIN_REG_NO}`,
       name: user.displayName || SEED_ADMIN_NAME,
@@ -668,7 +680,7 @@ export async function fsLoginCoordinatorWithGoogle() {
       regNo: SEED_ADMIN_REG_NO,
       isActive: true,
       isGlobalAdmin: true,
-      assignedEventIds: []
+      assignedEventIds: realAssignedEventIds
     });
     setCoordSession(adminCoord);
     return { success: true, coordinator: adminCoord };
@@ -738,7 +750,25 @@ export async function fsFetchCoordinatorProfile() {
   const db = getDb();
   const { events } = await loadAllEventsWithSessions(db, false);
   if (coord.isGlobalAdmin) {
-    return { coordinator: coord, events };
+    let realAssignedEventIds = Array.isArray(coord.assignedEventIds) ? coord.assignedEventIds : [];
+    try {
+      const adminSnap = await getDocs(
+        query(collection(db, COLLECTIONS.COORDINATORS), where('email', '==', coord.email || SEED_ADMIN_EMAIL))
+      );
+      if (!adminSnap.empty) {
+        const data = adminSnap.docs[0].data() || {};
+        realAssignedEventIds = Array.isArray(data.assignedEventIds) ? data.assignedEventIds : [];
+      }
+    } catch {
+      // ignore fallback
+    }
+    const refreshedAdmin = buildSanitizedCoordinator({
+      ...coord,
+      isGlobalAdmin: true,
+      assignedEventIds: realAssignedEventIds
+    });
+    setCoordSession(refreshedAdmin);
+    return { coordinator: refreshedAdmin, events };
   }
 
   const cSnap = await getDoc(doc(db, COLLECTIONS.COORDINATORS, coord.id));

@@ -240,13 +240,21 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       };
     }
 
-    // In "View as Coordinator" demo mode for Admin, demo 1 assigned event at top and 23 dull unassigned below
+    // In "View as Coordinator" mode for Admin, mirror their real assignedEventIds from the registry;
+    // only fall back to 1 sample event if they have zero assigned events yet.
     let idSet;
     if (isRealAdmin && viewAsCoordinator) {
-      const demoId = (preselectedEventId && sourceEvents.some((e) => e.id === preselectedEventId))
-        ? preselectedEventId
-        : sourceEvents[0]?.id;
-      idSet = new Set(demoId ? [demoId] : []);
+      const realAssignedIds = Array.isArray(coordinator?.assignedEventIds)
+        ? coordinator.assignedEventIds.filter((id) => sourceEvents.some((e) => e.id === id))
+        : [];
+      if (realAssignedIds.length > 0) {
+        idSet = new Set(realAssignedIds);
+      } else {
+        const demoId = (preselectedEventId && sourceEvents.some((e) => e.id === preselectedEventId))
+          ? preselectedEventId
+          : sourceEvents[0]?.id;
+        idSet = new Set(demoId ? [demoId] : []);
+      }
     } else {
       idSet = new Set(assignedEvents.map((e) => e.id));
     }
@@ -262,7 +270,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       otherEvents: rest,
       assignedIdSet: idSet
     };
-  }, [allEvents, assignedEvents, isAdmin, isRealAdmin, viewAsCoordinator, preselectedEventId]);
+  }, [allEvents, assignedEvents, coordinator?.assignedEventIds, isAdmin, isRealAdmin, viewAsCoordinator, preselectedEventId]);
 
   // Note: intentionally do NOT auto-restore an existing coordinator session on mount
   // so every click into Start Scanning prompts fresh VIT Google authentication.
@@ -421,10 +429,17 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     setRawUploadState({ uploading: false, summary: null, error: '' });
     if (nextDemo && selectedEvent) {
       const sourceEvents = allEvents.length > 0 ? allEvents : assignedEvents;
-      const demoId = (preselectedEventId && sourceEvents.some((e) => e.id === preselectedEventId))
-        ? preselectedEventId
-        : sourceEvents[0]?.id;
-      if (selectedEvent.id !== demoId) {
+      const realAssignedIds = Array.isArray(coordinator?.assignedEventIds)
+        ? coordinator.assignedEventIds.filter((id) => sourceEvents.some((e) => e.id === id))
+        : [];
+      const allowedIds = realAssignedIds.length > 0
+        ? new Set(realAssignedIds)
+        : new Set([
+            (preselectedEventId && sourceEvents.some((e) => e.id === preselectedEventId))
+              ? preselectedEventId
+              : sourceEvents[0]?.id
+          ].filter(Boolean));
+      if (!allowedIds.has(selectedEvent.id)) {
         setSelectedEvent(null);
       }
     }
