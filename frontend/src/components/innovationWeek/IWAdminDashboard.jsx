@@ -12,7 +12,6 @@ import {
   Archive,
   Shield,
   ShieldOff,
-  KeyRound,
   Download,
   FileSpreadsheet,
   RefreshCw,
@@ -414,23 +413,6 @@ export default function IWAdminDashboard() {
       setBannerMsg({ type: 'error', text: err?.message || 'Failed to save coordinator.' });
     } finally {
       setIsSavingCoord(false);
-    }
-  };
-
-  const handleResetActivationCode = async (c) => {
-    try {
-      const res = await updateCoordinator(c.id, { regenerateActivationCode: true });
-      if (res.issuedActivationCode) {
-        setIssuedCodeInfo({
-          name: res.coordinator.name,
-          email: res.coordinator.email,
-          regNo: res.coordinator.regNo,
-          code: res.issuedActivationCode
-        });
-      }
-      await loadOverview();
-    } catch (err) {
-      setBannerMsg({ type: 'error', text: err?.message || 'Failed to regenerate activation code.' });
     }
   };
 
@@ -1245,10 +1227,6 @@ export default function IWAdminDashboard() {
                           <button type="button" className="iw-btn-secondary" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => openEditCoordinatorModal(c)}>
                             <Edit3 size={13} />
                             <span>Events</span>
-                          </button>
-                          <button type="button" className="iw-btn-secondary" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => handleResetActivationCode(c)}>
-                            <KeyRound size={13} />
-                            <span>Reset Code</span>
                           </button>
                           <button
                             type="button"
