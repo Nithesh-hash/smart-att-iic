@@ -1178,8 +1178,18 @@ export async function fsFetchAdminAttendance(params = {}) {
   const page = Number(params.page || 1);
   const pageSize = Number(params.pageSize || 50);
   const start = (page - 1) * pageSize;
+  const sliced = records.slice(start, start + pageSize).map((r) => ({
+    ...r,
+    scanType: r.status === 'invalid' ? 'INVALID_ID' : r.status === 'duplicate' ? 'DUPLICATE' : 'VALID',
+    eventName: r.eventName || r.eventId || 'Event',
+    sessionLabel: r.sessionLabel || r.sessionId || 'Main Session',
+    sessionDate: r.sessionDate || r.attendanceDate || '—',
+    school: r.school || (String(r.regNo || '').slice(2, 5).toUpperCase() || '—'),
+    timestamp: r.scannedAt || r.attendanceTime || ''
+  }));
   return {
-    records: records.slice(start, start + pageSize),
+    items: sliced,
+    records: sliced,
     total: records.length,
     page,
     pageSize,
@@ -1254,17 +1264,24 @@ export async function fsRunBulkSegregation(eventIds = []) {
   });
 
   const zipBase64 = await zip.generateAsync({ type: 'base64' });
+  const zipFilename = `IW2027_Segregated_${new Date().toISOString().slice(0, 10)}.zip`;
   return {
     success: true,
     zipBase64,
-    filename: `IW2027_Segregated_${new Date().toISOString().slice(0, 10)}.zip`,
+    filename: zipFilename,
+    zipFilename,
     summary: {
       totalEventsSelected: eventIds.length || allEvents.length,
       totalRecords: validRecords.length,
+      totalAttendanceRecords: validRecords.length,
       validRecords: validRecords.length,
+      totalValidRecords: validRecords.length,
       invalidRecords: 0,
+      totalInvalidRecords: 0,
       totalSchools: byBranch.size,
-      totalFiles: byBranch.size
+      totalSchoolsIdentified: byBranch.size,
+      totalFiles: byBranch.size,
+      totalExcelFilesGenerated: byBranch.size
     }
   };
 }

@@ -1091,14 +1091,14 @@ export default function IWAdminDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {attData.items.length === 0 ? (
+                  {((attData?.items || attData?.records) || []).length === 0 ? (
                     <tr>
                       <td colSpan="7" style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>
                         No attendance or scan log records match your current filters.
                       </td>
                     </tr>
                   ) : (
-                    attData.items.map((row) => (
+                    (attData?.items || attData?.records || []).map((row) => (
                       <tr key={row.id}>
                         <td>
                           <span className={`iw-status-badge ${
