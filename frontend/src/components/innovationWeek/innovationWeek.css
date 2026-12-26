@@ -1972,9 +1972,18 @@
   }
   .iw-modal-card {
     padding: 0;
+    border-radius: 18px;
+    max-width: calc(100vw - 24px);
   }
   .iw-modal-scroll {
-    padding: 18px 14px;
+    padding: 18px 16px;
+  }
+  .iw-toolbar-card {
+    padding: 12px;
+  }
+  .iw-nav-btn {
+    padding: 7px 12px;
+    font-size: 12.5px;
   }
 }
 

@@ -800,7 +800,7 @@ export default function IWAdminDashboard() {
           const clearActive = () => setHoveredSlice((prev) => (prev[metricKey] === null ? prev : { ...prev, [metricKey]: null }));
 
           return (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 18 }}>
               {/* Left Card: Interactive Donut Chart */}
               <div
                 className="iw-card"
@@ -814,8 +814,8 @@ export default function IWAdminDashboard() {
                   </span>
                 </div>
 
-                <div style={{ position: 'relative', width: 280, height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="280" height="280" viewBox="0 0 280 280" aria-label={title}>
+                <div style={{ position: 'relative', width: '100%', maxWidth: 280, aspectRatio: '1 / 1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="100%" height="100%" viewBox="0 0 280 280" aria-label={title} style={{ maxWidth: 280, maxHeight: 280 }}>
                     <circle cx="140" cy="140" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="42" />
                     {segments.map((seg) => {
                       const isHovered = activeId === seg.id;
@@ -1791,7 +1791,7 @@ export default function IWAdminDashboard() {
 
                 {!editingCoordId && (
                   <>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
                       <div>
                         <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#1e293b', marginBottom: 5 }}>VIT Email (@vitstudent.ac.in) *</label>
                         <input
@@ -1836,7 +1836,7 @@ export default function IWAdminDashboard() {
                       borderRadius: 12,
                       padding: 10,
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))',
                       gap: 7
                     }}
                   >

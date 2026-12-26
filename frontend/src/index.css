@@ -19,6 +19,8 @@ body {
   background-color: #fcfcfc;
   color: #111827;
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
