@@ -772,7 +772,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                             className="iw-btn-primary"
                             onClick={() => setSelectedEvent(ev)}
                           >
-                            <span>View Event Details</span>
+                            <span>Start Scanning</span>
                             <ArrowRight size={15} />
                           </button>
                         </div>
