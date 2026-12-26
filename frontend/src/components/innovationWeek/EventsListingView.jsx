@@ -186,7 +186,7 @@ function CountdownDigitCard({ digit }) {
   );
 }
 
-export default function EventsListingView({ onCoordinatorLoginClick }) {
+export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlphaUnit }) {
   const [events, setEvents] = useState([]);
   const [dates, setDates] = useState([]);
   const [openingConfig, setOpeningConfig] = useState(DEFAULT_OPENING_CONFIG);
@@ -499,6 +499,30 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* Join Alpha Unit Banner (UI placeholder — onboarding & InnoPass wired separately) */}
+      <section className="iw-alpha-banner" aria-label="Join Alpha Unit Coordinator Registration">
+        <div className="iw-alpha-banner-content">
+          <span className="iw-alpha-badge">INNOPASS · COORDINATOR</span>
+          <h2 className="iw-alpha-heading">Join Alpha Unit</h2>
+          <p className="iw-alpha-subtitle">
+            Register as an Innovation Week 2027 coordinator to get your InnoPass and event assignments.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="iw-alpha-cta"
+          onClick={() => {
+            if (onJoinAlphaUnit) {
+              onJoinAlphaUnit();
+            } else {
+              window.alert('Alpha Unit coordinator onboarding & InnoPass registration is coming soon.');
+            }
+          }}
+        >
+          <span>Join Alpha Unit →</span>
+        </button>
       </section>
 
       {/* Category Track Filter Tabs */}
