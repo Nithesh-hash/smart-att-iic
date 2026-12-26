@@ -10,6 +10,7 @@
 
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const admin = require('firebase-admin');
 const { getDb, isTestingMode } = require('../db/firebaseAdmin');
 const { requireAuth, requireAdmin } = require('../auth/middleware');
 const iw = require('../services/innovationWeekService');
@@ -412,6 +413,85 @@ router.post('/coordinator/login', async (req, res) => {
   } catch (err) {
     console.error('POST /coordinator/login error:', err);
     return res.status(500).json({ error: 'Coordinator sign-in failed.' });
+  }
+});
+
+/**
+ * POST /api/iw2027/coordinator/google-login
+ * Verifies a Firebase Google ID token strictly restricted to @vitstudent.ac.in
+ * and issues the same HttpOnly coordinator session cookie if authorized.
+ */
+router.post('/coordinator/google-login', async (req, res) => {
+  try {
+    const idToken = String(req.body?.idToken || '').trim();
+    if (!idToken) {
+      return res.status(400).json({ error: 'Google ID token is required.' });
+    }
+
+    const db = getDb();
+    let decoded;
+    try {
+      decoded = await admin.auth().verifyIdToken(idToken);
+    } catch {
+      return res.status(401).json({ error: 'Invalid or expired Google sign-in token. Please try again.' });
+    }
+
+    const email = iw.normalizeEmail(decoded?.email);
+    if (!email || decoded?.email_verified !== true) {
+      return res.status(401).json({ error: 'A verified Google email address is required.' });
+    }
+    if (!iw.isValidVitStudentEmail(email)) {
+      return res.status(403).json({
+        error: 'Only official VIT student Google accounts (@vitstudent.ac.in) are permitted.'
+      });
+    }
+
+    // Seeded Super-Admin / Global Coordinator credential
+    if (email === ADMIN_SEED_EMAIL) {
+      const adminUser = await upsertAdminUser(db);
+      if (adminUser.is_active === false) {
+        return res.status(403).json({ error: 'Administrator account is disabled.' });
+      }
+      const globalAdminCoord = {
+        id: `iwc_${ADMIN_SEED_REG_NO}`,
+        name: adminUser.name || decoded?.name || ADMIN_SEED_NAME,
+        email: ADMIN_SEED_EMAIL,
+        regNo: adminUser.reg_no || ADMIN_SEED_REG_NO,
+        isActive: true,
+        isGlobalAdmin: true,
+        role: 'admin',
+        assignedEventIds: []
+      };
+      issueCoordCookie(res, globalAdminCoord);
+      return res.json({
+        success: true,
+        needsPasswordChange: false,
+        coordinator: iw.sanitizeCoordinator(globalAdminCoord)
+      });
+    }
+
+    const snap = await db.collection(iw.COLLECTIONS.COORDINATORS).where('email', '==', email).limit(1).get();
+    if (snap.empty) {
+      return res.status(403).json({
+        error: 'This VIT Google account is not activated as an event coordinator. Please approach the Admin.'
+      });
+    }
+
+    const docSnap = snap.docs[0];
+    const coord = { id: docSnap.id, ...docSnap.data(), isGlobalAdmin: false };
+    if (coord.isActive !== true) {
+      return res.status(403).json({ error: 'Your coordinator access has been revoked by an administrator.' });
+    }
+
+    issueCoordCookie(res, coord);
+    return res.json({
+      success: true,
+      needsPasswordChange: false,
+      coordinator: iw.sanitizeCoordinator(coord)
+    });
+  } catch (err) {
+    console.error('POST /coordinator/google-login error:', err);
+    return res.status(500).json({ error: 'Google sign-in failed. Please try again.' });
   }
 });
 

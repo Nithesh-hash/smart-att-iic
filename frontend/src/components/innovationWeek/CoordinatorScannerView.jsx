@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as XLSX from 'xlsx';
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import {
   LogOut,
   Calendar,
@@ -23,6 +24,7 @@ import RosterManagerModal from '../scanner/RosterManagerModal';
 import AttendanceBreakdownModal from '../scanner/AttendanceBreakdownModal';
 import KineticTypographyBand from './KineticTypographyBand';
 import { OFFICIAL_IW2027_EVENTS } from '../../data/officialIW2027Events';
+import { getStudentAuth } from '../../services/studentAuthService';
 import {
   getEventRoster,
   subscribeToEventRoster,
@@ -32,6 +34,7 @@ import {
   fetchPublicEvents,
   fetchCoordinatorProfile,
   loginCoordinator,
+  loginCoordinatorWithGoogle,
   logoutCoordinator,
   verifyCoordinatorEventAccess,
   submitCoordinatorScan,
@@ -145,6 +148,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [showAdminInfo, setShowAdminInfo] = useState(false);
 
   // Active Event & Session Scanning state
@@ -370,6 +374,44 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       setAuthError(err?.message || 'Coordinator authentication failed.');
     } finally {
       setIsSubmittingAuth(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setAuthError('');
+    setIsGoogleSigningIn(true);
+    try {
+      const auth = getStudentAuth();
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({
+        hd: 'vitstudent.ac.in',
+        prompt: 'select_account'
+      });
+
+      const result = await signInWithPopup(auth, provider);
+      const googleEmail = String(result?.user?.email || '').trim().toLowerCase();
+
+      if (!googleEmail.endsWith('@vitstudent.ac.in')) {
+        await signOut(auth).catch(() => {});
+        setAuthError('Only official VIT student Google accounts (@vitstudent.ac.in) are permitted.');
+        return;
+      }
+
+      const idToken = await result.user.getIdToken();
+      await loginCoordinatorWithGoogle(idToken);
+      await loadCoordinatorSession(preselectedEventId);
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      if (code === 'auth/operation-not-allowed') {
+        setAuthError('Google Sign-In is not enabled yet in Firebase Console (Authentication → Sign-in method → Google).');
+        return;
+      }
+      setAuthError(err?.message || 'VIT Google sign-in failed.');
+    } finally {
+      setIsGoogleSigningIn(false);
     }
   };
 
@@ -713,10 +755,51 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                   required
                 />
               </div>
-              <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth}>
+              <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth || isGoogleSigningIn}>
                 <span>{isSubmittingAuth ? 'Verifying...' : 'Sign In to Scanner'}</span>
               </button>
             </form>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                margin: '14px 0',
+                color: '#94a3b8',
+                fontSize: 11.5,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase'
+              }}
+            >
+              <span style={{ flex: 1, height: 1, background: 'rgba(148, 163, 184, 0.35)' }} />
+              <span>or</span>
+              <span style={{ flex: 1, height: 1, background: 'rgba(148, 163, 184, 0.35)' }} />
+            </div>
+
+            <button
+              type="button"
+              className="iw-btn-secondary"
+              onClick={handleGoogleLogin}
+              disabled={isGoogleSigningIn || isSubmittingAuth}
+              style={{
+                width: '100%',
+                padding: '11px 18px',
+                background: 'rgba(255, 255, 255, 0.85)',
+                borderColor: 'rgba(203, 213, 225, 0.9)',
+                color: '#0f172a',
+                fontWeight: 700
+              }}
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.11A12 12 0 0 0 12 24z" />
+                <path fill="#FBBC05" d="M5.29 14.3A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.3V6.59H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.41l4.01-3.11z" />
+                <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.59l4.01 3.11c.94-2.84 3.59-4.95 6.71-4.95z" />
+              </svg>
+              <span>{isGoogleSigningIn ? 'Signing in with Google...' : 'Sign in with VIT Google'}</span>
+            </button>
 
             <p
               style={{

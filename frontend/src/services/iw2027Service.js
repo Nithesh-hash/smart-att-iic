@@ -115,6 +115,9 @@ export const activateCoordinatorAccount = (payload) =>
 export const loginCoordinator = (payload) =>
   iwFetch('/coordinator/login', { method: 'POST', body: payload });
 
+export const loginCoordinatorWithGoogle = (idToken) =>
+  iwFetch('/coordinator/google-login', { method: 'POST', body: { idToken } });
+
 export const logoutCoordinator = () =>
   iwFetch('/coordinator/logout', { method: 'POST' });
 
