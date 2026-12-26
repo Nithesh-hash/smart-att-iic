@@ -782,7 +782,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
               <Eye size={15} color="#356BEB" />
-              <span>Demo Preview — Viewing as Coordinator (1 event assigned, {otherEvents.length} locked &amp; dull)</span>
+              <span>Demo Preview — Viewing as Coordinator (1 event assigned, {otherEvents.length} locked)</span>
             </div>
             <button
               type="button"
@@ -931,10 +931,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                     className="iw-event-card"
                     onClick={() => setUnassignedNotice(ev.name)}
                     style={{
-                      opacity: 0.45,
-                      filter: 'grayscale(0.7)',
                       cursor: 'not-allowed',
-                      background: '#f1f5f9',
+                      background: '#f8fafc',
                       borderColor: '#cbd5e1'
                     }}
                   >
