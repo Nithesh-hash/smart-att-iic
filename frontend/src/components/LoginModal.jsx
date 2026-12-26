@@ -78,6 +78,9 @@ export default function LoginModal({
       <div className="login-card-body-wrapper">
         <div className="exact-login-card">
           <h2 className="login-card-title">Login</h2>
+          <p className="login-card-subtitle">
+            Sign in to access your coordinator dashboard
+          </p>
 
           {error && (
             <div className="login-error-text">
@@ -146,31 +149,34 @@ export default function LoginModal({
           {(onSwitchToScanner || !isStandalone) && (
             <div className="login-utility-divider">
               {onSwitchToScanner && (
-                <>
-                  <p className="login-utility-helper">
-                    Looking for the Live Event ID Card Barcode Scanner?
-                  </p>
+                <p className="login-utility-helper">
+                  Looking for the Live Event ID Card Barcode Scanner?
+                </p>
+              )}
+
+              <div className={`login-utility-grid ${onSwitchToScanner && !isStandalone ? 'two-cols' : 'one-col'}`}>
+                {onSwitchToScanner && (
                   <button
                     type="button"
                     className="btn-login-tertiary"
                     onClick={onSwitchToScanner}
                   >
-                    <Camera size={16} />
+                    <Camera size={14} />
                     <span>Try ID Scanning →</span>
                   </button>
-                </>
-              )}
+                )}
 
-              {!isStandalone && (
-                <button
-                  type="button"
-                  className="btn-install-login-direct"
-                  onClick={triggerPWAInstall}
-                >
-                  <Download size={15} />
-                  <span>Install as WebApp</span>
-                </button>
-              )}
+                {!isStandalone && (
+                  <button
+                    type="button"
+                    className="btn-install-login-direct"
+                    onClick={triggerPWAInstall}
+                  >
+                    <Download size={14} />
+                    <span>Install as WebApp</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
