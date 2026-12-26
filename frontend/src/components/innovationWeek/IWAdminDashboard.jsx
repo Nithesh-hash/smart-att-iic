@@ -786,7 +786,7 @@ export default function IWAdminDashboard() {
             return sum > 0 ? Math.round((row[metricKey] / sum) * 100) : 0;
           };
 
-          const donutR = 72;
+          const donutR = 96;
           const donutC = 2 * Math.PI * donutR;
           let runningOffset = 0;
           const singleEventTurnoutMode = isScannedMetric && rows.length === 1 && rows[0].registered > 0;
@@ -832,24 +832,24 @@ export default function IWAdminDashboard() {
                   </span>
                 </div>
 
-                <div style={{ position: 'relative', width: 220, height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="220" height="220" viewBox="0 0 220 220" aria-label={title}>
-                    <circle cx="110" cy="110" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="32" />
+                <div style={{ position: 'relative', width: 280, height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="280" height="280" viewBox="0 0 280 280" aria-label={title}>
+                    <circle cx="140" cy="140" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="42" />
                     {segments.map((seg) => {
                       const isHovered = activeId === seg.id;
                       const isDimmed = Boolean(activeId) && !isHovered;
                       return (
                         <circle
                           key={seg.id}
-                          cx="110"
-                          cy="110"
+                          cx="140"
+                          cy="140"
                           r={donutR}
                           fill="none"
                           stroke={seg.color}
-                          strokeWidth={isHovered ? 40 : 32}
+                          strokeWidth={isHovered ? 52 : 42}
                           strokeDasharray={`${seg.len} ${donutC}`}
                           strokeDashoffset={-seg.offset}
-                          transform="rotate(-90 110 110)"
+                          transform="rotate(-90 140 140)"
                           onMouseEnter={() => setActive(seg.id)}
                           onMouseLeave={clearActive}
                           style={{
@@ -860,10 +860,10 @@ export default function IWAdminDashboard() {
                         />
                       );
                     })}
-                    <text x="110" y="106" textAnchor="middle" style={{ fontSize: 26, fontWeight: 800, fill: '#190059', pointerEvents: 'none' }}>
+                    <text x="140" y="135" textAnchor="middle" style={{ fontSize: 32, fontWeight: 800, fill: '#190059', pointerEvents: 'none' }}>
                       {activeSeg ? activeSeg.count : (isScannedMetric && rows.length === 1 ? `${totalTurnoutPct}%` : sum)}
                     </text>
-                    <text x="110" y="126" textAnchor="middle" style={{ fontSize: 11.5, fontWeight: 600, fill: '#64748b', pointerEvents: 'none' }}>
+                    <text x="140" y="158" textAnchor="middle" style={{ fontSize: 13, fontWeight: 600, fill: '#64748b', pointerEvents: 'none' }}>
                       {activeSeg
                         ? (isScannedMetric ? `${activeShare}% of ${activeSeg.registered}` : `${activeShare}% share`)
                         : (isScannedMetric
