@@ -563,69 +563,6 @@ export default function IWAdminDashboard() {
             <span>Event Analytics</span>
           </button>
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span
-            className="iw-status-badge iw-status-upcoming"
-            title="Incremented on every global or per-event policy change"
-          >
-            Policy v{overview.settings?.policyVersion || 1}
-          </span>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155' }}>
-            <span>Opening (IST):</span>
-            <input
-              type="time"
-              className="iw-input"
-              style={{ width: 'auto', padding: '4px 7px', fontSize: 12 }}
-              value={overview.settings?.openingIST || overview.settings?.openingTime || '09:00'}
-              onChange={(e) => updateIWSettings({ openingDate: '2027-03-15', openingTime: e.target.value, openingIST: e.target.value }).then(loadOverview)}
-            />
-          </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155' }}>
-            <span>Closing / Cutoff (IST):</span>
-            <input
-              type="time"
-              className="iw-input"
-              style={{ width: 'auto', padding: '4px 7px', fontSize: 12 }}
-              value={overview.settings?.closingIST || overview.settings?.closingTime || '18:00'}
-              onChange={(e) => updateIWSettings({ closingTime: e.target.value, closingIST: e.target.value }).then(loadOverview)}
-            />
-          </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={Boolean(overview.settings?.globalTimeWindowOverride ?? overview.settings?.allowGlobalOverride)}
-              onChange={(e) => updateIWSettings({ allowGlobalOverride: e.target.checked, globalTimeWindowOverride: e.target.checked }).then(loadOverview)}
-            />
-            <span>Global Time-Window Override</span>
-          </label>
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              padding: '4px 10px',
-              borderRadius: 9999,
-              border: `1px solid ${globalKillActive ? '#dc2626' : '#cbd5e1'}`,
-              background: globalKillActive ? '#fef2f2' : '#ffffff',
-              color: globalKillActive ? '#b91c1c' : '#334155'
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={globalKillActive}
-              onChange={(e) => updateIWSettings({ globalKillSwitch: e.target.checked }).then(loadOverview)}
-            />
-            <span>Global Scanning Kill-Switch</span>
-          </label>
-          <button type="button" className="iw-btn-secondary" onClick={loadOverview} disabled={isLoading}>
-            <RefreshCw size={14} className={isLoading ? 'spinning-icon' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
       </div>
 
       {bannerMsg && (
