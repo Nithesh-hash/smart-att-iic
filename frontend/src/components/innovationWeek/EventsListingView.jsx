@@ -624,7 +624,57 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               </span>
             </div>
 
-            <div className="iw-events-grid">
+            <div className="iw-events-stage">
+              {/* Decorative Ambient Kinetic Side Rails (hidden below 1120px) */}
+              <div className="iw-side-rail iw-side-rail-left" aria-hidden="true">
+                <div className="iw-side-rail-sticky">
+                  <div className="iw-side-rail-line">
+                    <span className="iw-side-rail-pulse iw-pulse-up" />
+                  </div>
+                  <div className="iw-side-rail-track iw-side-track-up">
+                    {[0, 1].map((loop) => (
+                      <div key={`left-${loop}`} className="iw-side-rail-seq">
+                        <span className="iw-side-text iw-side-solid">INNOVATION WEEK 2027</span>
+                        <span className="iw-side-sep" />
+                        <span className="iw-side-text iw-side-outline">VIT VELLORE</span>
+                        <span className="iw-side-sep" />
+                        <span className="iw-side-text iw-side-solid">15–19 MARCH 2027</span>
+                        <span className="iw-side-sep" />
+                        <span className="iw-side-text iw-side-outline">24 EVENTS</span>
+                        <span className="iw-side-sep" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="iw-side-orb iw-orb-a" />
+                  <div className="iw-side-orb iw-orb-b" />
+                </div>
+              </div>
+
+              <div className="iw-side-rail iw-side-rail-right" aria-hidden="true">
+                <div className="iw-side-rail-sticky">
+                  <div className="iw-side-orb iw-orb-c" />
+                  <div className="iw-side-orb iw-orb-d" />
+                  <div className="iw-side-rail-track iw-side-track-down">
+                    {[0, 1].map((loop) => (
+                      <div key={`right-${loop}`} className="iw-side-rail-seq">
+                        <span className="iw-side-text iw-side-outline">COMPETITIONS</span>
+                        <span className="iw-side-sep" />
+                        <span className="iw-side-text iw-side-solid">WORKSHOPS</span>
+                        <span className="iw-side-sep" />
+                        <span className="iw-side-text iw-side-outline">STARTUPS &amp; IDEAS</span>
+                        <span className="iw-side-sep" />
+                        <span className="iw-side-text iw-side-solid">TALKS &amp; SHOWCASES</span>
+                        <span className="iw-side-sep" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="iw-side-rail-line">
+                    <span className="iw-side-rail-pulse iw-pulse-down" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="iw-events-grid">
               {group.events.map((ev) => {
                 const daySessions = ev.sessions?.filter((s) => !group.dateIso || s.date === group.dateIso) || [];
                 const displaySession = daySessions[0] || ev.sessions?.[0] || {};
@@ -731,6 +781,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                   </article>
                 );
               })}
+              </div>
             </div>
           </section>
         ))
