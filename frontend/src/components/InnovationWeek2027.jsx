@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import EventsListingView from './innovationWeek/EventsListingView';
 import CoordinatorScannerView from './innovationWeek/CoordinatorScannerView';
 import IWAdminDashboard from './innovationWeek/IWAdminDashboard';
@@ -70,6 +70,17 @@ export default function InnovationWeek2027({ onBackToLogin }) {
           <IWAdminDashboard />
         )}
       </main>
+
+      {activeSection !== SECTIONS.ADMIN && (
+        <button
+          type="button"
+          className="iw-admin-login-fab"
+          onClick={() => setActiveSection(SECTIONS.ADMIN)}
+        >
+          <ShieldCheck size={14} />
+          <span>Admin Login</span>
+        </button>
+      )}
     </div>
   );
 }
