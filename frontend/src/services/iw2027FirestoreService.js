@@ -6,6 +6,7 @@
 
 import * as XLSX from 'xlsx';
 import { processMultiEventBatch } from './batchProcessor';
+import { buildBranchToSchoolMap } from './attendanceProcessor';
 import {
   collection,
   doc,
@@ -391,6 +392,9 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
 
   const statsByEvent = new Map();
   const globalDistinctOd = new Set();
+  const globalSchoolSets = new Map();
+  const byEventSchoolSets = new Map();
+  const branchToSchool = buildBranchToSchoolMap();
   let totalSuccessfulScans = 0;
   let totalDuplicateScans = 0;
   let totalInvalidScans = 0;
@@ -422,6 +426,16 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
       if (rn) {
         st.distinctRegs.add(rn);
         globalDistinctOd.add(rn);
+
+        const branchCode = rn.slice(2, 5).toUpperCase();
+        const schoolName = branchToSchool.get(branchCode) || 'OTHER';
+        if (!globalSchoolSets.has(schoolName)) globalSchoolSets.set(schoolName, new Set());
+        globalSchoolSets.get(schoolName).add(rn);
+
+        if (!byEventSchoolSets.has(evId)) byEventSchoolSets.set(evId, new Map());
+        const evSchMap = byEventSchoolSets.get(evId);
+        if (!evSchMap.has(schoolName)) evSchMap.set(schoolName, new Set());
+        evSchMap.get(schoolName).add(rn);
       }
     }
   });
@@ -482,6 +496,18 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
 
   events.sort((a, b) => (a.order || 999) - (b.order || 999));
 
+  const globalSchoolCounts = {};
+  globalSchoolSets.forEach((set, sch) => {
+    globalSchoolCounts[sch] = set.size;
+  });
+  const byEventSchoolCounts = {};
+  byEventSchoolSets.forEach((schMap, evId) => {
+    byEventSchoolCounts[evId] = {};
+    schMap.forEach((set, sch) => {
+      byEventSchoolCounts[evId][sch] = set.size;
+    });
+  });
+
   return {
     events,
     aggregates: {
@@ -490,6 +516,8 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
       totalInvalidScans,
       registeredCount: rostersInfo.globalDistinct.size,
       odScannedCount: globalDistinctOd.size,
+      schoolCounts: globalSchoolCounts,
+      byEventSchoolCounts,
       byEventDistinct: Object.fromEntries(
         Array.from(statsByEvent.entries()).map(([evId, st]) => [
           evId,
@@ -969,7 +997,9 @@ export async function fsFetchAdminOverview() {
       totalInvalidScans: aggregates.totalInvalidScans,
       registeredCount: aggregates.registeredCount,
       odScannedCount: aggregates.odScannedCount,
-      byEventDistinct: aggregates.byEventDistinct
+      byEventDistinct: aggregates.byEventDistinct,
+      schoolCounts: aggregates.schoolCounts,
+      byEventSchoolCounts: aggregates.byEventSchoolCounts
     }
   };
 }

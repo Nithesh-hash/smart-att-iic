@@ -620,104 +620,239 @@ export default function IWAdminDashboard() {
       )}
 
       {/* TAB: EVENT ANALYTICS */}
-      {activeTab === ADMIN_TABS.ANALYTICS && (
-        <div>
-          <div style={{ marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Event Analytics</h2>
-            <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
-              Distinct Registered students vs. OD Scanned students across all events or per event.
-            </p>
-          </div>
+      {activeTab === ADMIN_TABS.ANALYTICS && (() => {
+        const regCount = gaugeStats.registered;
+        const scannedCount = gaugeStats.odScanned;
+        const remainingCount = Math.max(0, regCount - scannedCount);
+        const totalForDonut = regCount > 0 ? Math.max(regCount, scannedCount) : scannedCount;
+        const scannedShare = totalForDonut > 0 ? Math.round((scannedCount / totalForDonut) * 100) : 0;
+        const remainingShare = totalForDonut > 0 ? Math.max(0, 100 - scannedShare) : 0;
 
-          <div
-            className="iw-kpi-card"
-            onClick={() => {
-              setAttFilterEvent(gaugeEventScope === 'ALL' ? '' : gaugeEventScope);
-              setActiveTab(ADMIN_TABS.ATTENDANCE);
-            }}
-            style={{
-              maxWidth: 480,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 20,
-              cursor: 'pointer',
-              borderColor: '#c7d2fe',
-              background: '#fafbff',
-              padding: '22px 24px'
-            }}
-            title="Click to filter & drill down in Attendance tab"
-          >
-            <svg width="88" height="88" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
-              <circle
-                cx="38"
-                cy="38"
-                r={gaugeRadius}
-                fill="none"
-                stroke="#E2E8F0"
-                strokeWidth="8"
-              />
-              <circle
-                cx="38"
-                cy="38"
-                r={gaugeRadius}
-                fill="none"
-                stroke="#4F46E5"
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={gaugeCirc}
-                strokeDashoffset={gaugeOffset}
-                transform="rotate(-90 38 38)"
-                style={{ transition: 'stroke-dashoffset 0.35s ease' }}
-              />
-              <text
-                x="38"
-                y="42"
-                textAnchor="middle"
-                style={{
-                  fontFamily: 'Inter, system-ui, sans-serif',
-                  fontSize: '15px',
-                  fontWeight: 800,
-                  fill: '#1e1b4b'
-                }}
-              >
-                {gaugeStats.pct}%
-              </text>
-            </svg>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span className="iw-kpi-label" style={{ color: '#4338ca' }}>Registered vs. OD Scanned</span>
-                <select
-                  className="iw-input"
-                  value={gaugeEventScope}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => setGaugeEventScope(e.target.value)}
-                  style={{ width: 'auto', maxWidth: 190, padding: '4px 8px', fontSize: 12 }}
-                  aria-label="Gauge event scope"
-                >
-                  <option value="ALL">All Events</option>
-                  {(overview.events || []).filter((ev) => !ev.archived).map((ev) => (
-                    <option key={ev.id} value={ev.id}>{ev.name}</option>
-                  ))}
-                </select>
+        const donutR = 72;
+        const donutC = 2 * Math.PI * donutR;
+        const scannedLen = totalForDonut > 0 ? (scannedCount / totalForDonut) * donutC : 0;
+        const remainingLen = totalForDonut > 0 ? (remainingCount / totalForDonut) * donutC : 0;
+
+        const rawSchools = gaugeEventScope === 'ALL'
+          ? (overview.stats?.schoolCounts || {})
+          : (overview.stats?.byEventSchoolCounts?.[gaugeEventScope] || {});
+        const schoolBars = Object.entries(rawSchools)
+          .map(([school, count]) => ({ school, count: Number(count || 0) }))
+          .filter((item) => item.count > 0)
+          .sort((a, b) => b.count - a.count || a.school.localeCompare(b.school));
+        const maxSchoolCount = schoolBars.length > 0 ? schoolBars[0].count : 1;
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* Header + Scope Filter */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Event Analytics</h2>
+                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
+                  Separate Registered vs. OD Scanned breakdown and school-wise distribution.
+                </p>
               </div>
-              <div style={{ display: 'flex', gap: 26, marginTop: 12, flexWrap: 'wrap' }}>
-                <div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: '#4F46E5', lineHeight: 1.1 }}>
-                    {gaugeStats.odScanned}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>OD Scanned (distinct)</div>
+              <select
+                className="iw-input"
+                value={gaugeEventScope}
+                onChange={(e) => setGaugeEventScope(e.target.value)}
+                style={{ width: 'auto', minWidth: 190, padding: '7px 12px', fontSize: 13, fontWeight: 600 }}
+                aria-label="Filter analytics by event"
+              >
+                <option value="ALL">All Events</option>
+                {(overview.events || []).filter((ev) => !ev.archived).map((ev) => (
+                  <option key={ev.id} value={ev.id}>{ev.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Side-by-Side Row: Donut Chart + Separate Breakdown Table (matching Smart Attendance Analytics) */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18 }}>
+              {/* Left Card: Donut Chart */}
+              <div className="iw-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+                <div style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: '#190059' }}>
+                  <span>Registered vs. OD Scanned</span>
                 </div>
-                <div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
-                    {gaugeStats.registered}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>Registered (distinct)</div>
+
+                <svg width="200" height="200" viewBox="0 0 200 200" aria-label="Registered vs OD Scanned donut chart">
+                  <circle cx="100" cy="100" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="32" />
+                  {remainingLen > 0 && (
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r={donutR}
+                      fill="none"
+                      stroke="#7C3AED"
+                      strokeWidth="32"
+                      strokeDasharray={`${remainingLen} ${donutC}`}
+                      strokeDashoffset={-scannedLen}
+                      transform="rotate(-90 100 100)"
+                      style={{ transition: 'stroke-dasharray 0.35s ease' }}
+                    />
+                  )}
+                  {scannedLen > 0 && (
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r={donutR}
+                      fill="none"
+                      stroke="#190059"
+                      strokeWidth="32"
+                      strokeDasharray={`${scannedLen} ${donutC}`}
+                      transform="rotate(-90 100 100)"
+                      style={{ transition: 'stroke-dasharray 0.35s ease' }}
+                    />
+                  )}
+                  <text x="100" y="96" textAnchor="middle" style={{ fontSize: 26, fontWeight: 800, fill: '#190059' }}>
+                    {scannedShare}%
+                  </text>
+                  <text x="100" y="116" textAnchor="middle" style={{ fontSize: 11.5, fontWeight: 600, fill: '#64748b' }}>
+                    Scanned
+                  </text>
+                </svg>
+
+                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', justifyContent: 'center', fontSize: 12.5, fontWeight: 600, color: '#334155' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 10, height: 10, borderRadius: 2, background: '#190059', display: 'inline-block' }} />
+                    OD Scanned ({scannedCount})
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 10, height: 10, borderRadius: 2, background: '#7C3AED', display: 'inline-block' }} />
+                    Not Scanned ({remainingCount})
+                  </span>
+                </div>
+              </div>
+
+              {/* Right Card: Separate Breakdown Table */}
+              <div className="iw-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: '#190059', marginBottom: 14 }}>
+                  <BarChart3 size={17} />
+                  <span>Attendance Breakdown</span>
+                </div>
+
+                <div className="iw-table-wrap">
+                  <table className="iw-table">
+                    <thead>
+                      <tr>
+                        <th>Category</th>
+                        <th>Count</th>
+                        <th style={{ width: '48%' }}>Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 7, background: '#eff6ff', color: '#1d4ed8', fontWeight: 600, fontSize: 12.5 }}>
+                            Registered
+                          </span>
+                        </td>
+                        <td style={{ fontWeight: 800, fontSize: 14 }}>{regCount}</td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div style={{ flex: 1, height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                              <div style={{ width: regCount > 0 ? '100%' : '0%', height: '100%', borderRadius: 999, background: '#190059' }} />
+                            </div>
+                            <span style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', minWidth: 34 }}>
+                              {regCount > 0 ? '100%' : '0%'}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 7, background: '#f5f3ff', color: '#5b21b6', fontWeight: 600, fontSize: 12.5 }}>
+                            OD Scanned
+                          </span>
+                        </td>
+                        <td style={{ fontWeight: 800, fontSize: 14 }}>{scannedCount}</td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div style={{ flex: 1, height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                              <div style={{ width: `${scannedShare}%`, height: '100%', borderRadius: 999, background: '#190059' }} />
+                            </div>
+                            <span style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', minWidth: 34 }}>
+                              {scannedShare}%
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 7, background: '#faf5ff', color: '#7c3aed', fontWeight: 600, fontSize: 12.5 }}>
+                            Not Scanned
+                          </span>
+                        </td>
+                        <td style={{ fontWeight: 800, fontSize: 14 }}>{remainingCount}</td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div style={{ flex: 1, height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                              <div style={{ width: `${remainingShare}%`, height: '100%', borderRadius: 999, background: '#7C3AED' }} />
+                            </div>
+                            <span style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', minWidth: 34 }}>
+                              {remainingShare}%
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
+
+            {/* Bottom Full-Width Card: School-wise Attendance Distribution */}
+            <div className="iw-card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: '#190059', marginBottom: 16 }}>
+                <BarChart3 size={17} />
+                <span>School-wise Attendance Distribution</span>
+              </div>
+
+              {schoolBars.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: 28, color: '#64748b', fontSize: 13 }}>
+                  No scanned attendance records yet for this selection.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {schoolBars.map((item, idx) => {
+                    const widthPct = Math.max(4, Math.round((item.count / maxSchoolCount) * 100));
+                    const barColor = idx === 0 ? '#6366F1' : '#06B6D4';
+                    return (
+                      <div key={item.school} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                        <span style={{ width: 72, fontSize: 12.5, fontWeight: 700, color: '#334155', flexShrink: 0 }}>
+                          {item.school}
+                        </span>
+                        <div style={{ flex: 1, height: 28, background: '#f1f5f9', borderRadius: 7, overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              width: `${widthPct}%`,
+                              height: '100%',
+                              borderRadius: 7,
+                              background: barColor,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'flex-end',
+                              paddingRight: 10,
+                              color: '#ffffff',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              transition: 'width 0.35s ease'
+                            }}
+                          >
+                            {item.count}
+                          </div>
+                        </div>
+                        <span style={{ width: 32, textAlign: 'right', fontSize: 12.5, fontWeight: 700, color: '#334155', flexShrink: 0 }}>
+                          {item.count}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB B: COORDINATOR MANAGEMENT */}
       {activeTab === ADMIN_TABS.COORDINATORS && (
