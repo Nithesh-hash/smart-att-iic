@@ -66,7 +66,7 @@ export default function IWAdminDashboard() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [gaugeEventScope, setGaugeEventScope] = useState('ALL');
 
-  const [activeTab, setActiveTab] = useState(ADMIN_TABS.EVENTS);
+  const [activeTab, setActiveTab] = useState(ADMIN_TABS.COORDINATORS);
   const [overview, setOverview] = useState({
     events: [],
     dates: [],
@@ -610,19 +610,11 @@ export default function IWAdminDashboard() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
-            className={`iw-nav-btn ${activeTab === ADMIN_TABS.EVENTS ? 'iw-nav-active' : ''}`}
-            onClick={() => setActiveTab(ADMIN_TABS.EVENTS)}
-          >
-            <Calendar size={15} />
-            <span>A. Events & Schedule</span>
-          </button>
-          <button
-            type="button"
             className={`iw-nav-btn ${activeTab === ADMIN_TABS.COORDINATORS ? 'iw-nav-active' : ''}`}
             onClick={() => setActiveTab(ADMIN_TABS.COORDINATORS)}
           >
             <Users size={15} />
-            <span>B. Coordinators</span>
+            <span>Coordinators</span>
           </button>
           <button
             type="button"
@@ -630,7 +622,7 @@ export default function IWAdminDashboard() {
             onClick={() => setActiveTab(ADMIN_TABS.ATTENDANCE)}
           >
             <BarChart3 size={15} />
-            <span>C. Attendance & Bulk Segregation</span>
+            <span>Attendance & Bulk Segregation</span>
           </button>
         </div>
 
@@ -750,162 +742,6 @@ export default function IWAdminDashboard() {
               Dismiss
             </button>
           </div>
-        </div>
-      )}
-
-      {/* TAB A: EVENTS & SCHEDULE */}
-      {activeTab === ADMIN_TABS.EVENTS && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Chronological Event Schedule</h2>
-              <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
-                {scheduledEventsCount} Scheduled · {tbaEventsCount} TBA · Create multi-session events and manage live scanning policies.
-              </p>
-            </div>
-            <button type="button" className="iw-btn-primary" onClick={openCreateEventModal}>
-              <Plus size={16} />
-              <span>Create Innovation Week Event</span>
-            </button>
-          </div>
-
-          {eventsByDay.groups.length === 0 ? (
-            <div className="iw-card" style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
-              No Innovation Week events created yet. Click &ldquo;Create Innovation Week Event&rdquo; to build Day 1.
-            </div>
-          ) : (
-            eventsByDay.groups.map((grp) => (
-              <div key={grp.date || grp.dayNumber} className="iw-day-section">
-                <div className="iw-day-header">
-                  <h3 className="iw-day-heading">
-                    {grp.date ? `DAY ${grp.dayNumber} – ${grp.date}` : 'Schedule TBA (Unscheduled Official Events)'}
-                  </h3>
-                  <span style={{ fontSize: 12.5, color: '#64748b', fontWeight: 600 }}>{grp.events.length} event(s)</span>
-                </div>
-
-                <div className="iw-table-wrap">
-                  <table className="iw-table">
-                    <thead>
-                      <tr>
-                        <th>Event</th>
-                        <th>Sessions & Venues</th>
-                        <th>Status</th>
-                        <th>Scans</th>
-                        <th>Scanning Controls</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {grp.events.map((ev) => (
-                        <tr key={ev.id}>
-                          <td>
-                            <div style={{ fontWeight: 700, color: '#0f172a' }}>{ev.name}</div>
-                            {ev.description && (
-                              <div style={{ fontSize: 12, color: '#64748b', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {ev.description}
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            {(ev.sessions || []).map((s) => {
-                              const fmt = formatSessionScheduleLine(s);
-                              return (
-                                <div key={s.id} style={{ fontSize: 12.5, marginBottom: 4 }}>
-                                  <strong>{s.label}:</strong> {fmt.summary}
-                                </div>
-                              );
-                            })}
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-                              <span className={`iw-status-badge ${
-                                ev.status === 'Active' ? 'iw-status-active' : ev.status === 'Completed' ? 'iw-status-completed' : 'iw-status-upcoming'
-                              }`}>
-                                {ev.status}
-                              </span>
-                              <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 700 }}>
-                                Policy v{ev.policyVersion || 1}
-                              </span>
-                            </div>
-                          </td>
-                          <td>
-                            <div style={{ fontWeight: 700, color: '#047857' }}>{ev.successfulScans || 0} valid</div>
-                            <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                              {ev.duplicateScans || 0} dup · {ev.invalidScans || 0} inv
-                            </div>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                              <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                                <input
-                                  type="checkbox"
-                                  checked={ev.scanningEnabled !== false}
-                                  onChange={() => handleToggleEventFlag(ev, 'scanningEnabled')}
-                                />
-                                <span>Scanning Enabled</span>
-                              </label>
-                              <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(ev.allowOutsideTimeWindow ?? ev.adminScanningOverride)}
-                                  onChange={() => handleToggleEventFlag(ev, 'allowOutsideTimeWindow')}
-                                />
-                                <span>Allow Outside Time Window</span>
-                              </label>
-                              <label style={{ fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 6, color: '#475569' }}>
-                                <span>Dedupe:</span>
-                                <select
-                                  className="iw-input"
-                                  value={ev.dedupeScope === 'per_session' ? 'per_session' : 'per_event'}
-                                  onChange={(e) => handleChangeDedupeScope(ev, e.target.value)}
-                                  style={{ width: 'auto', padding: '2px 6px', fontSize: 11.5 }}
-                                >
-                                  <option value="per_event">Per Event</option>
-                                  <option value="per_session">Per Session</option>
-                                </select>
-                              </label>
-                            </div>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button type="button" className="iw-btn-secondary" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => openEditEventModal(ev)}>
-                                <Edit3 size={13} />
-                                <span>Edit</span>
-                              </button>
-                              <button type="button" className="iw-btn-secondary" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => handleDeleteOrArchiveEvent(ev, true)}>
-                                <Archive size={13} />
-                                <span>Archive</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="iw-btn-secondary"
-                                disabled={(ev.successfulScans || 0) > 0}
-                                title={
-                                  (ev.successfulScans || 0) > 0
-                                    ? 'Hard delete is disabled when scans exist — use Archive instead.'
-                                    : 'Permanently delete event (zero scans)'
-                                }
-                                style={{
-                                  padding: '5px 9px',
-                                  fontSize: 12,
-                                  color: (ev.successfulScans || 0) > 0 ? '#94a3b8' : '#dc2626',
-                                  borderColor: (ev.successfulScans || 0) > 0 ? '#e2e8f0' : '#fecaca',
-                                  cursor: (ev.successfulScans || 0) > 0 ? 'not-allowed' : 'pointer'
-                                }}
-                                onClick={() => handleDeleteOrArchiveEvent(ev, false)}
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))
-          )}
         </div>
       )}
 
