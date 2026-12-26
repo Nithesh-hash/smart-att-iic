@@ -2019,7 +2019,6 @@
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  animation: iw-logo-bob 4.2s ease-in-out infinite;
 }
 
 .iw-3d-rotor {
@@ -2028,7 +2027,7 @@
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  animation: iw-logo-spin-360 7.5s linear infinite;
+  animation: iw-logo-spin-360 7s linear infinite;
   will-change: transform;
 }
 
@@ -2044,62 +2043,69 @@
   backface-visibility: visible;
 }
 
-.iw-3d-shadow {
+/* Circular turntable plate & soft shadow directly underneath the logo */
+.iw-3d-plate {
   position: absolute;
-  left: 16%;
-  right: 16%;
+  left: 50%;
   bottom: -14px;
-  height: 10px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(10, 30, 94, 0.28) 0%, rgba(10, 30, 94, 0) 72%);
+  width: 72px;
+  height: 18px;
+  transform: translateX(-50%);
   pointer-events: none;
-  animation: iw-logo-shadow 4.2s ease-in-out infinite;
+  display: block;
+}
+
+.iw-3d-plate-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(226, 232, 240, 0.85) 58%,
+    rgba(203, 213, 225, 0.65) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  box-shadow:
+    0 5px 12px rgba(10, 30, 94, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.iw-3d-plate-core {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 22%;
+  bottom: 22%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(10, 30, 94, 0.34) 0%,
+    rgba(10, 30, 94, 0.14) 55%,
+    rgba(10, 30, 94, 0) 100%
+  );
 }
 
 @keyframes iw-logo-spin-360 {
-  0% {
-    transform: rotateX(8deg) rotateY(0deg);
+  from {
+    transform: rotateY(0deg);
   }
-  25% {
-    transform: rotateX(4deg) rotateY(90deg);
-  }
-  50% {
-    transform: rotateX(-6deg) rotateY(180deg);
-  }
-  75% {
-    transform: rotateX(4deg) rotateY(270deg);
-  }
-  100% {
-    transform: rotateX(8deg) rotateY(360deg);
-  }
-}
-
-@keyframes iw-logo-bob {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-9px);
-  }
-}
-
-@keyframes iw-logo-shadow {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  50% {
-    transform: scale(0.76);
-    opacity: 0.38;
+  to {
+    transform: rotateY(360deg);
   }
 }
 
 @media (max-width: 640px) {
   .iw-floating-3d-logo {
-    top: 74px;
+    top: 72px;
     right: 14px;
     width: 52px;
     height: 39px;
+  }
+  .iw-3d-plate {
+    width: 50px;
+    height: 13px;
+    bottom: -10px;
   }
 }
 

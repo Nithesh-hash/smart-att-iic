@@ -41,7 +41,10 @@ export default function IWFloating3DLogo({ onClick }) {
           })}
         </span>
       </span>
-      <span className="iw-3d-shadow" aria-hidden="true" />
+      <span className="iw-3d-plate" aria-hidden="true">
+        <span className="iw-3d-plate-ring" />
+        <span className="iw-3d-plate-core" />
+      </span>
     </button>
   );
 }
