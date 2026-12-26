@@ -1587,8 +1587,16 @@
 .iw-event-meta-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 18px;
+  flex-wrap: nowrap;
+  gap: 10px 16px;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .iw-event-meta-row {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
 }
 
 .iw-event-action {
