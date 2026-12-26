@@ -1624,6 +1624,46 @@
   color: #0f172a;
 }
 
+/* Coordinator Scanner Sign-In full-bleed kinetic backdrop */
+.iw-coord-auth-stage {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: -24px;
+  margin-bottom: -48px;
+  min-height: calc(100vh - 76px);
+  padding: 40px 20px 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.iw-coord-auth-card-wrap {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 440px;
+}
+
+.iw-coord-auth-card {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+  border: 1px solid #e2e8f0;
+}
+
+@media (max-width: 640px) {
+  .iw-coord-auth-stage {
+    margin-top: -16px;
+    margin-bottom: -44px;
+    min-height: calc(100vh - 64px);
+    padding: 24px 14px 48px;
+  }
+}
+
 /* Coordinator Scanner Responsive Header & Log Controls */
 .iw-coord-header-row {
   display: flex;

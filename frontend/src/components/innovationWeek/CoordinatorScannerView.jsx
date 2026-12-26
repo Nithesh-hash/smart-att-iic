@@ -20,6 +20,7 @@ import {
 import MobileIDScanner from '../scanner/MobileIDScanner';
 import RosterManagerModal from '../scanner/RosterManagerModal';
 import AttendanceBreakdownModal from '../scanner/AttendanceBreakdownModal';
+import KineticTypographyBand from './KineticTypographyBand';
 import {
   getEventRoster,
   subscribeToEventRoster,
@@ -356,11 +357,13 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     );
   }
 
-  // Unauthenticated -> Coordinator Sign-In Gate
+  // Unauthenticated -> Coordinator Sign-In Gate with full-bleed kinetic background
   if (!coordinator) {
     return (
-      <div style={{ maxWidth: 440, margin: '20px auto' }}>
-        <div className="iw-card">
+      <div className="iw-coord-auth-stage">
+        <KineticTypographyBand theme="light" />
+        <div className="iw-coord-auth-card-wrap">
+          <div className="iw-card iw-coord-auth-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
             <div style={{ width: 40, height: 40, borderRadius: 9, background: '#f5f3ff', color: '#190059', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <ShieldCheck size={22} />
@@ -425,6 +428,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           >
             Credentials are activated by the <strong style={{ color: '#334155' }}>Admin</strong> of this system — approach them for activation.
           </p>
+          </div>
         </div>
       </div>
     );
