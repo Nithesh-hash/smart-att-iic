@@ -659,6 +659,32 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
 
                 return (
                   <article key={`${group.dateIso || 'tba'}_${ev.id}`} className="iw-event-card">
+                    {/* Hover-only dark-mode Innovation Week 2027 kinetic marquee */}
+                    <div className="iw-card-hover-marquee" aria-hidden="true">
+                      <div className="iw-card-mq-rows">
+                        {[
+                          { dir: 'rtl', solid: true, dur: '26s' },
+                          { dir: 'ltr', solid: false, dur: '30s' },
+                          { dir: 'rtl', solid: true, dur: '28s' }
+                        ].map((row, rIdx) => (
+                          <div key={rIdx} className={`iw-card-mq-track iw-card-mq-${row.dir}`} style={{ '--cmq-dur': row.dur }}>
+                            {[0, 1].map((half) => (
+                              <div key={half} className="iw-card-mq-seq">
+                                {[0, 1, 2].map((rep) => (
+                                  <span
+                                    key={rep}
+                                    className={`iw-card-mq-text ${row.solid ? 'is-solid' : 'is-outline'}`}
+                                  >
+                                    INNOVATION WEEK 2027 ·
+                                  </span>
+                                ))}
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
                     <div className="iw-event-thumb-wrap">
                       {thumbSrc ? (
                         <img
