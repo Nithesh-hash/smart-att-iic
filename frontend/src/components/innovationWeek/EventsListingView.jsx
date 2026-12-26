@@ -645,15 +645,11 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                       </div>
                     ))}
                   </div>
-                  <div className="iw-side-orb iw-orb-a" />
-                  <div className="iw-side-orb iw-orb-b" />
                 </div>
               </div>
 
               <div className="iw-side-rail iw-side-rail-right" aria-hidden="true">
                 <div className="iw-side-rail-sticky">
-                  <div className="iw-side-orb iw-orb-c" />
-                  <div className="iw-side-orb iw-orb-d" />
                   <div className="iw-side-rail-track iw-side-track-down">
                     {[0, 1].map((loop) => (
                       <div key={`right-${loop}`} className="iw-side-rail-seq">

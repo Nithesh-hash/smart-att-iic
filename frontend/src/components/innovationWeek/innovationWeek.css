@@ -1204,16 +1204,16 @@
 
 .iw-side-rail-sticky {
   position: sticky;
-  top: 82px;
-  height: calc(100vh - 96px);
+  top: 72px;
+  height: calc(100vh - 72px);
   width: 100%;
   display: flex;
   align-items: stretch;
   justify-content: center;
   gap: 24px;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 2%, #000 98%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 2%, #000 98%, transparent 100%);
 }
 
 .iw-side-rail-left {
@@ -1307,49 +1307,6 @@
   flex-shrink: 0;
 }
 
-.iw-side-orb {
-  position: absolute;
-  border-radius: 9999px;
-  pointer-events: none;
-  filter: blur(2px);
-}
-
-.iw-orb-a {
-  width: 72px;
-  height: 72px;
-  left: 16%;
-  top: 12%;
-  border: 1.5px solid rgba(53, 107, 235, 0.14);
-  animation: iw-side-float 11s ease-in-out infinite;
-}
-
-.iw-orb-b {
-  width: 36px;
-  height: 36px;
-  right: 22%;
-  top: 52%;
-  background: radial-gradient(circle, rgba(25, 0, 89, 0.07), transparent 70%);
-  animation: iw-side-float 13s ease-in-out infinite reverse;
-}
-
-.iw-orb-c {
-  width: 64px;
-  height: 64px;
-  right: 16%;
-  top: 24%;
-  border: 1.5px solid rgba(25, 0, 89, 0.1);
-  animation: iw-side-float 12s ease-in-out infinite reverse;
-}
-
-.iw-orb-d {
-  width: 44px;
-  height: 44px;
-  left: 22%;
-  top: 66%;
-  background: radial-gradient(circle, rgba(53, 107, 235, 0.1), transparent 70%);
-  animation: iw-side-float 10s ease-in-out infinite;
-}
-
 @keyframes iw-side-scroll-up {
   0% {
     transform: translate3d(0, 0%, 0);
@@ -1402,15 +1359,6 @@
   }
 }
 
-@keyframes iw-side-float {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -24px, 0) scale(1.08);
-  }
-}
-
 @media (max-width: 1120px) {
   .iw-side-rail {
     display: none;
@@ -1426,8 +1374,7 @@
   .iw-side-track-up,
   .iw-side-track-down,
   .iw-pulse-up,
-  .iw-pulse-down,
-  .iw-side-orb {
+  .iw-pulse-down {
     animation: none;
   }
 }
