@@ -1624,8 +1624,8 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 9px 16px;
-  border-radius: 7px;
+  padding: 10px 22px;
+  border-radius: 9999px;
   border: none;
   background: #190059;
   color: #ffffff;
@@ -1649,8 +1649,8 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 8px 14px;
-  border-radius: 7px;
+  padding: 9px 20px;
+  border-radius: 9999px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #1e293b;
@@ -1854,8 +1854,8 @@
 
 .iw-coord-auth-card .iw-btn-primary {
   margin-top: 4px;
-  padding: 12px 18px;
-  border-radius: 11px;
+  padding: 12px 22px;
+  border-radius: 9999px;
   background: linear-gradient(135deg, #190059 0%, #2b107a 100%);
   box-shadow: 0 10px 22px rgba(25, 0, 89, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
