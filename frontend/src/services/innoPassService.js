@@ -186,6 +186,75 @@ export function getAllCachedInnoPasses() {
   );
 }
 
+export async function fetchInnoPassForUser({ email, regNo } = {}) {
+  const cleanEmail = normalizeEmail(email);
+  const cleanReg = normalizeRegNo(regNo);
+  if (!cleanEmail && !cleanReg) return null;
+
+  // Check local cache first
+  const localMap = readLocalPasses();
+  let match = null;
+  if (cleanReg && localMap[cleanReg]) {
+    const candidate = localMap[cleanReg];
+    if (!cleanEmail || normalizeEmail(candidate.email) === cleanEmail || normalizeRegNo(candidate.regNo) === cleanReg) {
+      match = candidate;
+    }
+  }
+  if (!match && cleanEmail) {
+    match = Object.values(localMap).find((p) => normalizeEmail(p?.email) === cleanEmail) || null;
+  }
+
+  // Best-effort Firestore lookup scoped strictly to this user's regNo / email
+  try {
+    const db = getDb();
+    if (db) {
+      if (cleanReg) {
+        const snap = await getDoc(doc(db, COLLECTION_NAME, cleanReg));
+        if (snap.exists()) {
+          match = snap.data();
+        }
+      }
+      if (!match && cleanEmail) {
+        const allSnap = await getDocs(collection(db, COLLECTION_NAME));
+        const found = allSnap.docs
+          .map((d) => d.data())
+          .find((p) => normalizeEmail(p?.email) === cleanEmail);
+        if (found) match = found;
+      }
+    }
+  } catch {
+    // Offline or rules fallback — return local match if any
+  }
+
+  return match || null;
+}
+
+export async function fetchAllInnoPassesForAdmin() {
+  const merged = new Map();
+  const localMap = readLocalPasses();
+  Object.values(localMap).forEach((p) => {
+    if (p?.regNo) merged.set(normalizeRegNo(p.regNo), p);
+  });
+
+  try {
+    const db = getDb();
+    if (db) {
+      const snap = await getDocs(collection(db, COLLECTION_NAME));
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        const key = normalizeRegNo(data?.regNo || d.id);
+        if (key) merged.set(key, data);
+      });
+    }
+  } catch {
+    // Offline or rules fallback — return locally cached passes
+  }
+
+  return Array.from(merged.values()).sort((a, b) =>
+    String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
+  );
+}
+
 export async function confirmJoinAlphaUnit(passRecord) {
   if (!passRecord?.regNo) {
     throw new Error('Generate your InnoPass before joining Alpha Unit.');

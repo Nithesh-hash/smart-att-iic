@@ -17,12 +17,15 @@ import {
   X,
   Lock,
   Upload,
-  Eye
+  Eye,
+  Ticket
 } from 'lucide-react';
 import MobileIDScanner from '../scanner/MobileIDScanner';
 import RosterManagerModal from '../scanner/RosterManagerModal';
 import AttendanceBreakdownModal from '../scanner/AttendanceBreakdownModal';
+import AlphaUnitProfileModal from './AlphaUnitProfileModal';
 import KineticTypographyBand from './KineticTypographyBand';
+import { fetchInnoPassForUser } from '../../services/innoPassService';
 import { OFFICIAL_IW2027_EVENTS } from '../../data/officialIW2027Events';
 import { getStudentAuth } from '../../services/studentAuthService';
 import {
@@ -173,6 +176,30 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
+  const [myInnoPass, setMyInnoPass] = useState(null);
+  const [showMyInnoPass, setShowMyInnoPass] = useState(false);
+
+  // Load ONLY the signed-in coordinator's own InnoPass (never other users' passes)
+  useEffect(() => {
+    let active = true;
+    if (!coordinator?.email && !coordinator?.regNo) {
+      setMyInnoPass(null);
+      return () => { active = false; };
+    }
+    const syncMine = () => {
+      fetchInnoPassForUser({ email: coordinator.email, regNo: coordinator.regNo })
+        .then((found) => {
+          if (active) setMyInnoPass(found || null);
+        })
+        .catch(() => {});
+    };
+    syncMine();
+    window.addEventListener('iw2027_innopass_updated', syncMine);
+    return () => {
+      active = false;
+      window.removeEventListener('iw2027_innopass_updated', syncMine);
+    };
+  }, [coordinator?.email, coordinator?.regNo]);
 
   const isRealAdmin = Boolean(coordinator?.isGlobalAdmin);
   const isAdmin = isRealAdmin && !viewAsCoordinator;
@@ -844,6 +871,15 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="iw-btn-secondary"
+              onClick={() => setShowMyInnoPass(true)}
+              style={{ borderColor: '#4f46e5', color: '#4f46e5', fontWeight: 600 }}
+            >
+              <Ticket size={14} />
+              <span>View InnoPass</span>
+            </button>
             {isRealAdmin && !viewAsCoordinator && (
               <button
                 type="button"
@@ -1046,6 +1082,14 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
           </div>
         )}
+
+        {/* Coordinator's Own InnoPass Modal (strictly scoped to signed-in user) */}
+        {showMyInnoPass && (
+          <AlphaUnitProfileModal
+            passes={myInnoPass ? [myInnoPass] : []}
+            onClose={() => setShowMyInnoPass(false)}
+          />
+        )}
         </div>
       </div>
     );
@@ -1166,6 +1210,15 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
 
           <div className="iw-coord-header-actions">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="iw-btn-secondary iw-coord-btn-mobile-full"
+                onClick={() => setShowMyInnoPass(true)}
+                style={{ padding: '7px 14px', fontSize: 12.5, fontWeight: 600, borderColor: '#4f46e5', color: '#4f46e5' }}
+              >
+                <Ticket size={14} />
+                <span>View InnoPass</span>
+              </button>
               {isRealAdmin && !viewAsCoordinator && (
                 <button
                   type="button"
@@ -1578,6 +1631,13 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
           </div>
         </div>
+      )}
+      {/* Coordinator's Own InnoPass Modal (strictly scoped to signed-in user) */}
+      {showMyInnoPass && (
+        <AlphaUnitProfileModal
+          passes={myInnoPass ? [myInnoPass] : []}
+          onClose={() => setShowMyInnoPass(false)}
+        />
       )}
       </div>
     </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { getStudentAuth } from '../../services/studentAuthService';
 import KineticTypographyBand from './KineticTypographyBand';
+import AdminInnoPassesTab from './AdminInnoPassesTab';
 import {
   Calendar,
   Users,
@@ -20,7 +21,8 @@ import {
   Search,
   CheckCircle2,
   X,
-  Copy
+  Copy,
+  Ticket
 } from 'lucide-react';
 import {
   formatSessionScheduleLine,
@@ -44,7 +46,8 @@ const ADMIN_TABS = {
   EVENTS: 'events',
   COORDINATORS: 'coordinators',
   ATTENDANCE: 'attendance',
-  ANALYTICS: 'analytics'
+  ANALYTICS: 'analytics',
+  INNOPASSES: 'innopasses'
 };
 
 function createEmptySession(idx = 1) {
@@ -554,6 +557,14 @@ export default function IWAdminDashboard() {
           >
             <BarChart3 size={15} />
             <span>Event Analytics</span>
+          </button>
+          <button
+            type="button"
+            className={`iw-nav-btn ${activeTab === ADMIN_TABS.INNOPASSES ? 'iw-nav-active' : ''}`}
+            onClick={() => setActiveTab(ADMIN_TABS.INNOPASSES)}
+          >
+            <Ticket size={15} />
+            <span>InnoPasses</span>
           </button>
         </div>
       </div>
@@ -1161,6 +1172,10 @@ export default function IWAdminDashboard() {
       })()}
 
       {/* TAB B: COORDINATOR MANAGEMENT */}
+      {activeTab === ADMIN_TABS.INNOPASSES && (
+        <AdminInnoPassesTab />
+      )}
+
       {activeTab === ADMIN_TABS.COORDINATORS && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
