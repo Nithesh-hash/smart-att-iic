@@ -1522,7 +1522,7 @@
   width: fit-content;
   max-width: 100%;
   height: min(74vh, 560px);
-  aspect-ratio: 756 / 1175;
+  aspect-ratio: 756 / 1344;
   border-radius: 14px;
   overflow: hidden;
   background: transparent;
@@ -1614,7 +1614,7 @@
     height: auto;
     max-width: 360px;
     margin: 0 auto;
-    aspect-ratio: 756 / 1175;
+    aspect-ratio: 756 / 1344;
   }
   .iw-event-thumb {
     width: 100%;
