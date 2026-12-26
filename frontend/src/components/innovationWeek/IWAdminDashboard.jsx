@@ -75,6 +75,7 @@ export default function IWAdminDashboard() {
   const [gaugeEventScope, setGaugeEventScope] = useState('ALL');
   const [analyticsDayFilter, setAnalyticsDayFilter] = useState('ALL');
   const [analyticsDemoMode, setAnalyticsDemoMode] = useState(false);
+  const [hoveredSlice, setHoveredSlice] = useState({ registered: null, scanned: null });
 
   const [activeTab, setActiveTab] = useState(ADMIN_TABS.COORDINATORS);
   const [overview, setOverview] = useState({
@@ -793,10 +794,21 @@ export default function IWAdminDashboard() {
             return seg;
           });
 
+          const activeId = hoveredSlice[metricKey];
+          const activeSeg = activeId ? segments.find((s) => s.id === activeId) : null;
+          const activeShare = activeSeg && sum > 0 ? Math.round((activeSeg.count / sum) * 100) : 0;
+
+          const setActive = (id) => setHoveredSlice((prev) => (prev[metricKey] === id ? prev : { ...prev, [metricKey]: id }));
+          const clearActive = () => setHoveredSlice((prev) => (prev[metricKey] === null ? prev : { ...prev, [metricKey]: null }));
+
           return (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
-              {/* Left Card: Donut Chart */}
-              <div className="iw-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+              {/* Left Card: Interactive Donut Chart */}
+              <div
+                className="iw-card"
+                style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}
+                onMouseLeave={clearActive}
+              >
                 <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontWeight: 800, fontSize: 15, color: '#190059' }}>{title}</span>
                   <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: badgeBg, color: badgeColor }}>
@@ -804,41 +816,101 @@ export default function IWAdminDashboard() {
                   </span>
                 </div>
 
-                <svg width="200" height="200" viewBox="0 0 200 200" aria-label={title}>
-                  <circle cx="100" cy="100" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="32" />
-                  {segments.map((seg) => (
-                    <circle
-                      key={seg.id}
-                      cx="100"
-                      cy="100"
-                      r={donutR}
-                      fill="none"
-                      stroke={seg.color}
-                      strokeWidth="32"
-                      strokeDasharray={`${seg.len} ${donutC}`}
-                      strokeDashoffset={-seg.offset}
-                      transform="rotate(-90 100 100)"
-                      style={{ transition: 'stroke-dasharray 0.35s ease' }}
-                    />
-                  ))}
-                  <text x="100" y="96" textAnchor="middle" style={{ fontSize: 26, fontWeight: 800, fill: '#190059' }}>
-                    {sum}
-                  </text>
-                  <text x="100" y="116" textAnchor="middle" style={{ fontSize: 11.5, fontWeight: 600, fill: '#64748b' }}>
-                    {metricKey === 'registered' ? 'Registered' : 'OD Scanned'}
-                  </text>
-                </svg>
+                <div style={{ position: 'relative', width: 220, height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="220" height="220" viewBox="0 0 220 220" aria-label={title}>
+                    <circle cx="110" cy="110" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="32" />
+                    {segments.map((seg) => {
+                      const isHovered = activeId === seg.id;
+                      const isDimmed = Boolean(activeId) && !isHovered;
+                      return (
+                        <circle
+                          key={seg.id}
+                          cx="110"
+                          cy="110"
+                          r={donutR}
+                          fill="none"
+                          stroke={seg.color}
+                          strokeWidth={isHovered ? 40 : 32}
+                          strokeDasharray={`${seg.len} ${donutC}`}
+                          strokeDashoffset={-seg.offset}
+                          transform="rotate(-90 110 110)"
+                          onMouseEnter={() => setActive(seg.id)}
+                          onMouseLeave={clearActive}
+                          style={{
+                            cursor: 'pointer',
+                            opacity: isDimmed ? 0.28 : 1,
+                            transition: 'stroke-width 0.18s ease, opacity 0.18s ease, stroke-dasharray 0.35s ease'
+                          }}
+                        />
+                      );
+                    })}
+                    <text x="110" y="106" textAnchor="middle" style={{ fontSize: 26, fontWeight: 800, fill: '#190059', pointerEvents: 'none' }}>
+                      {activeSeg ? activeSeg.count : sum}
+                    </text>
+                    <text x="110" y="126" textAnchor="middle" style={{ fontSize: 11.5, fontWeight: 600, fill: '#64748b', pointerEvents: 'none' }}>
+                      {activeSeg ? `${activeShare}% share` : (metricKey === 'registered' ? 'Registered' : 'OD Scanned')}
+                    </text>
+                  </svg>
+
+                  {/* Hover Tooltip (matching Smart Attendance Analytics style) */}
+                  {activeSeg && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        bottom: 6,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        background: '#190059',
+                        color: '#ffffff',
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        boxShadow: '0 10px 24px rgba(25, 0, 89, 0.28)',
+                        pointerEvents: 'none',
+                        zIndex: 10,
+                        minWidth: 150,
+                        maxWidth: 230,
+                        textAlign: 'left'
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {activeSeg.name}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, fontSize: 12, fontWeight: 600, color: '#e2e8f0' }}>
+                        <span style={{ width: 9, height: 9, borderRadius: 2, background: activeSeg.color, border: '1px solid rgba(255,255,255,0.6)', display: 'inline-block', flexShrink: 0 }} />
+                        <span>{activeSeg.count} ({activeShare}%)</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 {segments.length === 0 ? (
                   <div style={{ fontSize: 12.5, color: '#64748b', textAlign: 'center' }}>{emptyText}</div>
                 ) : (
-                  <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', justifyContent: 'center', fontSize: 12, fontWeight: 600, color: '#334155', maxHeight: 74, overflowY: 'auto' }}>
-                    {segments.map((seg) => (
-                      <span key={seg.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ width: 9, height: 9, borderRadius: 2, background: seg.color, display: 'inline-block', flexShrink: 0 }} />
-                        <span>{seg.name} ({seg.count})</span>
-                      </span>
-                    ))}
+                  <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', gap: '6px 12px', justifyContent: 'center', fontSize: 12, fontWeight: 600, color: '#334155', maxHeight: 74, overflowY: 'auto' }}>
+                    {segments.map((seg) => {
+                      const isHovered = activeId === seg.id;
+                      return (
+                        <span
+                          key={seg.id}
+                          onMouseEnter={() => setActive(seg.id)}
+                          onMouseLeave={clearActive}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            cursor: 'pointer',
+                            padding: '2px 6px',
+                            borderRadius: 6,
+                            background: isHovered ? '#eff6ff' : 'transparent',
+                            opacity: activeId && !isHovered ? 0.45 : 1,
+                            transition: 'background 0.15s ease, opacity 0.15s ease'
+                          }}
+                        >
+                          <span style={{ width: 9, height: 9, borderRadius: 2, background: seg.color, display: 'inline-block', flexShrink: 0 }} />
+                          <span>{seg.name} ({seg.count})</span>
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -872,12 +944,22 @@ export default function IWAdminDashboard() {
                           </td>
                         </tr>
                       ) : (
-                        rows.map((row, idx) => {
+                        rows.map((row) => {
                           const share = sum > 0 ? Math.round((row[metricKey] / sum) * 100) : 0;
                           const colorIdx = nonZeroRows.findIndex((nz) => nz.id === row.id);
                           const fillColor = colorIdx >= 0 ? PALETTE[colorIdx % PALETTE.length] : barColor;
+                          const isHovered = activeId === row.id;
                           return (
-                            <tr key={row.id}>
+                            <tr
+                              key={row.id}
+                              onMouseEnter={() => row[metricKey] > 0 && setActive(row.id)}
+                              onMouseLeave={clearActive}
+                              style={{
+                                background: isHovered ? '#f5f3ff' : 'transparent',
+                                cursor: row[metricKey] > 0 ? 'pointer' : 'default',
+                                transition: 'background 0.15s ease'
+                              }}
+                            >
                               <td>
                                 <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 7, background: badgeBg, color: badgeColor, fontWeight: 600, fontSize: 12 }}>
                                   {row.name}
