@@ -73,6 +73,7 @@ export default function IWAdminDashboard() {
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [gaugeEventScope, setGaugeEventScope] = useState('ALL');
+  const [analyticsDayFilter, setAnalyticsDayFilter] = useState('ALL');
   const [analyticsDemoMode, setAnalyticsDemoMode] = useState(false);
 
   const [activeTab, setActiveTab] = useState(ADMIN_TABS.COORDINATORS);
@@ -640,9 +641,68 @@ export default function IWAdminDashboard() {
             if (aInno !== bInno) return aInno - bInno;
             return 0;
           });
+
+        const DEMO_IW_DAYS = [
+          { key: '2027-01-15', label: 'Day 1 · 15 Jan 2027' },
+          { key: '2027-01-16', label: 'Day 2 · 16 Jan 2027' },
+          { key: '2027-01-17', label: 'Day 3 · 17 Jan 2027' },
+          { key: '2027-01-18', label: 'Day 4 · 18 Jan 2027' },
+          { key: '2027-01-19', label: 'Day 5 · 19 Jan 2027' }
+        ];
+
+        const formatDayLabel = (iso) => {
+          const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+          if (!match) return iso;
+          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const m = months[Math.max(0, Number(match[2]) - 1)] || match[2];
+          return `${Number(match[3])} ${m} ${match[1]}`;
+        };
+
+        const getEventDates = (ev, idx) => {
+          const dates = Array.from(
+            new Set(
+              [
+                ev.primaryDate,
+                ...(ev.sessions || []).map((s) => s.dateIST || s.date)
+              ].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')))
+            )
+          );
+          if (dates.length > 0) return dates;
+          if (analyticsDemoMode) {
+            if (isInnoHack(ev.name)) return ['2027-01-15', '2027-01-16'];
+            return [DEMO_IW_DAYS[idx % DEMO_IW_DAYS.length].key];
+          }
+          return [];
+        };
+
+        const realDaySet = new Set();
+        let hasTbaEvents = false;
+        activeEvents.forEach((ev, idx) => {
+          const ds = getEventDates(ev, idx);
+          if (ds.length === 0) hasTbaEvents = true;
+          ds.forEach((d) => realDaySet.add(d));
+        });
+        const sortedRealDays = Array.from(realDaySet).sort();
+        const availableDayOptions = (sortedRealDays.length > 0
+          ? sortedRealDays.map((d, i) => {
+              const demoMatch = DEMO_IW_DAYS.find((dd) => dd.key === d);
+              return {
+                key: d,
+                label: demoMatch ? demoMatch.label : `Day ${i + 1} · ${formatDayLabel(d)}`
+              };
+            })
+          : (analyticsDemoMode ? DEMO_IW_DAYS : []));
+
+        const dayFilteredEvents = activeEvents.filter((ev, idx) => {
+          if (analyticsDayFilter === 'ALL') return true;
+          const ds = getEventDates(ev, idx);
+          if (analyticsDayFilter === 'TBA') return ds.length === 0;
+          return ds.includes(analyticsDayFilter);
+        });
+
         const scopedEvents = gaugeEventScope === 'ALL'
-          ? activeEvents
-          : activeEvents.filter((ev) => ev.id === gaugeEventScope);
+          ? dayFilteredEvents
+          : dayFilteredEvents.filter((ev) => ev.id === gaugeEventScope);
 
         const DEMO_SCHOOL_WEIGHTS = {
           SCOPE: 0.34,
@@ -689,12 +749,12 @@ export default function IWAdminDashboard() {
           };
         });
 
-        const totalRegistered = analyticsDemoMode
+        const totalRegistered = (analyticsDemoMode || analyticsDayFilter !== 'ALL')
           ? eventStatsList.reduce((s, e) => s + e.registered, 0)
           : (gaugeEventScope === 'ALL'
             ? Number(overview.stats?.registeredCount ?? eventStatsList.reduce((s, e) => s + e.registered, 0))
             : (eventStatsList[0]?.registered || 0));
-        const totalScanned = analyticsDemoMode
+        const totalScanned = (analyticsDemoMode || analyticsDayFilter !== 'ALL')
           ? eventStatsList.reduce((s, e) => s + e.scanned, 0)
           : (gaugeEventScope === 'ALL'
             ? Number(overview.stats?.odScannedCount ?? eventStatsList.reduce((s, e) => s + e.scanned, 0))
@@ -846,16 +906,30 @@ export default function IWAdminDashboard() {
           );
         };
 
-        const rawSchools = analyticsDemoMode
-          ? Object.fromEntries(
+        const rawSchools = (() => {
+          if (analyticsDemoMode) {
+            return Object.fromEntries(
               Object.entries(DEMO_SCHOOL_WEIGHTS).map(([school, weight]) => [
                 school,
-                Math.max(1, Math.round(totalScanned * weight))
+                totalScanned > 0 ? Math.max(1, Math.round(totalScanned * weight)) : 0
               ])
-            )
-          : (gaugeEventScope === 'ALL'
-            ? (overview.stats?.schoolCounts || {})
-            : (overview.stats?.byEventSchoolCounts?.[gaugeEventScope] || {}));
+            );
+          }
+          if (gaugeEventScope !== 'ALL') {
+            return overview.stats?.byEventSchoolCounts?.[gaugeEventScope] || {};
+          }
+          if (analyticsDayFilter === 'ALL') {
+            return overview.stats?.schoolCounts || {};
+          }
+          const combined = {};
+          scopedEvents.forEach((ev) => {
+            const perSchool = overview.stats?.byEventSchoolCounts?.[ev.id] || {};
+            Object.entries(perSchool).forEach(([school, count]) => {
+              combined[school] = (combined[school] || 0) + Number(count || 0);
+            });
+          });
+          return combined;
+        })();
         const schoolBars = Object.entries(rawSchools)
           .map(([school, count]) => ({ school, count: Number(count || 0) }))
           .filter((item) => item.count > 0)
@@ -890,13 +964,31 @@ export default function IWAdminDashboard() {
                 </button>
                 <select
                   className="iw-input"
+                  value={analyticsDayFilter}
+                  onChange={(e) => {
+                    setAnalyticsDayFilter(e.target.value);
+                    setGaugeEventScope('ALL');
+                  }}
+                  style={{ width: 'auto', minWidth: 175, padding: '7px 12px', fontSize: 13, fontWeight: 600 }}
+                  aria-label="Filter analytics by day"
+                >
+                  <option value="ALL">All Days</option>
+                  {availableDayOptions.map((d) => (
+                    <option key={d.key} value={d.key}>{d.label}</option>
+                  ))}
+                  {hasTbaEvents && (
+                    <option value="TBA">TBA / Unscheduled</option>
+                  )}
+                </select>
+                <select
+                  className="iw-input"
                   value={gaugeEventScope}
                   onChange={(e) => setGaugeEventScope(e.target.value)}
                   style={{ width: 'auto', minWidth: 200, padding: '7px 12px', fontSize: 13, fontWeight: 600 }}
                   aria-label="Filter analytics by event"
                 >
-                  <option value="ALL">All Events ({activeEvents.length})</option>
-                  {activeEvents.map((ev) => (
+                  <option value="ALL">All Events ({dayFilteredEvents.length})</option>
+                  {dayFilteredEvents.map((ev) => (
                     <option key={ev.id} value={ev.id}>{ev.name}</option>
                   ))}
                 </select>
