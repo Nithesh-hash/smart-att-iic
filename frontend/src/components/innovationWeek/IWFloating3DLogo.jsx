@@ -1,7 +1,7 @@
 import React from 'react';
 
-const DEPTH_LAYERS = 16;
-const LAYER_STEP_PX = 1.25;
+const DEPTH_LAYERS = 14;
+const LAYER_STEP_PX = 1.4;
 
 export default function IWFloating3DLogo({ onClick }) {
   const halfDepth = ((DEPTH_LAYERS - 1) * LAYER_STEP_PX) / 2;
@@ -20,23 +20,20 @@ export default function IWFloating3DLogo({ onClick }) {
             const z = idx * LAYER_STEP_PX - halfDepth;
             const isFront = idx === DEPTH_LAYERS - 1;
             const isBack = idx === 0;
-            const isEdge = !isFront && !isBack;
-
-            // Smooth metallic gradient along Z-axis thickness
             const t = idx / (DEPTH_LAYERS - 1);
-            const brightness = isFront || isBack ? 1 : 0.42 + t * 0.28;
+            const brightness = isFront || isBack ? 1 : 0.45 + t * 0.25;
 
             return (
               <img
                 key={idx}
                 src="/innovation-week-2027-logo.png"
                 alt=""
-                className={`iw-3d-layer ${isFront ? 'iw-3d-front' : ''} ${isBack ? 'iw-3d-back' : ''} ${isEdge ? 'iw-3d-edge' : ''}`}
+                className="iw-3d-layer"
                 style={{
                   transform: `translateZ(${z}px)`,
-                  filter: isEdge
-                    ? `brightness(${brightness}) saturate(1.15)`
-                    : 'none'
+                  filter: isFront || isBack
+                    ? 'none'
+                    : `brightness(${brightness}) saturate(1.1)`
                 }}
                 draggable={false}
               />
@@ -44,6 +41,7 @@ export default function IWFloating3DLogo({ onClick }) {
           })}
         </span>
       </span>
+      <span className="iw-3d-shadow" aria-hidden="true" />
     </button>
   );
 }
