@@ -365,21 +365,39 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 10px;
+    padding: 10px 10px;
   }
   .iw-topbar-spacer {
     display: none;
   }
   .iw-brand-logos {
-    gap: 9px;
+    gap: 8px;
   }
   .iw-mini-logo {
-    height: 34px;
+    height: 30px;
   }
   .iw-mini-logo-iw {
-    height: 29px;
+    height: 25px;
   }
   .iw-brand-divider {
-    height: 22px;
+    height: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .iw-brand-logos {
+    gap: 5px;
+    width: 100%;
+    justify-content: center;
+  }
+  .iw-mini-logo {
+    height: 23px;
+  }
+  .iw-mini-logo-iw {
+    height: 20px;
+  }
+  .iw-brand-divider {
+    height: 15px;
   }
 }
 
@@ -1603,6 +1621,16 @@
   padding: 10px 20px;
 }
 
+@media (max-width: 1024px) and (min-width: 781px) {
+  .iw-event-card {
+    gap: 20px;
+    padding: 16px;
+  }
+  .iw-event-thumb-wrap {
+    height: min(64vh, 460px);
+  }
+}
+
 @media (max-width: 780px) {
   .iw-event-card {
     grid-template-columns: 1fr;
@@ -1612,7 +1640,7 @@
   .iw-event-thumb-wrap {
     width: 100%;
     height: auto;
-    max-width: 360px;
+    max-width: 340px;
     margin: 0 auto;
     aspect-ratio: 756 / 1344;
   }
@@ -1846,7 +1874,7 @@
     overflow-y: auto;
   }
   .iw-modal-poster-pane {
-    height: 360px;
+    height: min(52vh, 380px);
   }
   .iw-modal-details-pane {
     padding: 18px 16px;
