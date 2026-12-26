@@ -130,7 +130,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [coordinator, setCoordinator] = useState(null);
   const [assignedEvents, setAssignedEvents] = useState([]);
   const [allEvents, setAllEvents] = useState([]);
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(false); // Always prompt fresh VIT Google Sign-In on entry
   const [viewAsCoordinator, setViewAsCoordinator] = useState(false);
   const [unassignedNotice, setUnassignedNotice] = useState(null);
 
@@ -254,9 +254,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     };
   }, [allEvents, assignedEvents, isAdmin, isRealAdmin, viewAsCoordinator, preselectedEventId]);
 
-  useEffect(() => {
-    loadCoordinatorSession(preselectedEventId);
-  }, [loadCoordinatorSession, preselectedEventId]);
+  // Note: intentionally do NOT auto-restore an existing coordinator session on mount
+  // so every click into Start Scanning prompts fresh VIT Google authentication.
 
   const checkEventAccess = useCallback(async (evId, sessId) => {
     if (!evId) return;
