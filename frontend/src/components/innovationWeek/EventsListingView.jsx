@@ -782,129 +782,173 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
       {/* Event Details Modal (Public Read-Only View) */}
       {selectedEvent && (
         <div className="iw-modal-backdrop" onClick={() => setSelectedEvent(null)}>
-          <div className="iw-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  {selectedEvent.category && (
-                    <span
-                      className="iw-cat-pill"
-                      style={{
-                        color: '#0f172a',
-                        background: getCategoryStyle(selectedEvent.category).bg,
-                        borderColor: getCategoryStyle(selectedEvent.category).border
-                      }}
-                    >
-                      <span className="iw-cat-dot" style={{ background: getCategoryStyle(selectedEvent.category).color }} />
-                      {selectedEvent.category}
+          <div
+            className="iw-modal-card"
+            data-lens="off"
+            onClick={(e) => e.stopPropagation()}
+            onMouseEnter={(e) => {
+              e.currentTarget.setAttribute('data-lens', 'on');
+            }}
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              e.currentTarget.style.setProperty('--lens-x', `${e.clientX - rect.left}px`);
+              e.currentTarget.style.setProperty('--lens-y', `${e.clientY - rect.top}px`);
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.setAttribute('data-lens', 'off');
+            }}
+          >
+            <div className="iw-modal-scroll">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {selectedEvent.category && (
+                      <span
+                        className="iw-cat-pill"
+                        style={{
+                          color: '#0f172a',
+                          background: getCategoryStyle(selectedEvent.category).bg,
+                          borderColor: getCategoryStyle(selectedEvent.category).border
+                        }}
+                      >
+                        <span className="iw-cat-dot" style={{ background: getCategoryStyle(selectedEvent.category).color }} />
+                        {selectedEvent.category}
+                      </span>
+                    )}
+                    <span className={`iw-status-badge ${
+                      selectedEvent.status === 'Active'
+                        ? 'iw-status-active'
+                        : selectedEvent.status === 'Completed'
+                          ? 'iw-status-completed'
+                          : 'iw-status-upcoming'
+                    }`}>
+                      {selectedEvent.status}
                     </span>
-                  )}
-                  <span className={`iw-status-badge ${
-                    selectedEvent.status === 'Active'
-                      ? 'iw-status-active'
-                      : selectedEvent.status === 'Completed'
-                        ? 'iw-status-completed'
-                        : 'iw-status-upcoming'
-                  }`}>
-                    {selectedEvent.status}
-                  </span>
-                </div>
-                <h2 style={{ margin: '8px 0 0', fontSize: 20, fontWeight: 800, color: '#190059' }}>
-                  {selectedEvent.name}
-                </h2>
-              </div>
-              <button
-                type="button"
-                className="iw-btn-secondary"
-                onClick={() => setSelectedEvent(null)}
-                style={{ padding: 6 }}
-                aria-label="Close event details"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {(selectedEvent.posterUrl || selectedEvent.order) && (
-              <img
-                src={selectedEvent.posterUrl || `/iw2027-events/${String(selectedEvent.order).padStart(2, '0')}.webp`}
-                alt={selectedEvent.name}
-                style={{ width: '100%', maxHeight: 240, objectFit: 'cover', background: '#f8fafc', borderRadius: 10, marginBottom: 14, border: '1px solid #e2e8f0' }}
-              />
-            )}
-
-            {selectedEvent.description && (
-              <p style={{ fontSize: 13.5, color: '#334155', lineHeight: 1.6, marginBottom: 16 }}>
-                {selectedEvent.description}
-              </p>
-            )}
-
-            {Array.isArray(selectedEvent.highlights) && selectedEvent.highlights.length > 0 && (
-              <ul style={{ margin: '0 0 16px', paddingLeft: 18, color: '#334155', fontSize: 13, lineHeight: 1.6 }}>
-                {selectedEvent.highlights.map((h, i) => (
-                  <li key={i}>{h}</li>
-                ))}
-              </ul>
-            )}
-
-            {selectedEvent.capacity && (
-              <div className="iw-meta-line" style={{ marginBottom: 14 }}>
-                <Users size={15} color="#190059" />
-                <span>Event Capacity: {selectedEvent.capacity} participants</span>
-              </div>
-            )}
-
-            <h4 style={{ margin: '0 0 10px', fontSize: 13.5, fontWeight: 700, color: '#0f172a' }}>
-              Scheduled Sessions
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-              {(selectedEvent.sessions || []).map((s) => (
-                <div
-                  key={s.id}
-                  style={{
-                    padding: '10px 14px',
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 8,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 8,
-                    fontSize: 13
-                  }}
-                >
-                  <div>
-                    <strong style={{ color: '#190059' }}>{s.label}</strong>
-                    <div style={{ color: '#475569', fontSize: 12.5 }}>{s.venue}</div>
                   </div>
-                  <div style={{ textAlign: 'right', color: '#334155' }}>
-                    <div style={{ fontWeight: 600 }}>{formatReadableDate(s.date)}</div>
-                    <div style={{ fontSize: 12.5 }}>
-                      {s.endTime
-                        ? `${s.startTime} – ${s.endTime}`
-                        : (s.startTime && s.startTime !== 'Dates TBA' ? s.startTime : 'Time TBA')}
+                  <h2 style={{ margin: '8px 0 0', fontSize: 20, fontWeight: 800, color: '#190059' }}>
+                    {selectedEvent.name}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="iw-btn-secondary"
+                  onClick={() => setSelectedEvent(null)}
+                  style={{ padding: 6 }}
+                  aria-label="Close event details"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {(selectedEvent.posterUrl || selectedEvent.order) && (
+                <img
+                  src={selectedEvent.posterUrl || `/iw2027-events/${String(selectedEvent.order).padStart(2, '0')}.webp`}
+                  alt={selectedEvent.name}
+                  style={{ width: '100%', maxHeight: 240, objectFit: 'cover', background: '#f8fafc', borderRadius: 12, marginBottom: 14, border: '1px solid rgba(255, 255, 255, 0.85)' }}
+                />
+              )}
+
+              {selectedEvent.description && (
+                <p style={{ fontSize: 13.5, color: '#334155', lineHeight: 1.6, marginBottom: 16 }}>
+                  {selectedEvent.description}
+                </p>
+              )}
+
+              {Array.isArray(selectedEvent.highlights) && selectedEvent.highlights.length > 0 && (
+                <ul style={{ margin: '0 0 16px', paddingLeft: 18, color: '#334155', fontSize: 13, lineHeight: 1.6 }}>
+                  {selectedEvent.highlights.map((h, i) => (
+                    <li key={i}>{h}</li>
+                  ))}
+                </ul>
+              )}
+
+              {selectedEvent.capacity && (
+                <div className="iw-meta-line" style={{ marginBottom: 14 }}>
+                  <Users size={15} color="#190059" />
+                  <span>Event Capacity: {selectedEvent.capacity} participants</span>
+                </div>
+              )}
+
+              <h4 style={{ margin: '0 0 10px', fontSize: 13.5, fontWeight: 700, color: '#0f172a' }}>
+                Scheduled Sessions
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+                {(selectedEvent.sessions || []).map((s) => (
+                  <div
+                    key={s.id}
+                    style={{
+                      padding: '10px 14px',
+                      background: 'rgba(255, 255, 255, 0.58)',
+                      border: '1px solid rgba(203, 213, 225, 0.65)',
+                      borderRadius: 10,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      fontSize: 13
+                    }}
+                  >
+                    <div>
+                      <strong style={{ color: '#190059' }}>{s.label}</strong>
+                      <div style={{ color: '#475569', fontSize: 12.5 }}>{s.venue}</div>
+                    </div>
+                    <div style={{ textAlign: 'right', color: '#334155' }}>
+                      <div style={{ fontWeight: 600 }}>{formatReadableDate(s.date)}</div>
+                      <div style={{ fontSize: 12.5 }}>
+                        {s.endTime
+                          ? `${s.startTime} – ${s.endTime}`
+                          : (s.startTime && s.startTime !== 'Dates TBA' ? s.startTime : 'Time TBA')}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap', borderTop: '1px solid rgba(25, 0, 89, 0.1)', paddingTop: 14 }}>
+                <button type="button" className="iw-btn-secondary" onClick={() => setSelectedEvent(null)}>
+                  Close
+                </button>
+                <button
+                  type="button"
+                  className="iw-btn-primary"
+                  onClick={() => {
+                    const targetId = selectedEvent.id;
+                    setSelectedEvent(null);
+                    onCoordinatorLoginClick?.(targetId);
+                  }}
+                >
+                  <ShieldCheck size={15} />
+                  <span>Coordinator Sign-In to Scan</span>
+                </button>
+              </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap', borderTop: '1px solid #e2e8f0', paddingTop: 14 }}>
-              <button type="button" className="iw-btn-secondary" onClick={() => setSelectedEvent(null)}>
-                Close
-              </button>
-              <button
-                type="button"
-                className="iw-btn-primary"
-                onClick={() => {
-                  const targetId = selectedEvent.id;
-                  setSelectedEvent(null);
-                  onCoordinatorLoginClick?.(targetId);
-                }}
-              >
-                <ShieldCheck size={15} />
-                <span>Coordinator Sign-In to Scan</span>
-              </button>
+            {/* Magnifying Glass Lens Marquee Reveal */}
+            <div className="iw-modal-lens-reveal" aria-hidden="true">
+              <div className="iw-modal-lens-rows">
+                {Array.from({ length: 12 }).map((_, rowIdx) => (
+                  <div
+                    key={rowIdx}
+                    className={`iw-modal-lens-track ${rowIdx % 2 === 0 ? 'iw-card-mq-rtl' : 'iw-card-mq-ltr'}`}
+                    style={{ '--cmq-dur': `${22 + (rowIdx % 4) * 3}s` }}
+                  >
+                    {[0, 1].map((dup) => (
+                      <div key={dup} className="iw-card-mq-seq">
+                        {Array.from({ length: 5 }).map((__, i) => (
+                          <span
+                            key={i}
+                            className={`iw-modal-lens-text ${rowIdx % 2 === 0 ? 'is-solid' : 'is-outline'}`}
+                          >
+                            INNOVATION WEEK 2027 ·
+                          </span>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
+            <div className="iw-modal-lens-ring" aria-hidden="true" />
           </div>
         </div>
       )}
