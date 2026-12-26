@@ -833,14 +833,57 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                 </button>
               </div>
 
-              {(selectedEvent.posterUrl || selectedEvent.order) && (
-                <img
-                  className="iw-modal-poster-img"
-                  src={selectedEvent.posterUrl || `/iw2027-events/${String(selectedEvent.order).padStart(2, '0')}.webp`}
-                  alt={selectedEvent.name}
-                  style={{ width: '100%', maxHeight: 240, objectFit: 'cover', background: '#f8fafc', borderRadius: 12, marginBottom: 14, border: '1px solid rgba(255, 255, 255, 0.85)' }}
-                />
-              )}
+              {(selectedEvent.posterUrl || selectedEvent.order) && (() => {
+                const modalPosterSrc = selectedEvent.posterUrl || `/iw2027-events/${String(selectedEvent.order).padStart(2, '0')}.webp`;
+                return (
+                  <div
+                    className="iw-modal-poster-img"
+                    style={{
+                      position: 'relative',
+                      width: '100%',
+                      height: 'min(58vh, 460px)',
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      marginBottom: 16,
+                      border: '1px solid #e2e8f0',
+                      background: '#07142c',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <img
+                      src={modalPosterSrc}
+                      alt=""
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        filter: 'blur(22px) brightness(0.7)',
+                        transform: 'scale(1.18)',
+                        pointerEvents: 'none'
+                      }}
+                    />
+                    <img
+                      src={modalPosterSrc}
+                      alt={selectedEvent.name}
+                      style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        height: '100%',
+                        width: 'auto',
+                        maxWidth: '100%',
+                        objectFit: 'contain',
+                        display: 'block',
+                        boxShadow: '0 8px 28px rgba(0, 0, 0, 0.38)'
+                      }}
+                    />
+                  </div>
+                );
+              })()}
 
               {selectedEvent.description && (
                 <p style={{ fontSize: 13.5, color: '#334155', lineHeight: 1.6, marginBottom: 16 }}>
