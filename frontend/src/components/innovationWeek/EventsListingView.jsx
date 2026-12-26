@@ -795,19 +795,22 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               card.style.setProperty('--lens-x', `${e.clientX - rect.left}px`);
               card.style.setProperty('--lens-y', `${e.clientY - rect.top}px`);
 
-              const scanBtn = card.querySelector('.iw-modal-scan-btn');
-              if (scanBtn) {
-                const btnRect = scanBtn.getBoundingClientRect();
-                const pad = 28;
-                const isNearScanBtn =
-                  e.clientX >= btnRect.left - pad &&
-                  e.clientX <= btnRect.right + pad &&
-                  e.clientY >= btnRect.top - pad &&
-                  e.clientY <= btnRect.bottom + pad;
-                card.setAttribute('data-lens', isNearScanBtn ? 'off' : 'on');
-              } else {
-                card.setAttribute('data-lens', 'on');
-              }
+              const pad = 28;
+              const isNear = (el) => {
+                if (!el) return false;
+                const r = el.getBoundingClientRect();
+                return (
+                  e.clientX >= r.left - pad &&
+                  e.clientX <= r.right + pad &&
+                  e.clientY >= r.top - pad &&
+                  e.clientY <= r.bottom + pad
+                );
+              };
+
+              const excluded =
+                isNear(card.querySelector('.iw-modal-scan-btn')) ||
+                isNear(card.querySelector('.iw-modal-poster-img'));
+              card.setAttribute('data-lens', excluded ? 'off' : 'on');
             }}
             onMouseLeave={(e) => {
               e.currentTarget.setAttribute('data-lens', 'off');
@@ -857,6 +860,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
 
               {(selectedEvent.posterUrl || selectedEvent.order) && (
                 <img
+                  className="iw-modal-poster-img"
                   src={selectedEvent.posterUrl || `/iw2027-events/${String(selectedEvent.order).padStart(2, '0')}.webp`}
                   alt={selectedEvent.name}
                   style={{ width: '100%', maxHeight: 240, objectFit: 'cover', background: '#f8fafc', borderRadius: 12, marginBottom: 14, border: '1px solid rgba(255, 255, 255, 0.85)' }}
