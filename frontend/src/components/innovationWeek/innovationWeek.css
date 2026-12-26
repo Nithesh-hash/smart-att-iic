@@ -1655,12 +1655,32 @@
   border: 1px solid #e2e8f0;
 }
 
+.iw-coord-bg-stage {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: -24px;
+  margin-bottom: -48px;
+  min-height: calc(100vh - 76px);
+  padding: 24px 20px 56px;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.iw-coord-bg-content {
+  position: relative;
+  z-index: 2;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
 @media (max-width: 640px) {
-  .iw-coord-auth-stage {
+  .iw-coord-auth-stage,
+  .iw-coord-bg-stage {
     margin-top: -16px;
     margin-bottom: -44px;
     min-height: calc(100vh - 64px);
-    padding: 24px 14px 48px;
+    padding: 18px 12px 48px;
   }
 }
 

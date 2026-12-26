@@ -437,7 +437,9 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   // Event selection view when coordinator has multiple assigned events (or 0 assigned)
   if (!selectedEvent) {
     return (
-      <div>
+      <div className="iw-coord-bg-stage">
+        <KineticTypographyBand theme="light" />
+        <div className="iw-coord-bg-content">
         <div className="iw-card" style={{ marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#190059' }}>
@@ -500,6 +502,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             })}
           </div>
         )}
+        </div>
       </div>
     );
   }
@@ -511,7 +514,9 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     : 'Time TBA';
 
   return (
-    <div>
+    <div className="iw-coord-bg-stage">
+      <KineticTypographyBand theme="light" />
+      <div className="iw-coord-bg-content">
       {/* Header Bar with Student List & Sign Out */}
       <div className="iw-card" style={{ marginBottom: 18 }}>
         <div className="iw-coord-header-row">
@@ -892,6 +897,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
