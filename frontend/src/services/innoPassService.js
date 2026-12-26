@@ -270,8 +270,8 @@ export async function confirmJoinAlphaUnit(passRecord) {
     if (db) {
       await setDoc(doc(db, COLLECTION_NAME, updated.regNo), updated, { merge: true });
     }
-  } catch {
-    // Offline or rule fallback — local copy already saved
+  } catch (err) {
+    console.warn('[InnoPass] Firestore save failed:', err?.message || err);
   }
 
   try {

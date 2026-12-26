@@ -874,7 +874,12 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             <button
               type="button"
               className="iw-btn-secondary"
-              onClick={() => setShowMyInnoPass(true)}
+              onClick={() => {
+                setShowMyInnoPass(true);
+                fetchInnoPassForUser({ email: coordinator.email, regNo: coordinator.regNo })
+                  .then((found) => setMyInnoPass(found || null))
+                  .catch(() => {});
+              }}
               style={{ borderColor: '#4f46e5', color: '#4f46e5', fontWeight: 600 }}
             >
               <Ticket size={14} />
@@ -1213,7 +1218,12 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               <button
                 type="button"
                 className="iw-btn-secondary iw-coord-btn-mobile-full"
-                onClick={() => setShowMyInnoPass(true)}
+                onClick={() => {
+                  setShowMyInnoPass(true);
+                  fetchInnoPassForUser({ email: coordinator.email, regNo: coordinator.regNo })
+                    .then((found) => setMyInnoPass(found || null))
+                    .catch(() => {});
+                }}
                 style={{ padding: '7px 14px', fontSize: 12.5, fontWeight: 600, borderColor: '#4f46e5', color: '#4f46e5' }}
               >
                 <Ticket size={14} />
