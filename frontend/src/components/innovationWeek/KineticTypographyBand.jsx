@@ -20,7 +20,12 @@ const CROSSING_ROWS = [
  * Alternating right-to-left and left-to-right across a single uniform display font.
  */
 export default function KineticTypographyBand({ className = '', theme = 'dark' }) {
-  const themeClass = theme === 'light' ? 'iw-kinetic-theme-light' : '';
+  const themeClass =
+    theme === 'light'
+      ? 'iw-kinetic-theme-light'
+      : theme === 'unified'
+        ? 'iw-kinetic-theme-unified'
+        : '';
   return (
     <div
       className={`iw-kinetic-layer ${themeClass} ${className}`.trim()}

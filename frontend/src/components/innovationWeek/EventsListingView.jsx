@@ -354,41 +354,43 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
 
   return (
     <div>
-      {/* Light Frosted Glassmorphism Digital Countdown framed by side kinetic typography */}
-      <div className="iw-countdown-kinetic-wrap">
-        <KineticTypographyBand theme="light" />
-        <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
-          <h1 className="iw-hero-lockup">
-            <span className="iw-hero-solid">Innovation Week</span>
-            <span className="iw-hero-year">2027</span>
-          </h1>
-          <p className="iw-countdown-subtitle">begins in</p>
+      {/* Unified Light Countdown + Midnight Navy Timeline with ONE continuous slanted marquee */}
+      <div className="iw-unified-kinetic-stage">
+        <KineticTypographyBand theme="unified" />
 
-          <div className="iw-countdown-grid">
-            {countdown.groups.map((grp) => (
-              <div key={grp.key} className="iw-countdown-group">
-                <div className="iw-digit-pair">
-                  {grp.digits.map((ch, idx) => (
-                    <CountdownDigitCard key={`${grp.key}-${idx}`} digit={ch} />
-                  ))}
+        {/* Light Frosted Glassmorphism Digital Countdown */}
+        <div className="iw-countdown-kinetic-wrap">
+          <section className="iw-countdown-stage" aria-label="Innovation Week 2027 Countdown">
+            <h1 className="iw-hero-lockup">
+              <span className="iw-hero-solid">Innovation Week</span>
+              <span className="iw-hero-year">2027</span>
+            </h1>
+            <p className="iw-countdown-subtitle">begins in</p>
+
+            <div className="iw-countdown-grid">
+              {countdown.groups.map((grp) => (
+                <div key={grp.key} className="iw-countdown-group">
+                  <div className="iw-digit-pair">
+                    {grp.digits.map((ch, idx) => (
+                      <CountdownDigitCard key={`${grp.key}-${idx}`} digit={ch} />
+                    ))}
+                  </div>
+                  <span className="iw-countdown-label">{grp.label}</span>
                 </div>
-                <span className="iw-countdown-label">{grp.label}</span>
-              </div>
-            ))}
-          </div>
-
-          {countdown.diff === 0 && (
-            <div className="iw-countdown-meta">
-              Inauguration Underway · Innovation Week 2027 is Live
+              ))}
             </div>
-          )}
-        </section>
-      </div>
 
-      {/* Deep Charcoal Five-Day Schedule Zone with 6-Row Crossing Kinetic Typography */}
-      <div className="iw-ed-schedule-zone">
-        <KineticTypographyBand />
-        <div className="iw-ed-schedule-inner">
+            {countdown.diff === 0 && (
+              <div className="iw-countdown-meta">
+                Inauguration Underway · Innovation Week 2027 is Live
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Midnight Navy Five-Day Schedule Zone */}
+        <div className="iw-ed-schedule-zone">
+          <div className="iw-ed-schedule-inner">
           {/* Editorial Five-Day Horizontal Festival Timeline */}
           <section className="iw-ed-timeline" aria-label="Innovation Week Five-Day Schedule">
             <div className="iw-ed-header">
@@ -468,6 +470,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               </div>
             )}
           </section>
+        </div>
         </div>
       </div>
 

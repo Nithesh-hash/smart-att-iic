@@ -428,15 +428,30 @@
 }
 
 /* Outer full-bleed band with kinetic typography running on the sides of the countdown */
-.iw-countdown-kinetic-wrap {
+.iw-unified-kinetic-stage {
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-top: -8px;
-  margin-bottom: 0;
-  padding: 26px 20px;
-  background: #f8fafc;
+  margin-bottom: 18px;
   overflow: hidden;
+}
+
+.iw-countdown-kinetic-wrap {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  padding: 26px 20px;
+  background: transparent;
+}
+
+.iw-countdown-kinetic-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #f8fafc;
+  z-index: 0;
+  pointer-events: none;
 }
 
 /* Light Frosted Glassmorphism Countdown Stage */
@@ -2177,15 +2192,21 @@
 
 .iw-ed-schedule-zone {
   position: relative;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  margin-top: 0;
-  margin-bottom: 18px;
+  width: 100%;
+  margin: 0;
   padding: 26px 20px 36px;
-  background: #021238;
-  overflow: hidden;
+  background: transparent;
   border-top: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.iw-ed-schedule-zone::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #021238;
+  z-index: 0;
+  pointer-events: none;
 }
 
 .iw-ed-schedule-inner {
@@ -2201,7 +2222,7 @@
   overflow: hidden;
   pointer-events: none;
   user-select: none;
-  z-index: 0;
+  z-index: 1;
 }
 
 .iw-kinetic-scrim {
@@ -2317,6 +2338,27 @@
     rgba(248, 250, 252, 0.08) 72%,
     rgba(248, 250, 252, 0.28) 100%
   );
+}
+
+/* Unified seamless variant spanning light top + midnight navy bottom */
+.iw-kinetic-theme-unified .iw-kinetic-solid.iw-kinetic-tone-white {
+  color: rgba(99, 130, 205, 0.14);
+}
+
+.iw-kinetic-theme-unified .iw-kinetic-solid.iw-kinetic-tone-grey {
+  color: rgba(99, 130, 205, 0.11);
+}
+
+.iw-kinetic-theme-unified .iw-kinetic-outline.iw-kinetic-tone-white {
+  -webkit-text-stroke: 1.25px rgba(99, 130, 205, 0.28);
+}
+
+.iw-kinetic-theme-unified .iw-kinetic-outline.iw-kinetic-tone-grey {
+  -webkit-text-stroke: 1.25px rgba(99, 130, 205, 0.22);
+}
+
+.iw-kinetic-theme-unified .iw-kinetic-scrim {
+  display: none;
 }
 
 @keyframes iw-kinetic-ltr {
