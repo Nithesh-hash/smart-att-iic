@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import EventsListingView from './innovationWeek/EventsListingView';
 import CoordinatorScannerView from './innovationWeek/CoordinatorScannerView';
@@ -14,6 +14,30 @@ const SECTIONS = {
 export default function InnovationWeek2027({ onBackToLogin }) {
   const [activeSection, setActiveSection] = useState(SECTIONS.EVENTS);
   const [preselectedEventId, setPreselectedEventId] = useState('');
+  const [isAtBottom, setIsAtBottom] = useState(false);
+
+  useEffect(() => {
+    const checkScrollBottom = () => {
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      const windowHeight = window.innerHeight || 0;
+      const docHeight = document.documentElement.scrollHeight || 0;
+      setIsAtBottom(scrollTop + windowHeight >= docHeight - 60);
+    };
+
+    checkScrollBottom();
+    window.addEventListener('scroll', checkScrollBottom, { passive: true });
+    window.addEventListener('resize', checkScrollBottom, { passive: true });
+    const observer = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(checkScrollBottom)
+      : null;
+    observer?.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      window.removeEventListener('scroll', checkScrollBottom);
+      window.removeEventListener('resize', checkScrollBottom);
+      observer?.disconnect();
+    };
+  }, [activeSection]);
 
   const handleOpenCoordinatorScanner = (eventId = '') => {
     if (eventId) setPreselectedEventId(eventId);
@@ -74,7 +98,9 @@ export default function InnovationWeek2027({ onBackToLogin }) {
       {activeSection !== SECTIONS.ADMIN && (
         <button
           type="button"
-          className="iw-admin-login-fab"
+          className={`iw-admin-login-fab ${isAtBottom ? 'is-visible' : ''}`}
+          aria-hidden={!isAtBottom}
+          tabIndex={isAtBottom ? 0 : -1}
           onClick={() => setActiveSection(SECTIONS.ADMIN)}
         >
           <ShieldCheck size={14} />
