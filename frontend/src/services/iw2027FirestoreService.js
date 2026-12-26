@@ -139,38 +139,56 @@ function triggerBlobDownload(blob, filename) {
 // --------------------------------------------------------------------------
 
 let seedChecked = false;
+let seedPromise = null;
 
 async function ensureOfficialEventsInFirestore(db) {
   if (seedChecked) return;
-  try {
-    const evSnap = await getDocs(collection(db, COLLECTIONS.EVENTS));
-    if (evSnap.empty) {
-      const now = new Date().toISOString();
-      for (const ev of OFFICIAL_IW2027_EVENTS) {
-        const eventDoc = {
-          ...ev,
-          archived: false,
-          scanningEnabled: true,
-          createdAt: now,
-          updatedAt: now
-        };
-        const { sessions = [], ...eventFields } = eventDoc;
-        await setDoc(doc(db, COLLECTIONS.EVENTS, ev.id), eventFields);
-        for (const sess of sessions) {
-          await setDoc(doc(db, COLLECTIONS.SESSIONS, sess.id), {
-            ...sess,
-            eventId: ev.id,
-            scanningEnabled: true,
-            createdAt: now,
-            updatedAt: now
-          });
-        }
-      }
-    }
-    seedChecked = true;
-  } catch (err) {
-    console.warn('IW2027 Firestore seed check warning:', err?.message);
+  if (seedPromise) {
+    await seedPromise;
+    return;
   }
+
+  seedPromise = (async () => {
+    try {
+      const evSnap = await getDocs(collection(db, COLLECTIONS.EVENTS));
+      const existingIds = new Set(evSnap.docs.map((d) => d.id));
+      const missing = OFFICIAL_IW2027_EVENTS.filter((ev) => !existingIds.has(ev.id));
+
+      if (missing.length > 0) {
+        const now = new Date().toISOString();
+        await Promise.all(
+          missing.map(async (ev) => {
+            const { sessions = [], ...eventFields } = ev;
+            await setDoc(doc(db, COLLECTIONS.EVENTS, ev.id), {
+              ...eventFields,
+              archived: false,
+              scanningEnabled: true,
+              createdAt: now,
+              updatedAt: now
+            }, { merge: true });
+            await Promise.all(
+              sessions.map((sess) =>
+                setDoc(doc(db, COLLECTIONS.SESSIONS, sess.id), {
+                  ...sess,
+                  eventId: ev.id,
+                  scanningEnabled: true,
+                  createdAt: now,
+                  updatedAt: now
+                }, { merge: true })
+              )
+            );
+          })
+        );
+      }
+      seedChecked = true;
+    } catch (err) {
+      console.warn('IW2027 Firestore seed check warning:', err?.message);
+    } finally {
+      seedPromise = null;
+    }
+  })();
+
+  await seedPromise;
 }
 
 async function loadAllEventsWithSessions(db, includeArchived = false) {
