@@ -778,15 +778,27 @@ export default function IWAdminDashboard() {
           const sum = rows.reduce((acc, r) => acc + r[metricKey], 0);
           const nonZeroRows = rows.filter((r) => r[metricKey] > 0);
 
+          const isScannedMetric = metricKey === 'scanned';
+          const getRowPct = (row) => {
+            if (isScannedMetric) {
+              return row.registered > 0 ? Math.round((row.scanned / row.registered) * 100) : 0;
+            }
+            return sum > 0 ? Math.round((row[metricKey] / sum) * 100) : 0;
+          };
+
           const donutR = 72;
           const donutC = 2 * Math.PI * donutR;
           let runningOffset = 0;
+          const singleEventTurnoutMode = isScannedMetric && rows.length === 1 && rows[0].registered > 0;
+          const donutDenom = singleEventTurnoutMode ? rows[0].registered : sum;
           const segments = nonZeroRows.map((row, idx) => {
-            const len = sum > 0 ? (row[metricKey] / sum) * donutC : 0;
+            const len = donutDenom > 0 ? Math.min(donutC, (row[metricKey] / donutDenom) * donutC) : 0;
             const seg = {
               id: row.id,
               name: row.name,
               count: row[metricKey],
+              registered: row.registered,
+              pct: getRowPct(row),
               color: PALETTE[idx % PALETTE.length],
               len,
               offset: runningOffset
@@ -797,7 +809,10 @@ export default function IWAdminDashboard() {
 
           const activeId = hoveredSlice[metricKey];
           const activeSeg = activeId ? segments.find((s) => s.id === activeId) : null;
-          const activeShare = activeSeg && sum > 0 ? Math.round((activeSeg.count / sum) * 100) : 0;
+          const activeShare = activeSeg ? activeSeg.pct : 0;
+          const totalTurnoutPct = isScannedMetric && totalRegistered > 0
+            ? Math.round((totalScanned / totalRegistered) * 100)
+            : 0;
 
           const setActive = (id) => setHoveredSlice((prev) => (prev[metricKey] === id ? prev : { ...prev, [metricKey]: id }));
           const clearActive = () => setHoveredSlice((prev) => (prev[metricKey] === null ? prev : { ...prev, [metricKey]: null }));
@@ -846,10 +861,14 @@ export default function IWAdminDashboard() {
                       );
                     })}
                     <text x="110" y="106" textAnchor="middle" style={{ fontSize: 26, fontWeight: 800, fill: '#190059', pointerEvents: 'none' }}>
-                      {activeSeg ? activeSeg.count : sum}
+                      {activeSeg ? activeSeg.count : (isScannedMetric && rows.length === 1 ? `${totalTurnoutPct}%` : sum)}
                     </text>
                     <text x="110" y="126" textAnchor="middle" style={{ fontSize: 11.5, fontWeight: 600, fill: '#64748b', pointerEvents: 'none' }}>
-                      {activeSeg ? `${activeShare}% share` : (metricKey === 'registered' ? 'Registered' : 'OD Scanned')}
+                      {activeSeg
+                        ? (isScannedMetric ? `${activeShare}% of ${activeSeg.registered}` : `${activeShare}% share`)
+                        : (isScannedMetric
+                          ? (rows.length === 1 ? `${totalScanned} / ${totalRegistered} scanned` : `${totalTurnoutPct}% scanned`)
+                          : 'Registered')}
                     </text>
                   </svg>
 
@@ -868,8 +887,8 @@ export default function IWAdminDashboard() {
                         boxShadow: '0 10px 24px rgba(25, 0, 89, 0.28)',
                         pointerEvents: 'none',
                         zIndex: 10,
-                        minWidth: 150,
-                        maxWidth: 230,
+                        minWidth: 165,
+                        maxWidth: 250,
                         textAlign: 'left'
                       }}
                     >
@@ -878,7 +897,11 @@ export default function IWAdminDashboard() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, fontSize: 12, fontWeight: 600, color: '#e2e8f0' }}>
                         <span style={{ width: 9, height: 9, borderRadius: 2, background: activeSeg.color, border: '1px solid rgba(255,255,255,0.6)', display: 'inline-block', flexShrink: 0 }} />
-                        <span>{activeSeg.count} ({activeShare}%)</span>
+                        <span>
+                          {isScannedMetric
+                            ? `${activeSeg.count} / ${activeSeg.registered} (${activeShare}%)`
+                            : `${activeSeg.count} (${activeShare}%)`}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -934,7 +957,7 @@ export default function IWAdminDashboard() {
                       <tr>
                         <th>Event</th>
                         <th>Count</th>
-                        <th style={{ width: '40%' }}>Share</th>
+                        <th style={{ width: '40%' }}>{isScannedMetric ? '% Scanned' : 'Share'}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -946,7 +969,8 @@ export default function IWAdminDashboard() {
                         </tr>
                       ) : (
                         rows.map((row) => {
-                          const share = sum > 0 ? Math.round((row[metricKey] / sum) * 100) : 0;
+                          const share = getRowPct(row);
+                          const barWidth = Math.min(100, Math.max(0, share));
                           const colorIdx = nonZeroRows.findIndex((nz) => nz.id === row.id);
                           const fillColor = colorIdx >= 0 ? PALETTE[colorIdx % PALETTE.length] : barColor;
                           const isHovered = activeId === row.id;
@@ -970,7 +994,7 @@ export default function IWAdminDashboard() {
                               <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                   <div style={{ flex: 1, height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
-                                    <div style={{ width: `${share}%`, height: '100%', borderRadius: 999, background: fillColor, transition: 'width 0.3s ease' }} />
+                                    <div style={{ width: `${barWidth}%`, height: '100%', borderRadius: 999, background: fillColor, transition: 'width 0.3s ease' }} />
                                   </div>
                                   <span style={{ fontSize: 12, fontWeight: 600, color: '#334155', minWidth: 32, textAlign: 'right' }}>
                                     {share}%
