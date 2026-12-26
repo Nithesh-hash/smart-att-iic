@@ -193,6 +193,7 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
   const [countdown, setCountdown] = useState(() => computeRemainingTime(DEFAULT_OPENING_CONFIG.isoTarget));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showPassPreview, setShowPassPreview] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDay, setSelectedDay] = useState('ALL');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
@@ -512,9 +513,7 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
           <button
             type="button"
             className="iw-alpha-ghost-link"
-            onClick={() => {
-              window.alert('InnoPass QR preview is coming soon.');
-            }}
+            onClick={() => setShowPassPreview(true)}
           >
             Pass preview
           </button>
@@ -984,6 +983,43 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* InnoPass Sample Preview Modal */}
+      {showPassPreview && (
+        <div className="iw-modal-backdrop" onClick={() => setShowPassPreview(false)}>
+          <div
+            className="iw-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 920, width: '100%', background: '#ffffff', borderRadius: 20, overflow: 'hidden' }}
+          >
+            <div style={{ padding: '20px 24px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#0f172a', fontFamily: 'var(--font-primary)' }}>
+                  InnoPass · Coordinator Pass Preview
+                </h3>
+                <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                  Sample pass generated after Alpha Unit coordinator registration.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPassPreview(false)}
+                aria-label="Close pass preview"
+                style={{ width: 34, height: 34, borderRadius: 9999, border: '1px solid #e2e8f0', background: '#f8fafc', color: '#475569', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ padding: '20px 24px 24px', background: '#f8fafc', display: 'flex', justifyContent: 'center' }}>
+              <img
+                src="/innopass-preview.webp"
+                alt="InnoPass Coordinator Pass Preview"
+                style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, boxShadow: '0 10px 30px rgba(15, 23, 42, 0.12)' }}
+              />
             </div>
           </div>
         </div>
