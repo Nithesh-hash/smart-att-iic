@@ -187,7 +187,7 @@ function CountdownDigitCard({ digit }) {
   );
 }
 
-export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlphaUnit }) {
+export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlphaUnit, onPassJoined }) {
   const [events, setEvents] = useState([]);
   const [dates, setDates] = useState([]);
   const [openingConfig, setOpeningConfig] = useState(DEFAULT_OPENING_CONFIG);
@@ -224,13 +224,16 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
   useEffect(() => {
     loadEvents();
     const onUpdated = () => loadEvents();
+    const onOpenOnboarding = () => setShowOnboarding(true);
     const onFocus = () => {
       if (document.visibilityState === 'visible') loadEvents();
     };
     window.addEventListener('iw2027_events_updated', onUpdated);
+    window.addEventListener('iw2027_open_alpha_onboarding', onOpenOnboarding);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
       window.removeEventListener('iw2027_events_updated', onUpdated);
+      window.removeEventListener('iw2027_open_alpha_onboarding', onOpenOnboarding);
       document.removeEventListener('visibilitychange', onFocus);
     };
   }, []);
@@ -1032,6 +1035,10 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
         <AlphaUnitOnboardingModal
           events={events}
           onClose={() => setShowOnboarding(false)}
+          onJoined={(savedPass) => {
+            setShowOnboarding(false);
+            onPassJoined?.(savedPass);
+          }}
         />
       )}
     </div>

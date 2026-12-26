@@ -1,15 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { X, Download, FileText, Printer, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { X, Download, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { toPng } from 'html-to-image';
-import { jsPDF } from 'jspdf';
 import InnoPassTicket from './InnoPassTicket';
 import {
   ALPHA_UNIT_DOMAINS,
-  generateAndSaveInnoPass
+  generateAndSaveInnoPass,
+  confirmJoinAlphaUnit
 } from '../../services/innoPassService';
 import './innoPass.css';
 
-export default function AlphaUnitOnboardingModal({ events = [], onClose }) {
+export default function AlphaUnitOnboardingModal({ events = [], onClose, onJoined }) {
   const ticketRef = useRef(null);
   const [step, setStep] = useState('form'); // 'form' | 'pass'
   const [form, setForm] = useState({
@@ -24,6 +24,7 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generatedPass, setGeneratedPass] = useState(null);
   const [exportStatus, setExportStatus] = useState('');
+  const [isJoining, setIsJoining] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -51,56 +52,39 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose }) {
     });
   };
 
-  const handleSavePng = async () => {
+  const handleDownloadPass = async () => {
     if (!generatedPass) return;
-    setExportStatus('Saving PNG...');
+    setExportStatus('Downloading pass...');
     try {
       const dataUrl = await captureTicketPng();
       const link = document.createElement('a');
       link.download = `${generatedPass.passId}-innopass.png`;
       link.href = dataUrl;
       link.click();
-      setExportStatus('PNG saved to device.');
+      setExportStatus('Pass downloaded to device.');
     } catch (err) {
-      setExportStatus(err?.message || 'Could not export PNG.');
+      setExportStatus(err?.message || 'Could not download pass.');
     }
   };
 
-  const handleDownloadPdf = async () => {
+  const handleJoinAlphaUnit = async () => {
     if (!generatedPass) return;
-    setExportStatus('Generating PDF...');
+    setIsJoining(true);
+    setExportStatus('');
     try {
-      const dataUrl = await captureTicketPng();
-      const pdf = new jsPDF({
-        orientation: 'landscape',
-        unit: 'pt',
-        format: 'a4'
-      });
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      const margin = 36;
-      const imgProps = pdf.getImageProperties(dataUrl);
-      const ratio = imgProps.width / imgProps.height;
-
-      let drawW = pageW - margin * 2;
-      let drawH = drawW / ratio;
-      if (drawH > pageH - margin * 2) {
-        drawH = pageH - margin * 2;
-        drawW = drawH * ratio;
+      const saved = await confirmJoinAlphaUnit(generatedPass);
+      setGeneratedPass(saved);
+      setExportStatus('Saved to your Profile under Pass.');
+      if (onJoined) {
+        onJoined(saved);
+      } else {
+        onClose?.();
       }
-      const x = (pageW - drawW) / 2;
-      const y = (pageH - drawH) / 2;
-
-      pdf.addImage(dataUrl, 'PNG', x, y, drawW, drawH);
-      pdf.save(`${generatedPass.passId}-innopass.pdf`);
-      setExportStatus('PDF downloaded.');
     } catch (err) {
-      setExportStatus(err?.message || 'Could not export PDF.');
+      setExportStatus(err?.message || 'Could not save pass to profile.');
+    } finally {
+      setIsJoining(false);
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   return (
@@ -224,7 +208,7 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose }) {
               <div className="ip-export-bar">
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#047857' }}>
                   <CheckCircle2 size={15} />
-                  <span>{exportStatus || 'Pass ready — save or print for venue check-in.'}</span>
+                  <span>{exportStatus || 'Pass ready — click Join Alpha Unit to store it in your Profile under Pass.'}</span>
                 </div>
 
                 <div className="ip-export-group">
@@ -239,17 +223,18 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose }) {
                     <ArrowLeft size={14} />
                     <span>Edit Details</span>
                   </button>
-                  <button type="button" className="iw-btn-secondary" onClick={handlePrint}>
-                    <Printer size={14} />
-                    <span>Print Pass</span>
-                  </button>
-                  <button type="button" className="iw-btn-secondary" onClick={handleDownloadPdf}>
-                    <FileText size={14} />
-                    <span>Download PDF Pass</span>
-                  </button>
-                  <button type="button" className="iw-btn-primary" onClick={handleSavePng}>
+                  <button type="button" className="iw-btn-secondary" onClick={handleDownloadPass}>
                     <Download size={14} />
-                    <span>Save to Device (PNG)</span>
+                    <span>Download Pass</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="iw-btn-primary"
+                    onClick={handleJoinAlphaUnit}
+                    disabled={isJoining}
+                  >
+                    <ShieldCheck size={14} />
+                    <span>{isJoining ? 'Joining...' : 'Join Alpha Unit'}</span>
                   </button>
                 </div>
               </div>

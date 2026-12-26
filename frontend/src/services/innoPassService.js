@@ -185,3 +185,37 @@ export function getAllCachedInnoPasses() {
     String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
   );
 }
+
+export async function confirmJoinAlphaUnit(passRecord) {
+  if (!passRecord?.regNo) {
+    throw new Error('Generate your InnoPass before joining Alpha Unit.');
+  }
+  const now = new Date().toISOString();
+  const updated = {
+    ...passRecord,
+    joinedAlphaUnit: true,
+    joinedAt: passRecord.joinedAt || now,
+    updatedAt: now
+  };
+
+  const localMap = readLocalPasses();
+  localMap[updated.regNo] = updated;
+  writeLocalPasses(localMap);
+
+  try {
+    const db = getDb();
+    if (db) {
+      await setDoc(doc(db, COLLECTION_NAME, updated.regNo), updated, { merge: true });
+    }
+  } catch {
+    // Offline or rule fallback — local copy already saved
+  }
+
+  try {
+    window.dispatchEvent(new CustomEvent('iw2027_innopass_updated', { detail: updated }));
+  } catch {
+    // ignore
+  }
+
+  return updated;
+}

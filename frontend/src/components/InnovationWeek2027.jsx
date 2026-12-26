@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, User } from 'lucide-react';
 import EventsListingView from './innovationWeek/EventsListingView';
 import CoordinatorScannerView from './innovationWeek/CoordinatorScannerView';
 import IWAdminDashboard from './innovationWeek/IWAdminDashboard';
+import AlphaUnitProfileModal from './innovationWeek/AlphaUnitProfileModal';
+import { getAllCachedInnoPasses } from '../services/innoPassService';
 import './innovationWeek/innovationWeek.css';
 
 const SECTIONS = {
@@ -15,6 +17,18 @@ export default function InnovationWeek2027({ onBackToLogin }) {
   const [activeSection, setActiveSection] = useState(SECTIONS.EVENTS);
   const [preselectedEventId, setPreselectedEventId] = useState('');
   const [isAtBottom, setIsAtBottom] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [savedPasses, setSavedPasses] = useState(() => getAllCachedInnoPasses());
+
+  useEffect(() => {
+    const syncPasses = () => setSavedPasses(getAllCachedInnoPasses());
+    window.addEventListener('iw2027_innopass_updated', syncPasses);
+    window.addEventListener('storage', syncPasses);
+    return () => {
+      window.removeEventListener('iw2027_innopass_updated', syncPasses);
+      window.removeEventListener('storage', syncPasses);
+    };
+  }, []);
 
   useEffect(() => {
     const checkScrollBottom = () => {
@@ -65,6 +79,18 @@ export default function InnovationWeek2027({ onBackToLogin }) {
           </div>
 
           <nav className="iw-nav-pills" aria-label="Innovation Week Navigation">
+            <button
+              type="button"
+              className="iw-nav-btn iw-nav-btn-ghost"
+              onClick={() => {
+                setSavedPasses(getAllCachedInnoPasses());
+                setShowProfile(true);
+              }}
+              aria-label="Open Profile and Passes"
+            >
+              <User size={15} />
+              <span>Profile{savedPasses.length > 0 ? ` (${savedPasses.length})` : ''}</span>
+            </button>
             {activeSection !== SECTIONS.EVENTS ? (
               <button
                 type="button"
@@ -90,7 +116,13 @@ export default function InnovationWeek2027({ onBackToLogin }) {
 
       <main className="iw-main-container">
         {activeSection === SECTIONS.EVENTS && (
-          <EventsListingView onCoordinatorLoginClick={handleOpenCoordinatorScanner} />
+          <EventsListingView
+            onCoordinatorLoginClick={handleOpenCoordinatorScanner}
+            onPassJoined={() => {
+              setSavedPasses(getAllCachedInnoPasses());
+              setShowProfile(true);
+            }}
+          />
         )}
         {activeSection === SECTIONS.SCANNER && (
           <CoordinatorScannerView preselectedEventId={preselectedEventId} />
@@ -111,6 +143,17 @@ export default function InnovationWeek2027({ onBackToLogin }) {
           <ShieldCheck size={14} />
           <span>Admin Login</span>
         </button>
+      )}
+      {showProfile && (
+        <AlphaUnitProfileModal
+          passes={savedPasses}
+          onClose={() => setShowProfile(false)}
+          onAddNew={() => {
+            setShowProfile(false);
+            setActiveSection(SECTIONS.EVENTS);
+            window.dispatchEvent(new CustomEvent('iw2027_open_alpha_onboarding'));
+          }}
+        />
       )}
     </div>
   );
