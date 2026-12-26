@@ -457,12 +457,12 @@ export default function IWAdminDashboard() {
   };
 
   const handleBulkSegregate = async () => {
-    if (selectedBulkEventIds.length === 0) return;
     setIsProcessingBulk(true);
     setBannerMsg(null);
     setBulkResult(null);
     try {
-      const res = await runBulkSegregation(selectedBulkEventIds);
+      const allIds = activeEventsForBulk.map((e) => e.id);
+      const res = await runBulkSegregation(allIds);
       setBulkResult(res);
       setBannerMsg({
         type: 'success',
@@ -820,45 +820,24 @@ export default function IWAdminDashboard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
-                  Bulk School-Wise Excel Segregation (Reused Engine)
+                  School-Wise Excel Segregation (All Events)
                 </h2>
                 <p style={{ margin: '3px 0 0', fontSize: 13, color: '#64748b' }}>
-                  Select individual, multiple, or all Innovation Week events to segregate across VIT school codes and download a consolidated ZIP archive.
+                  Segregates all Innovation Week events together school-wise &amp; branch-code-wise into one consolidated ZIP archive.
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="iw-btn-secondary"
-                  onClick={() =>
-                    setSelectedBulkEventIds(
-                      selectedBulkEventIds.length === activeEventsForBulk.length
-                        ? []
-                        : activeEventsForBulk.map((e) => e.id)
-                    )
-                  }
-                >
-                  {selectedBulkEventIds.length === activeEventsForBulk.length && activeEventsForBulk.length > 0
-                    ? <CheckSquare size={15} color="#190059" />
-                    : <Square size={15} />}
-                  <span>
-                    {selectedBulkEventIds.length === activeEventsForBulk.length && activeEventsForBulk.length > 0
-                      ? 'Deselect All'
-                      : `Select All (${activeEventsForBulk.length})`}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
                   className="iw-btn-primary"
-                  disabled={selectedBulkEventIds.length === 0 || isProcessingBulk}
+                  disabled={activeEventsForBulk.length === 0 || isProcessingBulk}
                   onClick={handleBulkSegregate}
                 >
                   <Zap size={15} />
                   <span>
                     {isProcessingBulk
-                      ? 'Processing Selected Events...'
-                      : `Process Selected Events (${selectedBulkEventIds.length})`}
+                      ? 'Segregating All Events...'
+                      : `Segregate All Events (${activeEventsForBulk.length})`}
                   </span>
                 </button>
               </div>
@@ -868,7 +847,6 @@ export default function IWAdminDashboard() {
               <table className="iw-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 42 }}>Select</th>
                     <th>Event Name</th>
                     <th>Primary Date</th>
                     <th>Valid Scans</th>
@@ -880,41 +858,31 @@ export default function IWAdminDashboard() {
                 <tbody>
                   {activeEventsForBulk.length === 0 ? (
                     <tr>
-                      <td colSpan="7" style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>
+                      <td colSpan="6" style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>
                         No events available yet.
                       </td>
                     </tr>
                   ) : (
-                    activeEventsForBulk.map((ev) => {
-                      const checked = selectedBulkEventIds.includes(ev.id);
-                      return (
-                        <tr key={ev.id}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleBulkEvent(ev.id)}
-                            />
-                          </td>
-                          <td style={{ fontWeight: 700 }}>{ev.name}</td>
-                          <td>{ev.primaryDate || 'TBD'}</td>
-                          <td style={{ fontWeight: 700, color: '#047857' }}>{ev.successfulScans || 0}</td>
-                          <td style={{ color: '#d97706' }}>{ev.duplicateScans || 0}</td>
-                          <td style={{ color: '#dc2626' }}>{ev.invalidScans || 0}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className="iw-btn-secondary"
-                              style={{ padding: '4px 10px', fontSize: 12 }}
-                              onClick={() => exportSingleEventExcel(ev.id, `IW2027_${ev.name}.xlsx`)}
-                            >
-                              <FileSpreadsheet size={13} />
-                              <span>Export .xlsx</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
+                    activeEventsForBulk.map((ev) => (
+                      <tr key={ev.id}>
+                        <td style={{ fontWeight: 700 }}>{ev.name}</td>
+                        <td>{ev.primaryDate || 'TBD'}</td>
+                        <td style={{ fontWeight: 700, color: '#047857' }}>{ev.successfulScans || 0}</td>
+                        <td style={{ color: '#d97706' }}>{ev.duplicateScans || 0}</td>
+                        <td style={{ color: '#dc2626' }}>{ev.invalidScans || 0}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="iw-btn-secondary"
+                            style={{ padding: '4px 10px', fontSize: 12 }}
+                            onClick={() => exportSingleEventExcel(ev.id, `IW2027_${ev.name}.xlsx`)}
+                          >
+                            <FileSpreadsheet size={13} />
+                            <span>Export .xlsx</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>
