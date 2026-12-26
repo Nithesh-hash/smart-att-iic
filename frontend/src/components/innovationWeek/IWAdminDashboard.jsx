@@ -762,9 +762,10 @@ export default function IWAdminDashboard() {
             : (eventStatsList[0]?.scanned || 0));
 
         const PALETTE = [
-          '#190059', '#7C3AED', '#F59E0B', '#06B6D4', '#6366F1',
-          '#10B981', '#EC4899', '#3B82F6', '#EF4444', '#14B8A6',
-          '#8B5CF6', '#F97316', '#0EA5E9', '#84CC16', '#64748B'
+          '#190059', '#7C3AED', '#F59E0B', '#06B6D4', '#6366F1', '#10B981',
+          '#EC4899', '#3B82F6', '#EF4444', '#14B8A6', '#8B5CF6', '#F97316',
+          '#0EA5E9', '#84CC16', '#D946EF', '#059669', '#E11D48', '#2563EB',
+          '#CA8A04', '#0891B2', '#4F46E5', '#65A30D', '#BE185D', '#475569'
         ];
 
         const renderEventDonutAndTable = ({ title, tableTitle, metricKey, badgeBg, badgeColor, barColor, emptyText }) => {
