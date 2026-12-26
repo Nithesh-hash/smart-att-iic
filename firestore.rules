@@ -72,6 +72,26 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Innovation Week 2027 (Dedicated Isolated Collections — Free Spark Plan)
+    match /iw2027_events/{eventId} {
+      allow read, write: if true;
+    }
+    match /iw2027_sessions/{sessionId} {
+      allow read, write: if true;
+    }
+    match /iw2027_coordinators/{coordId} {
+      allow read, write: if true;
+    }
+    match /iw2027_attendance/{recordId} {
+      allow read: if true;
+      allow create: if !exists(/databases/$(database)/documents/iw2027_attendance/$(recordId));
+      allow delete: if true;
+      allow update: if false;
+    }
+    match /iw2027_settings/{settingId} {
+      allow read, write: if true;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
