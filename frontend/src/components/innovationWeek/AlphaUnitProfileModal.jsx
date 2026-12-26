@@ -138,15 +138,6 @@ export default function AlphaUnitProfileModal({ passes = [], onClose, onAddNew }
           ) : (
             passes.map((p) => <SavedPassCard key={`${p.regNo}_${p.passId}`} pass={p} />)
           )}
-
-          {passes.length > 0 && onAddNew && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="iw-btn-secondary" onClick={onAddNew}>
-                <Plus size={14} />
-                <span>Add / Update Pass</span>
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </div>
