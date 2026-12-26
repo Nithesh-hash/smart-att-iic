@@ -857,22 +857,25 @@
 }
 
 .iw-ed-numeral {
-  font-family: 'Big Shoulders Display', 'Space Grotesk', sans-serif;
-  font-size: clamp(54px, 5.8vw, 82px);
-  font-weight: 800;
-  line-height: 0.86;
-  letter-spacing: -0.02em;
-  color: #f8fafc;
-  transition: color 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: var(--iw-font-display, 'Unbounded', 'Space Grotesk', sans-serif);
+  font-size: clamp(34px, 3.7vw, 52px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  color: transparent;
+  -webkit-text-stroke: 1.6px rgba(255, 255, 255, 0.92);
+  transition: color 0.24s ease, -webkit-text-stroke-color 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .iw-ed-day:hover .iw-ed-numeral {
   color: #ffffff;
+  -webkit-text-stroke-color: #ffffff;
   transform: translateX(2px);
 }
 
 .iw-ed-day.active .iw-ed-numeral {
   color: #ffffff;
+  -webkit-text-stroke-color: #ffffff;
   text-shadow: 0 0 18px rgba(255, 255, 255, 0.28);
 }
 
