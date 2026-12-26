@@ -1542,17 +1542,34 @@ export default function IWAdminDashboard() {
       {/* EVENT CREATE / EDIT MODAL */}
       {eventModalOpen && (
         <div className="iw-modal-backdrop" onClick={() => setEventModalOpen(false)}>
-          <div className="iw-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
-                {editingEventId ? 'Edit Innovation Week Event' : 'Create Innovation Week Event'}
-              </h3>
-              <button type="button" className="iw-btn-secondary" onClick={() => setEventModalOpen(false)} style={{ padding: 6 }}>
-                <X size={16} />
-              </button>
-            </div>
+          <div
+            className="iw-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderRadius: 20,
+              boxShadow: '0 24px 64px rgba(15, 23, 42, 0.22)',
+              width: '100%',
+              maxWidth: 680
+            }}
+          >
+            <div className="iw-modal-scroll" style={{ padding: '24px 26px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 16, marginBottom: 18, borderBottom: '1px solid #e2e8f0' }}>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
+                  {editingEventId ? 'Edit Innovation Week Event' : 'Create Innovation Week Event'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setEventModalOpen(false)}
+                  aria-label="Close modal"
+                  style={{ width: 34, height: 34, borderRadius: 999, border: '1px solid #e2e8f0', background: '#f8fafc', color: '#475569', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
 
-            <form onSubmit={handleSaveEvent} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <form onSubmit={handleSaveEvent} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Event Name *</label>
                 <input
@@ -1732,7 +1749,7 @@ export default function IWAdminDashboard() {
                 ))}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 14, borderTop: '1px solid #e2e8f0' }}>
                 <button type="button" className="iw-btn-secondary" onClick={() => setEventModalOpen(false)}>
                   Cancel
                 </button>
@@ -1741,6 +1758,7 @@ export default function IWAdminDashboard() {
                 </button>
               </div>
             </form>
+            </div>
           </div>
         </div>
       )}
@@ -1748,106 +1766,157 @@ export default function IWAdminDashboard() {
       {/* COORDINATOR ASSIGN / EDIT MODAL */}
       {coordModalOpen && (
         <div className="iw-modal-backdrop" onClick={() => setCoordModalOpen(false)}>
-          <div className="iw-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
-                {editingCoordId ? 'Update Coordinator Assignments' : 'Assign Innovation Week Coordinator'}
-              </h3>
-              <button type="button" className="iw-btn-secondary" onClick={() => setCoordModalOpen(false)} style={{ padding: 6 }}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCoordinator} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Full Name *</label>
-                <input
-                  type="text"
-                  className="iw-input"
-                  value={coordForm.name}
-                  onChange={(e) => setCoordForm((p) => ({ ...p, name: e.target.value }))}
-                  required
-                />
-              </div>
-
-              {!editingCoordId && (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Email (@vitstudent.ac.in) *</label>
-                      <input
-                        type="email"
-                        className="iw-input"
-                        placeholder="coordinator@vitstudent.ac.in"
-                        value={coordForm.email}
-                        onChange={(e) => setCoordForm((p) => ({ ...p, email: e.target.value }))}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Registration Number *</label>
-                      <input
-                        type="text"
-                        className="iw-input"
-                        placeholder="24MIS0319"
-                        value={coordForm.regNo}
-                        onChange={(e) => setCoordForm((p) => ({ ...p, regNo: e.target.value.toUpperCase() }))}
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                      Optional Custom Password (leave blank to use Registration Number as password)
-                    </label>
-                    <input
-                      type="password"
-                      className="iw-input"
-                      placeholder="Leave blank to use Registration Number (uppercase)"
-                      value={coordForm.password}
-                      onChange={(e) => setCoordForm((p) => ({ ...p, password: e.target.value }))}
-                    />
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Assigned Events</label>
-                <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {activeEventsForBulk.length === 0 ? (
-                    <span style={{ fontSize: 12.5, color: '#64748b' }}>Create an event first to assign coordinators.</span>
-                  ) : (
-                    activeEventsForBulk.map((ev) => (
-                      <label key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={coordForm.assignedEventIds.includes(ev.id)}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setCoordForm((p) => ({
-                              ...p,
-                              assignedEventIds: checked
-                                ? [...p.assignedEventIds, ev.id]
-                                : p.assignedEventIds.filter((id) => id !== ev.id)
-                            }));
-                          }}
-                        />
-                        <span>{ev.name} ({ev.primaryDate || 'TBD'})</span>
-                      </label>
-                    ))
-                  )}
+          <div
+            className="iw-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderRadius: 20,
+              boxShadow: '0 24px 64px rgba(15, 23, 42, 0.22)',
+              width: '100%',
+              maxWidth: 620
+            }}
+          >
+            <div className="iw-modal-scroll" style={{ padding: '24px 26px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingBottom: 16, marginBottom: 18, borderBottom: '1px solid #e2e8f0' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#190059' }}>
+                    {editingCoordId ? 'Update Coordinator Assignments' : 'Assign Innovation Week Coordinator'}
+                  </h3>
+                  <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                    Grant coordinator scanner access to one or more Innovation Week events.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setCoordModalOpen(false)}
+                  aria-label="Close modal"
+                  style={{ width: 34, height: 34, borderRadius: 999, border: '1px solid #e2e8f0', background: '#f8fafc', color: '#475569', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+                >
+                  <X size={16} />
+                </button>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 10 }}>
-                <button type="button" className="iw-btn-secondary" onClick={() => setCoordModalOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="iw-btn-primary" disabled={isSavingCoord}>
-                  <span>{isSavingCoord ? 'Saving...' : 'Save Coordinator'}</span>
-                </button>
-              </div>
-            </form>
+              <form onSubmit={handleSaveCoordinator} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#1e293b', marginBottom: 5 }}>Full Name *</label>
+                  <input
+                    type="text"
+                    className="iw-input"
+                    placeholder="e.g. Nithesh Kumar T"
+                    value={coordForm.name}
+                    onChange={(e) => setCoordForm((p) => ({ ...p, name: e.target.value }))}
+                    required
+                  />
+                </div>
+
+                {!editingCoordId && (
+                  <>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#1e293b', marginBottom: 5 }}>VIT Email (@vitstudent.ac.in) *</label>
+                        <input
+                          type="email"
+                          className="iw-input"
+                          placeholder="coordinator@vitstudent.ac.in"
+                          value={coordForm.email}
+                          onChange={(e) => setCoordForm((p) => ({ ...p, email: e.target.value }))}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#1e293b', marginBottom: 5 }}>Registration Number *</label>
+                        <input
+                          type="text"
+                          className="iw-input"
+                          placeholder="24MIS0319"
+                          value={coordForm.regNo}
+                          onChange={(e) => setCoordForm((p) => ({ ...p, regNo: e.target.value.toUpperCase() }))}
+                          required
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label style={{ fontSize: 12.5, fontWeight: 700, color: '#1e293b' }}>
+                      Assigned Events
+                    </label>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: '#eff6ff', color: '#1d4ed8' }}>
+                      {coordForm.assignedEventIds.length} selected
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      maxHeight: 230,
+                      overflowY: 'auto',
+                      border: '1px solid #e2e8f0',
+                      background: '#f8fafc',
+                      borderRadius: 12,
+                      padding: 10,
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+                      gap: 7
+                    }}
+                  >
+                    {activeEventsForBulk.length === 0 ? (
+                      <span style={{ fontSize: 12.5, color: '#64748b', padding: 6 }}>No events available to assign.</span>
+                    ) : (
+                      activeEventsForBulk.map((ev) => {
+                        const checked = coordForm.assignedEventIds.includes(ev.id);
+                        return (
+                          <label
+                            key={ev.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 9,
+                              fontSize: 12.5,
+                              fontWeight: checked ? 700 : 500,
+                              color: checked ? '#190059' : '#334155',
+                              cursor: 'pointer',
+                              padding: '8px 10px',
+                              borderRadius: 9,
+                              border: `1px solid ${checked ? '#7c3aed' : '#e2e8f0'}`,
+                              background: checked ? '#f5f3ff' : '#ffffff',
+                              transition: 'all 0.15s ease'
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              style={{ accentColor: '#190059', width: 15, height: 15, flexShrink: 0 }}
+                              onChange={(e) => {
+                                const isChecked = e.target.checked;
+                                setCoordForm((p) => ({
+                                  ...p,
+                                  assignedEventIds: isChecked
+                                    ? [...p.assignedEventIds, ev.id]
+                                    : p.assignedEventIds.filter((id) => id !== ev.id)
+                                }));
+                              }}
+                            />
+                            <span style={{ lineHeight: 1.25 }}>{ev.name}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 14, marginTop: 4, borderTop: '1px solid #e2e8f0' }}>
+                  <button type="button" className="iw-btn-secondary" onClick={() => setCoordModalOpen(false)} style={{ padding: '9px 18px' }}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="iw-btn-primary" disabled={isSavingCoord} style={{ padding: '9px 22px' }}>
+                    <span>{isSavingCoord ? 'Saving...' : 'Save Coordinator'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
