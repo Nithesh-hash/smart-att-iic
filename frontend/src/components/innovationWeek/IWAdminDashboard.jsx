@@ -656,17 +656,23 @@ export default function IWAdminDashboard() {
           VITBS: 0.03
         };
 
+        const DEMO_OTHER_REGISTERED = [
+          350, 300, 280, 250, 240, 220, 200, 180,
+          170, 160, 150, 140, 130, 120, 110, 100,
+          95, 90, 85, 80, 75, 70, 60
+        ];
+
         const eventStatsList = scopedEvents.map((ev) => {
           const perEv = overview.stats?.byEventDistinct?.[ev.id] || {};
           if (analyticsDemoMode) {
             const globalIdx = activeEvents.findIndex((ae) => ae.id === ev.id);
             const isInno = isInnoHack(ev.name);
             const demoRegistered = isInno
-              ? 320
-              : Math.max(24, 155 - ((globalIdx * 17) % 118));
+              ? 1500
+              : DEMO_OTHER_REGISTERED[(Math.max(0, globalIdx - 1)) % DEMO_OTHER_REGISTERED.length];
             const attendanceRate = isInno
-              ? 0.88
-              : 0.62 + ((globalIdx * 7) % 24) / 100;
+              ? 0.89
+              : 0.65 + ((globalIdx * 7) % 23) / 100;
             const demoScanned = Math.min(demoRegistered, Math.round(demoRegistered * attendanceRate));
             return {
               id: ev.id,
