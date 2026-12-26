@@ -79,7 +79,7 @@ export default function LoginModal({
         <div className="exact-login-card">
           <h2 className="login-card-title">Login</h2>
           <p className="login-card-subtitle">
-            Sign in to access your coordinator dashboard
+            Sign in as admin
           </p>
 
           {error && (
