@@ -1353,16 +1353,84 @@
     0 3px 10px rgba(15, 23, 42, 0.04),
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 -1px 0 rgba(25, 0, 89, 0.04);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.28s ease,
+    box-shadow 0.28s ease,
+    border-color 0.28s ease;
 }
 
 .iw-event-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
+  background: linear-gradient(
+    145deg,
+    rgba(13, 14, 28, 0.95) 0%,
+    rgba(25, 0, 89, 0.93) 60%,
+    rgba(12, 18, 38, 0.95) 100%
+  );
   box-shadow:
-    0 20px 46px rgba(25, 0, 89, 0.13),
-    0 6px 16px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
-  border-color: rgba(255, 255, 255, 1);
+    0 24px 52px rgba(15, 23, 42, 0.28),
+    0 8px 20px rgba(25, 0, 89, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.iw-event-card:hover .iw-event-thumb-wrap {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.iw-event-card:hover .iw-event-body h3 {
+  color: #ffffff !important;
+}
+
+.iw-event-card:hover .iw-event-body p {
+  color: #cbd5e1 !important;
+}
+
+.iw-event-card:hover .iw-meta-line {
+  color: #e2e8f0;
+}
+
+.iw-event-card:hover .iw-meta-line svg {
+  stroke: #a5b4fc;
+}
+
+.iw-event-card:hover .iw-cat-pill {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.26) !important;
+}
+
+.iw-event-card:hover .iw-status-badge {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.iw-event-card:hover .iw-event-footer {
+  border-top-color: rgba(255, 255, 255, 0.16);
+}
+
+.iw-event-card:hover .iw-event-action .iw-btn-primary {
+  background: #ffffff;
+  color: #190059;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.iw-event-card:hover .iw-event-action .iw-btn-primary:hover {
+  background: #eef2ff;
+  color: #190059;
+}
+
+.iw-event-body h3,
+.iw-event-body p,
+.iw-meta-line,
+.iw-cat-pill,
+.iw-status-badge,
+.iw-event-footer,
+.iw-event-action .iw-btn-primary {
+  transition: color 0.24s ease, background 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
 }
 
 .iw-event-thumb-wrap {
