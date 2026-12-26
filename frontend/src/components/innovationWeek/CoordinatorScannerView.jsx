@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import {
-  ShieldCheck,
-  KeyRound,
   LogOut,
   Calendar,
   MapPin,
@@ -364,18 +362,13 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         <KineticTypographyBand theme="light" />
         <div className="iw-coord-auth-card-wrap">
           <div className="iw-card iw-coord-auth-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 9, background: '#f5f3ff', color: '#190059', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <ShieldCheck size={22} />
-            </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
-                Coordinator Scanner Sign-In
-              </h2>
-              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#64748b' }}>
-                Restricted to authorized @vitstudent.ac.in event coordinators
-              </p>
-            </div>
+          <div style={{ marginBottom: 18 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
+              Coordinator Scanner Sign-In
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#64748b' }}>
+              Restricted to authorized @vitstudent.ac.in event coordinators
+            </p>
           </div>
 
           {authError && (
@@ -410,7 +403,6 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               />
             </div>
             <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth}>
-              <KeyRound size={15} />
               <span>{isSubmittingAuth ? 'Verifying...' : 'Sign In to Scanner'}</span>
             </button>
           </form>
