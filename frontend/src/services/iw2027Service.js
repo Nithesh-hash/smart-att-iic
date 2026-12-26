@@ -4,6 +4,11 @@
  * using HttpOnly session cookies, keeping Innovation Week isolated from regular portal records.
  */
 
+import {
+  OFFICIAL_IW2027_EVENTS,
+  OFFICIAL_IW2027_OPENING_CONFIG
+} from '../data/officialIW2027Events';
+
 const BASE = '/api/iw2027';
 
 async function iwFetch(path, options = {}) {
@@ -30,7 +35,14 @@ async function iwFetch(path, options = {}) {
   }
 
   const ct = res.headers.get('content-type') || '';
-  const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : {};
+  if (!ct.includes('application/json')) {
+    const err = new Error('Backend API is unavailable on this deployment.');
+    err.status = res.status;
+    err.code = 'API_UNAVAILABLE';
+    throw err;
+  }
+
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data?.error || data?.message || `Request failed (${res.status})`);
     err.status = res.status;
@@ -62,9 +74,39 @@ export function base64ToBlob(b64, mimeType = 'application/zip') {
   return new Blob([bytes], { type: mimeType });
 }
 
-// 1. Public Event Listing & Details
-export const fetchPublicEvents = () => iwFetch('/public/events');
-export const fetchPublicEventDetails = (eventId) => iwFetch(`/public/events/${encodeURIComponent(eventId)}`);
+// 1. Public Event Listing & Details (falls back to bundled 24 official events on static hosting)
+export async function fetchPublicEvents() {
+  try {
+    const data = await iwFetch('/public/events');
+    if (Array.isArray(data?.events) && data.events.length > 0) {
+      return data;
+    }
+  } catch {
+    // Static hosting (e.g. Firebase Hosting without mounted /api rewrite)
+  }
+  return {
+    events: OFFICIAL_IW2027_EVENTS,
+    dates: [],
+    openingConfig: OFFICIAL_IW2027_OPENING_CONFIG,
+    source: 'bundled'
+  };
+}
+
+export async function fetchPublicEventDetails(eventId) {
+  try {
+    const data = await iwFetch(`/public/events/${encodeURIComponent(eventId)}`);
+    if (data?.event) return data;
+  } catch {
+    // Fallback to bundled catalog
+  }
+  const found = OFFICIAL_IW2027_EVENTS.find((e) => e.id === eventId) || null;
+  if (!found) {
+    const err = new Error('Event not found.');
+    err.status = 404;
+    throw err;
+  }
+  return { event: found };
+}
 
 // 2. Coordinator Auth & Event-Scoped Scanning
 export const activateCoordinatorAccount = (payload) =>
