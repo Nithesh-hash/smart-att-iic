@@ -14,7 +14,6 @@ import {
   Search,
   Trash2,
   X,
-  ExternalLink,
   Lock,
   Upload,
   Eye
@@ -670,19 +669,6 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                     Software Innovations Domain · Institution&apos;s Innovation Council (IIC), VIT Vellore
                   </div>
                 </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <a
-                  href="https://www.linkedin.com/in/nithesh-kumar-t-b4028130a/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="iw-btn-primary"
-                  style={{ textDecoration: 'none' }}
-                >
-                  <ExternalLink size={15} />
-                  <span>View LinkedIn Profile</span>
-                </a>
               </div>
             </div>
           ) : (
