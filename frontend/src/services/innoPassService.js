@@ -152,23 +152,12 @@ export async function generateAndSaveInnoPass(formData) {
     email: cleaned.email,
     domain: cleaned.domain,
     assignedEvent: cleaned.assignedEvent,
+    joinedAlphaUnit: Boolean(existing?.joinedAlphaUnit),
     createdAt: existing?.createdAt || now,
     updatedAt: now
   };
 
-  // Always cache locally for offline venue access
-  localMap[cleaned.regNo] = passRecord;
-  writeLocalPasses(localMap);
-
-  // Best-effort persist to Firestore keyed by regNo
-  if (db) {
-    try {
-      await setDoc(doc(db, COLLECTION_NAME, cleaned.regNo), passRecord, { merge: true });
-    } catch {
-      // Offline / rule fallback — local copy already saved
-    }
-  }
-
+  // Do NOT save to Profile or Firestore until the user explicitly clicks "Join Alpha Unit".
   return passRecord;
 }
 
@@ -181,9 +170,11 @@ export function getCachedInnoPassByRegNo(regNo) {
 
 export function getAllCachedInnoPasses() {
   const map = readLocalPasses();
-  return Object.values(map).sort((a, b) =>
-    String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
-  );
+  return Object.values(map)
+    .filter((p) => p?.joinedAlphaUnit === true)
+    .sort((a, b) =>
+      String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+    );
 }
 
 export async function fetchInnoPassForUser({ email, regNo } = {}) {
@@ -191,26 +182,28 @@ export async function fetchInnoPassForUser({ email, regNo } = {}) {
   const cleanReg = normalizeRegNo(regNo);
   if (!cleanEmail && !cleanReg) return null;
 
-  // Check local cache first
+  // Check local cache first (joined members only)
   const localMap = readLocalPasses();
   let match = null;
-  if (cleanReg && localMap[cleanReg]) {
+  if (cleanReg && localMap[cleanReg]?.joinedAlphaUnit === true) {
     const candidate = localMap[cleanReg];
     if (!cleanEmail || normalizeEmail(candidate.email) === cleanEmail || normalizeRegNo(candidate.regNo) === cleanReg) {
       match = candidate;
     }
   }
   if (!match && cleanEmail) {
-    match = Object.values(localMap).find((p) => normalizeEmail(p?.email) === cleanEmail) || null;
+    match = Object.values(localMap).find(
+      (p) => p?.joinedAlphaUnit === true && normalizeEmail(p?.email) === cleanEmail
+    ) || null;
   }
 
-  // Best-effort Firestore lookup scoped strictly to this user's regNo / email
+  // Best-effort Firestore lookup scoped strictly to this user's regNo / email (joined only)
   try {
     const db = getDb();
     if (db) {
       if (cleanReg) {
         const snap = await getDoc(doc(db, COLLECTION_NAME, cleanReg));
-        if (snap.exists()) {
+        if (snap.exists() && snap.data()?.joinedAlphaUnit === true) {
           match = snap.data();
         }
       }
@@ -218,7 +211,7 @@ export async function fetchInnoPassForUser({ email, regNo } = {}) {
         const allSnap = await getDocs(collection(db, COLLECTION_NAME));
         const found = allSnap.docs
           .map((d) => d.data())
-          .find((p) => normalizeEmail(p?.email) === cleanEmail);
+          .find((p) => p?.joinedAlphaUnit === true && normalizeEmail(p?.email) === cleanEmail);
         if (found) match = found;
       }
     }
@@ -233,7 +226,7 @@ export async function fetchAllInnoPassesForAdmin() {
   const merged = new Map();
   const localMap = readLocalPasses();
   Object.values(localMap).forEach((p) => {
-    if (p?.regNo) merged.set(normalizeRegNo(p.regNo), p);
+    if (p?.regNo && p?.joinedAlphaUnit === true) merged.set(normalizeRegNo(p.regNo), p);
   });
 
   try {
@@ -242,6 +235,7 @@ export async function fetchAllInnoPassesForAdmin() {
       const snap = await getDocs(collection(db, COLLECTION_NAME));
       snap.docs.forEach((d) => {
         const data = d.data();
+        if (data?.joinedAlphaUnit !== true) return;
         const key = normalizeRegNo(data?.regNo || d.id);
         if (key) merged.set(key, data);
       });
