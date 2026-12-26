@@ -14,7 +14,6 @@ import {
   Search,
   Trash2,
   X,
-  Mail,
   ExternalLink
 } from 'lucide-react';
 import MobileIDScanner from '../scanner/MobileIDScanner';
@@ -410,34 +409,17 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                     Role &amp; Organization
                   </div>
                   <div style={{ fontSize: 13.5, fontWeight: 600, color: '#334155', marginTop: 2 }}>
-                    Admin · Institution&apos;s Innovation Council (IIC), VIT Vellore
-                  </div>
-                </div>
-
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
-                    VIT Mail ID
-                  </div>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: '#190059', marginTop: 2, wordBreak: 'break-word' }}>
-                    nitheshkumar.t2024@vitstudent.ac.in
+                    Software Innovations Domain · Institution&apos;s Innovation Council (IIC), VIT Vellore
                   </div>
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <a
-                  href="mailto:nitheshkumar.t2024@vitstudent.ac.in?subject=Coordinator%20Access%20Request%20%E2%80%94%20Innovation%20Week%202027"
-                  className="iw-btn-primary"
-                  style={{ textDecoration: 'none' }}
-                >
-                  <Mail size={15} />
-                  <span>Send Email Request</span>
-                </a>
-                <a
                   href="https://www.linkedin.com/in/nithesh-kumar-t-b4028130a/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="iw-btn-secondary"
+                  className="iw-btn-primary"
                   style={{ textDecoration: 'none' }}
                 >
                   <ExternalLink size={15} />
