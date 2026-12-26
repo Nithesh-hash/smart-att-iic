@@ -1808,6 +1808,52 @@
   cursor: pointer;
 }
 
+/* Two-column non-scrolling Event Details modal */
+.iw-event-details-modal {
+  max-width: 940px;
+  overflow: hidden;
+}
+
+.iw-modal-split-body {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+  min-height: 460px;
+  max-height: 86vh;
+}
+
+.iw-modal-poster-pane {
+  position: relative;
+  overflow: hidden;
+  background: #07142c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: min(82vh, 560px);
+}
+
+.iw-modal-details-pane {
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 780px) {
+  .iw-modal-split-body {
+    grid-template-columns: 1fr;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .iw-modal-poster-pane {
+    height: 360px;
+  }
+  .iw-modal-details-pane {
+    padding: 18px 16px;
+    overflow: visible;
+  }
+}
+
 .iw-table-wrap {
   overflow-x: auto;
   border: 1px solid #e2e8f0;
