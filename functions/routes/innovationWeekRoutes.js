@@ -530,7 +530,7 @@ router.get('/coordinator/events/:eventId/access', requireCoordinatorAuth, async 
         totalDuplicates: sessionLogs.filter((l) => l.scanType === 'DUPLICATE').length,
         totalInvalid: sessionLogs.filter((l) => l.scanType === 'INVALID_ID').length
       },
-      recentRecords: sessionAtt.slice(0, 50)
+      recentRecords: sessionAtt
     });
   } catch (err) {
     console.error('GET /coordinator/events/:eventId/access error:', err);
@@ -565,6 +565,7 @@ router.post('/coordinator/events/:eventId/scan', requireCoordinatorAuth, async (
       eventData: authResult.event,
       session: authResult.session,
       rawRegNo: req.body?.regNo || req.body?.reg_no,
+      studentName: req.body?.studentName || '',
       source: req.body?.source || req.body?.method || 'Mobile Barcode Scanner',
       isManualEntry: Boolean(req.body?.isManualEntry)
     });
@@ -605,6 +606,29 @@ router.post('/coordinator/events/:eventId/log-invalid', requireCoordinatorAuth, 
   } catch (err) {
     console.error('POST /coordinator/events/:eventId/log-invalid error:', err);
     return res.status(500).json({ error: 'Failed to log invalid scan.' });
+  }
+});
+
+router.delete('/coordinator/events/:eventId/attendance/:recordId', requireCoordinatorAuth, async (req, res) => {
+  try {
+    if (req.coordinator?.isGlobalAdmin !== true) {
+      return res.status(403).json({ error: 'Only administrators can delete attendance records.' });
+    }
+    const { eventId, recordId } = req.params;
+    const db = getDb();
+    const ref = db.collection(iw.COLLECTIONS.ATTENDANCE).doc(recordId);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Attendance record not found.' });
+    }
+    if (snap.data()?.eventId !== eventId) {
+      return res.status(400).json({ error: 'Attendance record does not belong to this event.' });
+    }
+    await ref.delete();
+    return res.json({ success: true, deletedId: recordId });
+  } catch (err) {
+    console.error('DELETE /coordinator/events/:eventId/attendance/:recordId error:', err);
+    return res.status(500).json({ error: 'Failed to delete attendance record.' });
   }
 });
 

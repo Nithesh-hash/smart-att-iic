@@ -295,7 +295,7 @@ function generateActivationCode() {
 /**
  * Records a single scan (valid, duplicate, or invalid) atomically against an authorized session.
  */
-async function recordInnovationWeekScan(db, { coordinator, eventData, session, rawRegNo, source = 'Mobile Barcode Scanner', isManualEntry = false }) {
+async function recordInnovationWeekScan(db, { coordinator, eventData, session, rawRegNo, studentName = '', source = 'Mobile Barcode Scanner', isManualEntry = false }) {
   const cleanRegNo = extractRegNoFromText(rawRegNo) || normalizeRegNo(rawRegNo);
   const now = new Date();
   const nowIso = now.toISOString();
@@ -362,6 +362,7 @@ async function recordInnovationWeekScan(db, { coordinator, eventData, session, r
     endTime: session.endTime || '',
     venue: session.venue || eventData.venue || 'VIT Campus',
     regNo: cleanRegNo,
+    studentName: String(studentName || '').trim(),
     school,
     department: branchCode,
     batch,

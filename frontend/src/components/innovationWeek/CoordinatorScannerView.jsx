@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import * as XLSX from 'xlsx';
 import {
   ShieldCheck,
   KeyRound,
@@ -9,17 +10,43 @@ import {
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
-  ArrowLeft
+  ArrowLeft,
+  Users,
+  Download,
+  Search,
+  Trash2,
+  X
 } from 'lucide-react';
 import MobileIDScanner from '../scanner/MobileIDScanner';
+import RosterManagerModal from '../scanner/RosterManagerModal';
+import AttendanceBreakdownModal from '../scanner/AttendanceBreakdownModal';
+import {
+  getEventRoster,
+  subscribeToEventRoster,
+  computeEventAttendanceBreakdown
+} from '../../services/eventAttendanceService';
 import {
   fetchCoordinatorProfile,
   loginCoordinator,
   logoutCoordinator,
   verifyCoordinatorEventAccess,
   submitCoordinatorScan,
-  logInvalidCoordinatorScan
+  logInvalidCoordinatorScan,
+  deleteCoordinatorAttendanceRecord
 } from '../../services/iw2027Service';
+
+function formatDisplayDate(item) {
+  if (item?.attendanceDate) return item.attendanceDate;
+  if (item?.timestamp) {
+    const d = new Date(item.timestamp);
+    if (!isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      return `${dd}-${mm}-${d.getFullYear()}`;
+    }
+  }
+  return '—';
+}
 
 export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [coordinator, setCoordinator] = useState(null);
@@ -36,9 +63,18 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [selectedSessionId, setSelectedSessionId] = useState('');
   const [accessState, setAccessState] = useState({ checked: false, allowed: false, error: '', session: null, adminOverride: false });
-  const [stats, setStats] = useState({ totalSuccessful: 0, totalDuplicates: 0, totalInvalid: 0 });
   const [recentRecords, setRecentRecords] = useState([]);
   const [lastScanned, setLastScanned] = useState(null);
+
+  // Registered student Excel roster & modals
+  const [eventRoster, setEventRoster] = useState(null);
+  const [showRosterModal, setShowRosterModal] = useState(false);
+  const [breakdownTab, setBreakdownTab] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+  const [deleteCandidate, setDeleteCandidate] = useState(null);
+
+  const isAdmin = Boolean(coordinator?.isGlobalAdmin);
 
   const loadCoordinatorSession = useCallback(async (targetEventId = '') => {
     setIsInitializing(true);
@@ -83,7 +119,6 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         session: res.session,
         adminOverride: Boolean(res.adminOverride)
       });
-      setStats(res.stats || { totalSuccessful: 0, totalDuplicates: 0, totalInvalid: 0 });
       setRecentRecords(Array.isArray(res.recentRecords) ? res.recentRecords : []);
     } catch (err) {
       setAccessState({
@@ -101,6 +136,74 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       checkEventAccess(selectedEvent.id, selectedSessionId);
     }
   }, [coordinator, selectedEvent?.id, selectedSessionId, checkEventAccess]);
+
+  // Load & subscribe to uploaded Excel registered students list for this event
+  useEffect(() => {
+    if (!selectedEvent?.id) {
+      setEventRoster(null);
+      return;
+    }
+    let active = true;
+    getEventRoster(selectedEvent.id)
+      .then((r) => {
+        if (active) setEventRoster(r || null);
+      })
+      .catch(() => {});
+
+    const unsub = subscribeToEventRoster(selectedEvent.id, (r) => {
+      if (active) setEventRoster(r || null);
+    });
+    return () => {
+      active = false;
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [selectedEvent?.id]);
+
+  // Fast lookup map for uploaded student names
+  const rosterNameMap = useMemo(() => {
+    const map = new Map();
+    if (!eventRoster) return map;
+    const list = Array.isArray(eventRoster.students)
+      ? eventRoster.students
+      : eventRoster.studentsMap
+        ? Object.values(eventRoster.studentsMap)
+        : [];
+    list.forEach((s) => {
+      const rn = String(s?.regNo || '').trim().toUpperCase();
+      if (rn) map.set(rn, s);
+    });
+    return map;
+  }, [eventRoster]);
+
+  const resolveStudentName = useCallback((rec) => {
+    if (rec?.studentName) return rec.studentName;
+    const rn = String(rec?.regNo || '').trim().toUpperCase();
+    return rosterNameMap.get(rn)?.name || '';
+  }, [rosterNameMap]);
+
+  const breakdown = useMemo(
+    () => computeEventAttendanceBreakdown(eventRoster, recentRecords),
+    [eventRoster, recentRecords]
+  );
+
+  const totalScanned = recentRecords.length;
+  const latestRecord = recentRecords[0] || null;
+  const hasRegisteredRoster = rosterNameMap.size > 0;
+  const isOnspotMode = Boolean(eventRoster?.onspotMode);
+
+  const filteredRecords = useMemo(() => {
+    if (!searchQuery.trim()) return recentRecords;
+    const q = searchQuery.toLowerCase().trim();
+    return recentRecords.filter((r) => {
+      const nm = resolveStudentName(r).toLowerCase();
+      return (
+        r.regNo?.toLowerCase().includes(q) ||
+        nm.includes(q) ||
+        r.attendanceDate?.toLowerCase().includes(q) ||
+        r.attendanceTime?.toLowerCase().includes(q)
+      );
+    });
+  }, [recentRecords, searchQuery, resolveStudentName]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -127,39 +230,122 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     setAccessState({ checked: false, allowed: false, error: '', session: null, adminOverride: false });
   };
 
-  // Reused MobileIDScanner handler -> submits strictly via coordinator session & active event/session
+  // Reused MobileIDScanner handler -> duplicate-safe & roster-aware
   const handleStudentScanned = useCallback(async (scannedRegNo, method = 'Mobile Barcode Scanner', options = {}) => {
     if (!selectedEvent) return { success: false, message: 'No event selected.' };
+    const cleanReg = String(scannedRegNo || '').trim().toUpperCase();
     const isManual = Boolean(options?.bypassRosterCheck) || method.toLowerCase().includes('manual');
+    const rosterStudent = rosterNameMap.get(cleanReg) || null;
+
+    // When Onspot is OFF and an Excel roster is uploaded, verify against it
+    if (hasRegisteredRoster && !isOnspotMode && !isManual && !rosterStudent) {
+      return {
+        success: false,
+        notRegistered: true,
+        message: `${cleanReg} is not registered in this event's student list.`
+      };
+    }
+
     const result = await submitCoordinatorScan(selectedEvent.id, {
       sessionId: selectedSessionId || accessState.session?.id || '',
-      regNo: scannedRegNo,
+      regNo: cleanReg,
+      studentName: rosterStudent?.name || '',
       source: method,
       isManualEntry: isManual
     });
 
     if (result.success && result.record) {
-      setLastScanned(result.record);
-      setStats((prev) => ({ ...prev, totalSuccessful: prev.totalSuccessful + 1 }));
-      setRecentRecords((prev) => [result.record, ...prev.filter((r) => r.id !== result.record.id)].slice(0, 50));
-    } else if (result.isDuplicate) {
-      setStats((prev) => ({ ...prev, totalDuplicates: prev.totalDuplicates + 1 }));
-    } else if (result.unauthorized) {
+      const enriched = {
+        ...result.record,
+        studentName: result.record.studentName || rosterStudent?.name || ''
+      };
+      setLastScanned(enriched);
+      setRecentRecords((prev) => [enriched, ...prev.filter((r) => r.id !== enriched.id)]);
+      return { ...result, record: enriched };
+    }
+
+    if (result.unauthorized) {
       checkEventAccess(selectedEvent.id, selectedSessionId);
     }
 
     return result;
-  }, [selectedEvent, selectedSessionId, accessState.session?.id, checkEventAccess]);
+  }, [selectedEvent, selectedSessionId, accessState.session?.id, rosterNameMap, hasRegisteredRoster, isOnspotMode, checkEventAccess]);
 
   const handleInvalidScan = useCallback(async (rawText, source) => {
     if (!selectedEvent || !accessState.allowed) return;
-    setStats((prev) => ({ ...prev, totalInvalid: prev.totalInvalid + 1 }));
     await logInvalidCoordinatorScan(selectedEvent.id, {
       sessionId: selectedSessionId || accessState.session?.id || '',
       rawInput: rawText,
       source
     });
   }, [selectedEvent, accessState.allowed, accessState.session?.id, selectedSessionId]);
+
+  const handleDeleteConfirm = async () => {
+    if (!isAdmin || !deleteCandidate || !selectedEvent?.id) return;
+    try {
+      await deleteCoordinatorAttendanceRecord(selectedEvent.id, deleteCandidate.id);
+      setRecentRecords((prev) => prev.filter((r) => r.id !== deleteCandidate.id));
+      if (lastScanned?.id === deleteCandidate.id) setLastScanned(null);
+      setDeleteCandidate(null);
+    } catch (err) {
+      alert(err?.message || 'Failed to delete attendance record.');
+    }
+  };
+
+  // Export clean Excel: Row 1 Event Name, Row 2 Date | Time | Venue, then Reg. No | Name | Date | Time
+  const handleExportExcel = () => {
+    if (!selectedEvent || recentRecords.length === 0) {
+      alert('No attendance records scanned yet for this event.');
+      return;
+    }
+    setIsExporting(true);
+    try {
+      const sess = accessState.session || selectedEvent.sessions?.[0] || {};
+      const timeLabel = sess.startTime && sess.startTime !== 'Dates TBA'
+        ? (sess.endTime ? `${sess.startTime} – ${sess.endTime}` : sess.startTime)
+        : 'Time TBA';
+      const metaLine = `Date: ${sess.date || 'TBD'}  |  Time: ${timeLabel}  |  Venue: ${sess.venue || 'VIT Vellore'}`;
+
+      const rows = [
+        [selectedEvent.name],
+        [metaLine],
+        [],
+        ['Reg. No', 'Name', 'Date', 'Time']
+      ];
+
+      recentRecords.forEach((rec) => {
+        rows.push([
+          rec.regNo || '',
+          resolveStudentName(rec),
+          formatDisplayDate(rec),
+          rec.attendanceTime || ''
+        ]);
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } }
+      ];
+      ws['!cols'] = [
+        { wch: 16 },
+        { wch: 30 },
+        { wch: 14 },
+        { wch: 14 }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+      const safeName = String(selectedEvent.name || 'Event')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .slice(0, 48);
+      XLSX.writeFile(wb, `${safeName}_Attendance.xlsx`);
+    } catch (err) {
+      alert('Failed to generate Excel: ' + (err?.message || 'Unknown error'));
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (isInitializing) {
     return (
@@ -251,7 +437,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         <div className="iw-card" style={{ marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#190059' }}>
-              {coordinator.isGlobalAdmin ? 'All Innovation Week Events (Admin Access)' : 'Assigned Innovation Week Events'}
+              {isAdmin ? 'All Innovation Week Events (Admin Access)' : 'Assigned Innovation Week Events'}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
               Signed in as <strong>{coordinator.name}</strong> ({coordinator.email} · {coordinator.regNo})
@@ -291,8 +477,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                       </span>
                     </div>
                     <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800 }}>{ev.name}</h3>
-                    <div className="iw-meta-line"><Calendar size={14} color="#190059" /><span>{firstSess.date || 'TBD'}</span></div>
-                    <div className="iw-meta-line" style={{ marginTop: 4 }}><Clock size={14} color="#190059" /><span>{firstSess.startTime} – {firstSess.endTime}</span></div>
+                    <div className="iw-meta-line"><Calendar size={14} color="#190059" /><span>{firstSess.date || 'Dates TBA'}</span></div>
+                    <div className="iw-meta-line" style={{ marginTop: 4 }}><Clock size={14} color="#190059" /><span>{firstSess.startTime || 'Time TBA'}{firstSess.endTime ? ` – ${firstSess.endTime}` : ''}</span></div>
                     <div className="iw-meta-line" style={{ marginTop: 4 }}><MapPin size={14} color="#190059" /><span>{firstSess.venue || 'VIT Campus'}</span></div>
                   </div>
                   <button
@@ -316,10 +502,13 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
 
   // Active Event Coordinator Scanning Dashboard
   const activeSession = accessState.session || selectedEvent.sessions?.find((s) => s.id === selectedSessionId) || selectedEvent.sessions?.[0] || {};
+  const sessionTimeText = activeSession.startTime && activeSession.startTime !== 'Dates TBA'
+    ? (activeSession.endTime ? `${activeSession.startTime} – ${activeSession.endTime}` : activeSession.startTime)
+    : 'Time TBA';
 
   return (
     <div>
-      {/* Header Bar */}
+      {/* Header Bar with Student List & Sign Out */}
       <div className="iw-card" style={{ marginBottom: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
           <div>
@@ -330,23 +519,30 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               onClick={() => {
                 setSelectedEvent(null);
                 setLastScanned(null);
+                setSearchQuery('');
               }}
             >
               <ArrowLeft size={14} />
-              <span>Assigned Events ({assignedEvents.length})</span>
+              <span>{isAdmin ? `All Events (${assignedEvents.length})` : `Assigned Events (${assignedEvents.length})`}</span>
             </button>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#190059' }}>{selectedEvent.name}</h2>
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
               <span className="iw-meta-line"><Calendar size={14} color="#190059" />{activeSession.date || 'TBD'}</span>
-              <span className="iw-meta-line"><Clock size={14} color="#190059" />{activeSession.label || 'Session'} ({activeSession.startTime} – {activeSession.endTime})</span>
+              <span className="iw-meta-line"><Clock size={14} color="#190059" />{sessionTimeText}</span>
               <span className="iw-meta-line"><MapPin size={14} color="#190059" />{activeSession.venue || 'VIT Campus'}</span>
             </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
-            <span className="iw-status-badge iw-status-upcoming">
-              Coordinator: {coordinator.name} ({coordinator.regNo})
-            </span>
+            <button
+              type="button"
+              className="iw-btn-secondary"
+              onClick={() => setShowRosterModal(true)}
+              style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700, borderColor: '#190059', color: '#190059' }}
+            >
+              <Users size={15} />
+              <span>Student list</span>
+            </button>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {(selectedEvent.sessions?.length || 0) > 1 && (
                 <select
@@ -376,30 +572,85 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="iw-kpi-grid">
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Total Successful Scans</div>
-          <div className="iw-kpi-value" style={{ color: '#047857' }}>{stats.totalSuccessful}</div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Duplicate Attempts Blocked</div>
-          <div className="iw-kpi-value" style={{ color: '#d97706' }}>{stats.totalDuplicates}</div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Invalid ID Scans</div>
-          <div className="iw-kpi-value" style={{ color: '#dc2626' }}>{stats.totalInvalid}</div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Scanning Status</div>
-          <div style={{ marginTop: 8, fontSize: 14, fontWeight: 700, color: accessState.allowed ? '#047857' : '#dc2626' }}>
-            {!accessState.checked
-              ? 'Verifying...'
-              : accessState.allowed
-                ? (accessState.adminOverride ? 'Active (Admin Override)' : 'Active Session Window')
-                : 'Blocked / Outside Window'}
+      {/* Primary KPI Row: Total IDs Scanned, Scan Date, Latest Scan Time, Download Excel */}
+      <div className="attendance-kpi-grid scanner-kpi-4col" style={{ marginBottom: 12 }}>
+        <div className="att-kpi-card kpi-total">
+          <div className="kpi-icon-box bg-purple-tint">
+            <Users size={22} className="kpi-icon-purple" />
+          </div>
+          <div className="kpi-data-box">
+            <span className="kpi-label-text">Total Scanned</span>
+            <h3 className="kpi-value-number">{totalScanned}</h3>
           </div>
         </div>
+
+        <div className="att-kpi-card kpi-schools">
+          <div className="kpi-icon-box bg-blue-tint">
+            <Calendar size={22} className="kpi-icon-blue" />
+          </div>
+          <div className="kpi-data-box">
+            <span className="kpi-label-text">Scan Date</span>
+            <h3 className="kpi-value-sub">{latestRecord ? formatDisplayDate(latestRecord) : '—'}</h3>
+          </div>
+        </div>
+
+        <div className="att-kpi-card kpi-latest">
+          <div className="kpi-icon-box bg-blue-tint">
+            <Clock size={22} className="kpi-icon-blue" />
+          </div>
+          <div className="kpi-data-box">
+            <span className="kpi-label-text">Latest Scan Time</span>
+            <h3 className="kpi-value-sub">{latestRecord ? latestRecord.attendanceTime : 'Awaiting Scan'}</h3>
+          </div>
+        </div>
+
+        <div className="att-kpi-card kpi-actions">
+          <button
+            type="button"
+            className="btn-kpi-download-excel"
+            onClick={handleExportExcel}
+            disabled={isExporting || totalScanned === 0}
+          >
+            <Download size={16} />
+            <span>{isExporting ? 'Generating...' : 'Download Excel'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Registration vs On-spot Attended Breakdown Strip */}
+      <div className="live-breakdown-strip" style={{ marginBottom: 18 }}>
+        <button
+          type="button"
+          className="live-breakdown-pill"
+          onClick={() => setBreakdownTab('registeredList')}
+        >
+          <span className="lb-label">Registered</span>
+          <span className="lb-val">{breakdown.counts.totalRegistered}</span>
+        </button>
+        <button
+          type="button"
+          className="live-breakdown-pill pill-green"
+          onClick={() => setBreakdownTab('registeredAttended')}
+        >
+          <span className="lb-label">Registered Attended</span>
+          <span className="lb-val">{breakdown.counts.registeredAttended}</span>
+        </button>
+        <button
+          type="button"
+          className="live-breakdown-pill pill-blue"
+          onClick={() => setBreakdownTab('onspotAttended')}
+        >
+          <span className="lb-label">Onspot Attended</span>
+          <span className="lb-val">{breakdown.counts.onspotAttended}</span>
+        </button>
+        <button
+          type="button"
+          className="live-breakdown-pill pill-amber"
+          onClick={() => setBreakdownTab('registeredAbsent')}
+        >
+          <span className="lb-label">Registered - Didn&apos;t Attend</span>
+          <span className="lb-val">{breakdown.counts.registeredAbsent}</span>
+        </button>
       </div>
 
       {/* Gate Blocked Banner OR Camera Scanner Workspace */}
@@ -423,7 +674,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         </div>
       ) : (
         <div className="iw-scanner-grid">
-          {/* Reused Existing Smart Attendance Segregator Scanner Component */}
+          {/* Left: Existing Smart Attendance Segregator Scanner Component */}
           <div>
             <MobileIDScanner
               selectedEvent={{
@@ -436,7 +687,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             />
           </div>
 
-          {/* Right Column: Last Scanned Participant & Live Session Feed */}
+          {/* Right: Last Scanned Participant & Scanned Attendance Log */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="iw-card">
               <div className="iw-kpi-label" style={{ marginBottom: 8 }}>Last Scanned Participant</div>
@@ -449,8 +700,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                       Recorded
                     </span>
                   </div>
-                  <div style={{ fontSize: 12.5, color: '#047857' }}>
-                    {lastScanned.school} · {lastScanned.department} · {lastScanned.attendanceTime}
+                  <div style={{ fontSize: 13, color: '#047857', fontWeight: 600 }}>
+                    {resolveStudentName(lastScanned) || 'On-spot Participant'} · {formatDisplayDate(lastScanned)} · {lastScanned.attendanceTime}
                   </div>
                 </div>
               ) : (
@@ -461,51 +712,178 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
 
             <div className="iw-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#190059' }}>
-                  Recent Session Scans ({recentRecords.length})
-                </h3>
-                <button
-                  type="button"
-                  className="iw-btn-secondary"
-                  style={{ padding: '4px 10px', fontSize: 12 }}
-                  onClick={() => checkEventAccess(selectedEvent.id, selectedSessionId)}
-                >
-                  <RefreshCw size={12} />
-                  <span>Sync</span>
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#190059' }}>
+                    Scanned Attendance Log
+                  </h3>
+                  <span className="live-table-count-badge">
+                    {filteredRecords.length} of {totalScanned} record{totalScanned === 1 ? '' : 's'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div className="search-input-pill-box">
+                    <Search size={14} className="search-icon-gray" />
+                    <input
+                      type="text"
+                      className="search-input-clean"
+                      placeholder="Search Reg. No, Name, Date, or Time..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        className="btn-clear-search"
+                        onClick={() => setSearchQuery('')}
+                        aria-label="Clear search"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-refresh-table"
+                    onClick={() => checkEventAccess(selectedEvent.id, selectedSessionId)}
+                    title="Sync latest scans"
+                  >
+                    <RefreshCw size={14} />
+                  </button>
+                </div>
               </div>
 
               <div className="iw-table-wrap" style={{ maxHeight: 380, overflowY: 'auto' }}>
                 <table className="iw-table">
                   <thead>
                     <tr>
-                      <th>Reg No</th>
-                      <th>School</th>
+                      <th style={{ width: 42 }}>#</th>
+                      <th>Reg. No</th>
+                      <th>Name</th>
+                      <th>Date</th>
                       <th>Time</th>
-                      <th>Source</th>
+                      {isAdmin && <th style={{ width: 64, textAlign: 'center' }}>Action</th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {recentRecords.length === 0 ? (
+                    {filteredRecords.length === 0 ? (
                       <tr>
-                        <td colSpan="4" style={{ textAlign: 'center', color: '#64748b', padding: 24 }}>
+                        <td colSpan={isAdmin ? 6 : 5} style={{ textAlign: 'center', color: '#64748b', padding: 24 }}>
                           No attendance scans recorded yet for this session.
                         </td>
                       </tr>
                     ) : (
-                      recentRecords.map((rec) => (
-                        <tr key={rec.id}>
-                          <td style={{ fontWeight: 700 }}>{rec.regNo}</td>
-                          <td>{rec.school}</td>
-                          <td>{rec.attendanceTime}</td>
-                          <td style={{ fontSize: 12, color: '#475569' }}>{rec.source}</td>
-                        </tr>
-                      ))
+                      filteredRecords.map((rec, idx) => {
+                        const studentName = resolveStudentName(rec);
+                        const isRegistered = rosterNameMap.has(String(rec.regNo || '').trim().toUpperCase());
+                        return (
+                          <tr key={rec.id}>
+                            <td style={{ color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
+                            <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                              {rec.regNo}
+                              {hasRegisteredRoster && !isRegistered && (
+                                <span
+                                  style={{
+                                    marginLeft: 6,
+                                    padding: '2px 6px',
+                                    borderRadius: 999,
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
+                                    background: '#fef3c7',
+                                    color: '#92400e'
+                                  }}
+                                >
+                                  Onspot
+                                </span>
+                              )}
+                            </td>
+                            <td>{studentName || '—'}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(rec)}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{rec.attendanceTime || '—'}</td>
+                            {isAdmin && (
+                              <td style={{ textAlign: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteCandidate(rec)}
+                                  title="Delete scan (Admin only)"
+                                  style={{
+                                    background: '#fef2f2',
+                                    border: '1px solid #fecaca',
+                                    color: '#dc2626',
+                                    borderRadius: 6,
+                                    padding: '4px 7px',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
               </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14, paddingTop: 12, borderTop: '1px solid #f1f5f9' }}>
+                <button
+                  type="button"
+                  className="iw-btn-primary"
+                  onClick={handleExportExcel}
+                  disabled={isExporting || totalScanned === 0}
+                >
+                  <Download size={15} />
+                  <span>{isExporting ? 'Generating Excel...' : 'Download Excel'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Registered Students Modal (Onspot Toggle + Upload Excel) */}
+      {showRosterModal && (
+        <RosterManagerModal
+          event={selectedEvent}
+          roster={eventRoster}
+          isAdmin={isAdmin}
+          onRosterUpdated={(updated) => setEventRoster(updated)}
+          onClose={() => setShowRosterModal(false)}
+        />
+      )}
+
+      {/* Breakdown Modal (Registered / Registered Attended / Onspot Attended / Didn't Attend) */}
+      {breakdownTab && (
+        <AttendanceBreakdownModal
+          event={selectedEvent}
+          roster={eventRoster}
+          attendanceRecords={recentRecords}
+          initialTab={breakdownTab}
+          onClose={() => setBreakdownTab(null)}
+        />
+      )}
+
+      {/* Admin Delete Confirmation Modal */}
+      {isAdmin && deleteCandidate && (
+        <div className="iw-modal-backdrop" onClick={() => setDeleteCandidate(null)}>
+          <div className="iw-modal-card" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 800, color: '#991b1b' }}>Delete Attendance Record?</h3>
+            <p style={{ margin: '0 0 18px', fontSize: 13.5, color: '#475569' }}>
+              Remove <strong>{deleteCandidate.regNo}</strong>{resolveStudentName(deleteCandidate) ? ` (${resolveStudentName(deleteCandidate)})` : ''} from this session?
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" className="iw-btn-secondary" onClick={() => setDeleteCandidate(null)}>Cancel</button>
+              <button
+                type="button"
+                className="iw-btn-primary"
+                style={{ background: '#dc2626' }}
+                onClick={handleDeleteConfirm}
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>

@@ -81,12 +81,12 @@ export const fetchCoordinatorProfile = () => iwFetch('/coordinator/me');
 export const verifyCoordinatorEventAccess = (eventId, sessionId = '') =>
   iwFetch(`/coordinator/events/${encodeURIComponent(eventId)}/access${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`);
 
-export async function submitCoordinatorScan(eventId, { sessionId, regNo, source, isManualEntry }) {
+export async function submitCoordinatorScan(eventId, { sessionId, regNo, studentName, source, isManualEntry }) {
   const res = await fetch(`${BASE}/coordinator/events/${encodeURIComponent(eventId)}/scan`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId, regNo, source, isManualEntry })
+    body: JSON.stringify({ sessionId, regNo, studentName, source, isManualEntry })
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 409) {
@@ -113,6 +113,11 @@ export const logInvalidCoordinatorScan = (eventId, { sessionId, rawInput, source
     method: 'POST',
     body: { sessionId, rawInput, source }
   }).catch(() => null);
+
+export const deleteCoordinatorAttendanceRecord = (eventId, recordId) =>
+  iwFetch(`/coordinator/events/${encodeURIComponent(eventId)}/attendance/${encodeURIComponent(recordId)}`, {
+    method: 'DELETE'
+  });
 
 // 3. Admin Auth & Overview
 export const loginAdminBackend = (email, password) =>
