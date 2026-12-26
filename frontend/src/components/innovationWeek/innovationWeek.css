@@ -1791,10 +1791,8 @@
   pointer-events: none;
   user-select: none;
   overflow: hidden;
-  background: rgba(6, 7, 12, 0.88);
-  backdrop-filter: blur(2px) saturate(140%);
-  -webkit-backdrop-filter: blur(2px) saturate(140%);
-  clip-path: circle(78px at var(--lens-x, -220px) var(--lens-y, -220px));
+  background: rgba(248, 250, 252, 0.9);
+  clip-path: circle(52px at var(--lens-x, -160px) var(--lens-y, -160px));
   opacity: 0;
   transition: opacity 0.18s ease;
 }
@@ -1824,7 +1822,7 @@
 .iw-modal-lens-text {
   font-family: var(--iw-font-display, 'Unbounded', 'Space Grotesk', sans-serif);
   font-weight: 800;
-  font-size: 26px;
+  font-size: 14px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -1833,28 +1831,26 @@
 }
 
 .iw-modal-lens-text.is-solid {
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(25, 0, 89, 0.24);
 }
 
 .iw-modal-lens-text.is-outline {
   color: transparent;
-  -webkit-text-stroke: 1.15px rgba(255, 255, 255, 0.72);
+  -webkit-text-stroke: 0.9px rgba(53, 107, 235, 0.42);
 }
 
 .iw-modal-lens-ring {
   position: absolute;
   top: 0;
   left: 0;
-  width: 156px;
-  height: 156px;
+  width: 104px;
+  height: 104px;
   border-radius: 9999px;
   z-index: 5;
   pointer-events: none;
-  transform: translate3d(calc(var(--lens-x, -220px) - 78px), calc(var(--lens-y, -220px) - 78px), 0);
-  border: 1.5px solid rgba(255, 255, 255, 0.65);
-  box-shadow:
-    0 8px 26px rgba(0, 0, 0, 0.28),
-    inset 0 0 18px rgba(255, 255, 255, 0.14);
+  transform: translate3d(calc(var(--lens-x, -160px) - 52px), calc(var(--lens-y, -160px) - 52px), 0);
+  border: 1px solid rgba(25, 0, 89, 0.16);
+  box-shadow: 0 4px 16px rgba(25, 0, 89, 0.1);
   opacity: 0;
   transition: opacity 0.18s ease;
 }
