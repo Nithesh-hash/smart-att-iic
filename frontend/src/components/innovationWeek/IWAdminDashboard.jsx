@@ -18,7 +18,6 @@ import {
   RefreshCw,
   CheckSquare,
   Square,
-  Zap,
   Search,
   CheckCircle2,
   X,
@@ -833,7 +832,6 @@ export default function IWAdminDashboard() {
                   disabled={activeEventsForBulk.length === 0 || isProcessingBulk}
                   onClick={handleBulkSegregate}
                 >
-                  <Zap size={15} />
                   <span>
                     {isProcessingBulk
                       ? 'Segregating All Events...'
