@@ -1,0 +1,541 @@
+/* ==========================================================================
+   INNOPASS · ALPHA UNIT COORDINATOR BOARDING PASS
+   Matches official boarding-pass template:
+   #1E1B4B -> #4F46E5 header band, vertical CODE128 barcode, perforated stub,
+   circular Alpha Unit seal, clean print styles.
+   ========================================================================== */
+
+.ip-ticket-root {
+  width: 100%;
+  max-width: 880px;
+  background: #ffffff;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+  font-family: var(--font-primary, 'Inter', sans-serif);
+  color: #0f172a;
+  position: relative;
+  margin: 0 auto;
+}
+
+/* Header Band */
+.ip-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  background: linear-gradient(105deg, #1e1b4b 0%, #2e2a7d 45%, #4f46e5 100%);
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.ip-header-arcs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ip-arc {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ip-arc-1 {
+  width: 280px;
+  height: 280px;
+  top: -120px;
+  left: 44%;
+}
+
+.ip-arc-2 {
+  width: 240px;
+  height: 240px;
+  bottom: -140px;
+  left: 56%;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ip-header-main {
+  position: relative;
+  z-index: 1;
+  padding: 20px 28px 18px;
+}
+
+.ip-brand-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+}
+
+.ip-brand-sub {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: rgba(226, 232, 240, 0.92);
+}
+
+.ip-header-stub {
+  position: relative;
+  z-index: 1;
+  padding: 20px 22px 18px;
+  border-left: 2px dashed rgba(255, 255, 255, 0.35);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.ip-stub-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.ip-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 9999px;
+  background: #f5c342;
+  color: #1e1b4b;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Body Layout */
+.ip-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2px 230px;
+  background: #ffffff;
+  position: relative;
+  min-height: 256px;
+}
+
+.ip-main-section {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  padding: 22px 24px 22px 18px;
+  min-width: 0;
+}
+
+/* Vertical Left 1D CODE128 Barcode */
+.ip-barcode-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 68px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.ip-barcode-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ip-barcode-rotate {
+  width: 44px;
+  height: 196px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ip-barcode-svg {
+  transform: rotate(-90deg);
+  width: 196px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+/* Main Content */
+.ip-main-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.ip-route-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.ip-route-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ip-route-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1e1b4b;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.ip-route-event {
+  font-size: 18px;
+  word-break: break-word;
+}
+
+.ip-route-arrow {
+  font-size: 26px;
+  font-weight: 700;
+  color: #1e1b4b;
+  line-height: 1;
+  margin-top: 10px;
+}
+
+.ip-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 22px;
+}
+
+.ip-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ip-field-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.ip-field-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.ip-field-value.is-blank {
+  border-bottom: 1px dashed #cbd5e1;
+  min-height: 18px;
+  width: 82%;
+}
+
+.ip-mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.ip-email {
+  font-size: 12px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+/* Perforation & Semicircular Cutouts */
+.ip-perforation {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: stretch;
+}
+
+.ip-dashed-line {
+  width: 0;
+  height: 100%;
+  border-left: 2px dashed #cbd5e1;
+}
+
+.ip-notch {
+  position: absolute;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.ip-notch-top {
+  top: -11px;
+  clip-path: inset(50% 0 0 0);
+}
+
+.ip-notch-bottom {
+  bottom: -11px;
+}
+
+/* Right Tear-Off Stub */
+.ip-stub-section {
+  position: relative;
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ip-stub-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-right: 10px;
+}
+
+.ip-stub-val {
+  font-size: 11.5px;
+}
+
+.ip-seal-img {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Responsive Ticket Scaling on Mobile */
+@media (max-width: 720px) {
+  .ip-header {
+    grid-template-columns: 1fr;
+  }
+  .ip-header-stub {
+    border-left: none;
+    border-top: 2px dashed rgba(255, 255, 255, 0.3);
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+  }
+  .ip-body {
+    grid-template-columns: 1fr;
+  }
+  .ip-perforation {
+    height: 2px;
+    width: 100%;
+  }
+  .ip-dashed-line {
+    width: 100%;
+    height: 0;
+    border-left: none;
+    border-top: 2px dashed #cbd5e1;
+  }
+  .ip-notch {
+    display: none;
+  }
+  .ip-main-section {
+    padding: 18px 16px;
+    gap: 12px;
+  }
+  .ip-barcode-strip {
+    width: 56px;
+  }
+  .ip-fields-grid {
+    gap: 12px 14px;
+  }
+  .ip-route-value {
+    font-size: 16px;
+  }
+  .ip-stub-section {
+    padding: 16px;
+    padding-right: 92px;
+  }
+  .ip-seal-img {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+/* Onboarding Modal Styles */
+.ip-modal-card {
+  width: 100%;
+  max-width: 960px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  font-family: var(--font-primary, 'Inter', sans-serif);
+}
+
+.ip-modal-head {
+  padding: 20px 24px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ip-modal-head h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+
+.ip-modal-head p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.ip-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ip-close-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.ip-modal-body {
+  padding: 22px 24px 24px;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: #f8fafc;
+}
+
+.ip-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ip-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ip-form-field.full-span {
+  grid-column: 1 / -1;
+}
+
+.ip-form-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.ip-form-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  font-family: var(--font-primary, 'Inter', sans-serif);
+  font-size: 14px;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ip-form-input:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+.ip-field-error {
+  font-size: 12px;
+  font-weight: 500;
+  color: #dc2626;
+}
+
+.ip-export-bar {
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ip-export-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .ip-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .ip-modal-head {
+    padding: 16px 16px 14px;
+  }
+  .ip-modal-body {
+    padding: 16px;
+  }
+  .ip-export-bar,
+  .ip-export-group {
+    width: 100%;
+  }
+  .ip-export-group button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* Clean Ticket-Only Print Styles */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .ip-print-target,
+  .ip-print-target * {
+    visibility: visible !important;
+  }
+  .ip-print-target {
+    position: fixed !important;
+    inset: 24px 0 auto 0 !important;
+    width: 100% !important;
+    max-width: 920px !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+  }
+}
