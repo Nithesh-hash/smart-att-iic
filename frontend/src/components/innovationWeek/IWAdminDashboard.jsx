@@ -60,8 +60,16 @@ function createEmptySession(idx = 1) {
   };
 }
 
+const ADMIN_SESSION_FLAG = 'iw2027_admin_signed_in';
+
 export default function IWAdminDashboard() {
-  const [adminSessionOk, setAdminSessionOk] = useState(false); // Always prompt VIT Google sign-in on entry
+  const [adminSessionOk, setAdminSessionOk] = useState(() => {
+    try {
+      return sessionStorage.getItem(ADMIN_SESSION_FLAG) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [gaugeEventScope, setGaugeEventScope] = useState('ALL');
@@ -171,6 +179,12 @@ export default function IWAdminDashboard() {
   }, [adminSessionOk, attFilterEvent, attFilterDate, attFilterType, attSearch, attPage]);
 
   useEffect(() => {
+    if (adminSessionOk) {
+      loadOverview();
+    }
+  }, [adminSessionOk, loadOverview]);
+
+  useEffect(() => {
     if (adminSessionOk && activeTab === ADMIN_TABS.ATTENDANCE) {
       loadAttendancePage(attPage);
     }
@@ -198,6 +212,11 @@ export default function IWAdminDashboard() {
 
       const idToken = await result.user.getIdToken();
       await loginAdminWithGoogle(idToken);
+      try {
+        sessionStorage.setItem(ADMIN_SESSION_FLAG, '1');
+      } catch {
+        // ignore storage errors
+      }
       await loadOverview();
     } catch (err) {
       const code = err?.code || '';
