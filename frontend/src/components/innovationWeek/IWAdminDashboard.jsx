@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getStudentAuth } from '../../services/studentAuthService';
+import KineticTypographyBand from './KineticTypographyBand';
 import {
   Calendar,
   Users,
@@ -23,7 +26,7 @@ import {
 } from 'lucide-react';
 import {
   fetchAdminOverview,
-  loginAdminBackend,
+  loginAdminWithGoogle,
   createIWEvent,
   updateIWEvent,
   deleteIWEvent,
@@ -57,9 +60,7 @@ function createEmptySession(idx = 1) {
 }
 
 export default function IWAdminDashboard() {
-  const [adminSessionOk, setAdminSessionOk] = useState(null); // null | true | false
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
+  const [adminSessionOk, setAdminSessionOk] = useState(false); // Always prompt VIT Google sign-in on entry
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
@@ -168,28 +169,44 @@ export default function IWAdminDashboard() {
   }, [adminSessionOk, attFilterEvent, attFilterDate, attFilterType, attSearch, attPage]);
 
   useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
-
-  useEffect(() => {
     if (adminSessionOk && activeTab === ADMIN_TABS.ATTENDANCE) {
       loadAttendancePage(attPage);
     }
   }, [adminSessionOk, activeTab, attPage, loadAttendancePage]);
 
-  const handleAdminSignIn = async (e) => {
-    e.preventDefault();
+  const handleAdminGoogleSignIn = async () => {
     setLoginError('');
     setIsLoggingIn(true);
     try {
-      const res = await loginAdminBackend(adminEmail.trim().toLowerCase(), adminPassword);
-      if (res?.user?.role !== 'admin') {
-        throw new Error('Administrator role is required to access Innovation Week Admin Console.');
+      const auth = getStudentAuth();
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({
+        hd: 'vitstudent.ac.in',
+        prompt: 'select_account'
+      });
+
+      const result = await signInWithPopup(auth, provider);
+      const googleEmail = String(result?.user?.email || '').trim().toLowerCase();
+
+      if (!googleEmail.endsWith('@vitstudent.ac.in')) {
+        await signOut(auth).catch(() => {});
+        setLoginError('Only official VIT student Google accounts (@vitstudent.ac.in) are permitted.');
+        return;
       }
-      setAdminPassword('');
+
+      const idToken = await result.user.getIdToken();
+      await loginAdminWithGoogle(idToken);
       await loadOverview();
     } catch (err) {
-      setLoginError(err?.message || 'Invalid administrator credentials.');
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      if (code === 'auth/operation-not-allowed') {
+        setLoginError('Google Sign-In is not enabled in Firebase Console (Authentication → Sign-in method → Google).');
+        return;
+      }
+      setLoginError(err?.message || 'Admin Google sign-in failed.');
     } finally {
       setIsLoggingIn(false);
     }
@@ -411,66 +428,51 @@ export default function IWAdminDashboard() {
     }
   };
 
-  if (adminSessionOk === null) {
+  if (!adminSessionOk) {
     return (
-      <div className="iw-card" style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>
-        <RefreshCw size={24} className="spinning-icon" style={{ margin: '0 auto 10px' }} />
-        <div>Checking administrator session...</div>
-      </div>
-    );
-  }
-
-  if (adminSessionOk === false) {
-    return (
-      <div style={{ maxWidth: 420, margin: '24px auto' }}>
-        <div className="iw-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 9, background: '#f5f3ff', color: '#190059', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Shield size={22} />
-            </div>
-            <div>
+      <div className="iw-coord-auth-stage">
+        <KineticTypographyBand theme="light" />
+        <div className="iw-coord-auth-card-wrap">
+          <div className="iw-card iw-coord-auth-card">
+            <div style={{ marginBottom: 18 }}>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>
                 Innovation Week Admin Sign-In
               </h2>
-              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#64748b' }}>
-                Sign in with your Administrator credentials
+              <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                Restricted to authorized @vitstudent.ac.in administrators
               </p>
             </div>
-          </div>
 
-          {loginError && (
-            <div style={{ padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 7, color: '#991b1b', fontSize: 13, marginBottom: 14 }}>
-              {loginError}
-            </div>
-          )}
+            {loginError && (
+              <div style={{ padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, color: '#991b1b', fontSize: 13, marginBottom: 14 }}>
+                {loginError}
+              </div>
+            )}
 
-          <form onSubmit={handleAdminSignIn} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Admin Email</label>
-              <input
-                type="email"
-                className="iw-input"
-                placeholder="admin@vitstudent.ac.in"
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Password</label>
-              <input
-                type="password"
-                className="iw-input"
-                placeholder="Enter administrator password"
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="iw-btn-primary" disabled={isLoggingIn}>
-              <span>{isLoggingIn ? 'Signing In...' : 'Access Admin Dashboard'}</span>
+            <button
+              type="button"
+              className="iw-btn-primary"
+              onClick={handleAdminGoogleSignIn}
+              disabled={isLoggingIn}
+              style={{
+                width: '100%',
+                padding: '12px 20px',
+                background: '#ffffff',
+                border: '1px solid rgba(203, 213, 225, 0.95)',
+                color: '#0f172a',
+                fontWeight: 700,
+                boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)'
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.11A12 12 0 0 0 12 24z" />
+                <path fill="#FBBC05" d="M5.29 14.3A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.3V6.59H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.41l4.01-3.11z" />
+                <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.59l4.01 3.11c.94-2.84 3.59-4.95 6.71-4.95z" />
+              </svg>
+              <span>{isLoggingIn ? 'Signing in with Google...' : 'Sign in with VIT Google'}</span>
             </button>
-          </form>
+          </div>
         </div>
       </div>
     );

@@ -168,6 +168,9 @@ export const deleteCoordinatorAttendanceRecord = (eventId, recordId) =>
 export const loginAdminBackend = (email, password) =>
   iwFetch('/api/auth/login', { method: 'POST', body: { email, password } });
 
+export const loginAdminWithGoogle = (idToken) =>
+  iwFetch('/admin/google-login', { method: 'POST', body: { idToken } });
+
 export const fetchAdminOverview = () => iwFetch('/admin/overview');
 export const createIWEvent = (payload) => iwFetch('/admin/events', { method: 'POST', body: payload });
 export const updateIWEvent = (eventId, payload) => iwFetch(`/admin/events/${encodeURIComponent(eventId)}`, { method: 'PUT', body: payload });

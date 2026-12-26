@@ -12,7 +12,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const admin = require('firebase-admin');
 const { getDb, isTestingMode } = require('../db/firebaseAdmin');
-const { requireAuth, requireAdmin } = require('../auth/middleware');
+const { requireAuth, requireAdmin, issueSessionCookie } = require('../auth/middleware');
 const iw = require('../services/innovationWeekService');
 const {
   seedOfficialIW2027Events,
@@ -502,6 +502,94 @@ router.post('/coordinator/google-login', async (req, res) => {
   } catch (err) {
     console.error('POST /coordinator/google-login error:', err);
     return res.status(500).json({ error: 'Google sign-in failed. Please try again.' });
+  }
+});
+
+/**
+ * POST /api/iw2027/admin/google-login
+ * Verifies a Firebase Google ID token strictly restricted to @vitstudent.ac.in
+ * and grants Admin dashboard access only to authorized administrators.
+ */
+router.post('/admin/google-login', async (req, res) => {
+  try {
+    const idToken = String(req.body?.idToken || '').trim();
+    if (!idToken) {
+      return res.status(400).json({ error: 'Google ID token is required.' });
+    }
+
+    const db = getDb();
+    let decoded;
+    try {
+      if (admin.apps.length === 0) {
+        admin.initializeApp({
+          projectId: process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID || 'smart-att-iic'
+        });
+      }
+      decoded = await admin.auth().verifyIdToken(idToken);
+    } catch (verifyErr) {
+      console.error('Admin Google verifyIdToken error:', verifyErr?.code || '', verifyErr?.message || verifyErr);
+      return res.status(401).json({
+        error: `Google token verification failed (${verifyErr?.code || 'invalid_token'}). Please try again.`
+      });
+    }
+
+    const email = iw.normalizeEmail(decoded?.email);
+    if (!email || decoded?.email_verified !== true) {
+      return res.status(401).json({ error: 'A verified Google email address is required.' });
+    }
+    if (!iw.isValidVitStudentEmail(email)) {
+      return res.status(403).json({
+        error: 'Only official VIT student Google accounts (@vitstudent.ac.in) are permitted.'
+      });
+    }
+
+    if (email === ADMIN_SEED_EMAIL) {
+      const adminUser = await upsertAdminUser(db);
+      if (adminUser.is_active === false) {
+        return res.status(403).json({ error: 'Administrator account is disabled.' });
+      }
+      issueSessionCookie(res, adminUser);
+      return res.json({
+        success: true,
+        user: {
+          id: adminUser.id,
+          name: adminUser.name || decoded?.name || ADMIN_SEED_NAME,
+          email: adminUser.email,
+          reg_no: adminUser.reg_no || ADMIN_SEED_REG_NO,
+          role: 'admin'
+        }
+      });
+    }
+
+    const usersSnap = await db.collection('users').where('email', '==', email).limit(1).get();
+    if (usersSnap.empty) {
+      return res.status(403).json({
+        error: 'This VIT Google account does not have Administrator access.'
+      });
+    }
+
+    const userDoc = usersSnap.docs[0];
+    const userData = { id: userDoc.id, ...userDoc.data() };
+    if (userData.is_active === false || userData.role !== 'admin') {
+      return res.status(403).json({
+        error: 'This VIT Google account does not have Administrator access.'
+      });
+    }
+
+    issueSessionCookie(res, userData);
+    return res.json({
+      success: true,
+      user: {
+        id: userData.id,
+        name: userData.name || decoded?.name || 'Admin',
+        email: userData.email,
+        reg_no: userData.reg_no || '',
+        role: 'admin'
+      }
+    });
+  } catch (err) {
+    console.error('POST /admin/google-login error:', err);
+    return res.status(500).json({ error: 'Admin Google sign-in failed. Please try again.' });
   }
 });
 
