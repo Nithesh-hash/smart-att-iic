@@ -5,7 +5,7 @@
  */
 
 import * as XLSX from 'xlsx';
-import JSZip from 'jszip';
+import { processMultiEventBatch } from './batchProcessor';
 import {
   collection,
   doc,
@@ -1232,56 +1232,110 @@ export async function fsRunBulkSegregation(eventIds = []) {
     loadAllEventsWithSessions(db, true),
     getDocs(collection(db, COLLECTIONS.ATTENDANCE))
   ]);
-  const evMap = new Map(allEvents.map((e) => [e.id, e]));
   const selectedSet = new Set(eventIds);
-  const validRecords = attSnap.docs
-    .map((d) => d.data())
-    .filter((r) => r.status !== 'invalid' && r.status !== 'duplicate' && (selectedSet.size === 0 || selectedSet.has(r.eventId)));
+  const targetEvents = allEvents.filter((e) =>
+    selectedSet.size === 0 ? !e.archived : selectedSet.has(e.id)
+  );
 
-  const byBranch = new Map();
-  validRecords.forEach((r) => {
-    const code = String(r.regNo || '').slice(2, 5).toUpperCase() || 'OTHER';
-    const list = byBranch.get(code) || [];
-    list.push({
-      regNo: r.regNo,
-      name: r.studentName || '',
-      event: evMap.get(r.eventId)?.title || evMap.get(r.eventId)?.name || r.eventId,
-      date: r.attendanceDate || '',
-      time: r.attendanceTime || ''
-    });
-    byBranch.set(code, list);
+  const recordsByEvent = new Map();
+  let totalValidRecords = 0;
+
+  attSnap.docs.forEach((d) => {
+    const r = d.data() || {};
+    if (r.status === 'invalid' || r.status === 'duplicate') return;
+    if (selectedSet.size > 0 && !selectedSet.has(r.eventId)) return;
+    const rn = normalizeRegNo(r.regNo);
+    if (!rn) return;
+    const list = recordsByEvent.get(r.eventId) || [];
+    list.push({ ...r, regNo: rn });
+    recordsByEvent.set(r.eventId, list);
+    totalValidRecords += 1;
   });
 
-  const zip = new JSZip();
-  byBranch.forEach((list, branchCode) => {
-    const rows = [['Reg. No', 'Name', 'Event', 'Date', 'Time']];
-    list.forEach((item) => rows.push([item.regNo, item.name, item.event, item.date, item.time]));
-    const ws = XLSX.utils.aoa_to_sheet(rows);
+  // Build eventSlots compatible with the existing Smart Attendance Segregator batchProcessor
+  // so generated Excel files & ZIP match Excel Segregation / Quick Segregation identically.
+  const eventSlots = [];
+  for (const ev of targetEvents) {
+    const evRecords = recordsByEvent.get(ev.id) || [];
+    if (evRecords.length === 0) continue;
+
+    const firstSess = ev.sessions?.[0] || {};
+    const fmt = formatSessionScheduleLine(firstSess);
+    const eventDate = !fmt.isTBA && firstSess.dateIST
+      ? firstSess.dateIST
+      : (ev.primaryDate || new Date().toISOString().split('T')[0]);
+    const startTime = firstSess.startIST && !isTBAText(firstSess.startIST) ? firstSess.startIST : '';
+    const endTime = firstSess.endIST && !isTBAText(firstSess.endIST) ? firstSess.endIST : '';
+    const venue = firstSess.venue || 'VIT Vellore';
+
+    // Convert scanned reg numbers into an in-memory .xlsx File for processMultiEventBatch
+    const aoa = [['Reg. No'], ...evRecords.map((r) => [r.regNo])];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, branchCode);
-    const arr = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-    zip.file(`${branchCode}_IW2027_OD.xlsx`, arr);
-  });
+    XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+    const file = new File(
+      [buf],
+      `${String(ev.name || ev.id).replace(/[^a-z0-9_-]/gi, '_')}.xlsx`,
+      { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+    );
 
-  const zipBase64 = await zip.generateAsync({ type: 'base64' });
-  const zipFilename = `IW2027_Segregated_${new Date().toISOString().slice(0, 10)}.zip`;
+    eventSlots.push({
+      event: {
+        id: ev.id,
+        eventName: ev.title || ev.name,
+        name: ev.title || ev.name,
+        date: eventDate,
+        venue,
+        startTime,
+        endTime,
+        days: [
+          {
+            dayIndex: 1,
+            date: eventDate,
+            venue,
+            startTime,
+            endTime
+          }
+        ]
+      },
+      dayUploads: { 1: [file] }
+    });
+  }
+
+  if (eventSlots.length === 0) {
+    throw makeError('No scanned attendance records found in the selected event(s) to segregate.', 400);
+  }
+
+  const batchResult = await processMultiEventBatch(eventSlots);
+
+  // Convert ZIP Blob to base64 for IWAdminDashboard's Download ZIP button
+  const arrayBuf = await batchResult.blob.arrayBuffer();
+  const bytes = new Uint8Array(arrayBuf);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  const zipBase64 = btoa(binary);
+
   return {
     success: true,
     zipBase64,
-    filename: zipFilename,
-    zipFilename,
+    filename: batchResult.zipName,
+    zipFilename: batchResult.zipName,
     summary: {
-      totalEventsSelected: eventIds.length || allEvents.length,
-      totalRecords: validRecords.length,
-      totalAttendanceRecords: validRecords.length,
-      validRecords: validRecords.length,
-      totalValidRecords: validRecords.length,
+      totalEventsSelected: eventSlots.length,
+      totalRecords: totalValidRecords,
+      totalAttendanceRecords: totalValidRecords,
+      validRecords: batchResult.totalStudents,
+      totalValidRecords: batchResult.totalStudents,
       invalidRecords: 0,
       totalInvalidRecords: 0,
-      totalSchools: byBranch.size,
-      totalSchoolsIdentified: byBranch.size,
-      totalFiles: byBranch.size,
-      totalExcelFilesGenerated: byBranch.size
+      totalSchools: batchResult.schoolsCount,
+      totalSchoolsIdentified: batchResult.schoolsCount,
+      totalFiles: batchResult.schoolFiles?.length || batchResult.schoolsCount,
+      totalExcelFilesGenerated: batchResult.schoolFiles?.length || batchResult.schoolsCount
     }
   };
 }
