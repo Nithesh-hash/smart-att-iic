@@ -1764,7 +1764,7 @@
   width: 100%;
   max-height: 90vh;
   padding: 0;
-  cursor: zoom-in;
+  cursor: default;
   box-shadow:
     0 28px 64px rgba(15, 23, 42, 0.28),
     0 6px 20px rgba(25, 0, 89, 0.12),
@@ -1851,34 +1851,12 @@
   z-index: 5;
   pointer-events: none;
   transform: translate3d(calc(var(--lens-x, -220px) - 78px), calc(var(--lens-y, -220px) - 78px), 0);
-  border: 2.5px solid rgba(255, 255, 255, 0.85);
-  background: radial-gradient(
-    circle at 30% 26%,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.06) 36%,
-    transparent 68%
-  );
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
   box-shadow:
-    0 14px 34px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(15, 23, 42, 0.35),
-    inset 0 2px 10px rgba(255, 255, 255, 0.35),
-    inset 0 -8px 18px rgba(0, 0, 0, 0.35);
+    0 8px 26px rgba(0, 0, 0, 0.28),
+    inset 0 0 18px rgba(255, 255, 255, 0.14);
   opacity: 0;
   transition: opacity 0.18s ease;
-}
-
-.iw-modal-lens-ring::after {
-  content: '';
-  position: absolute;
-  width: 14px;
-  height: 44px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #111827 0%, #4b5563 45%, #09090b 100%);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  right: -20px;
-  bottom: -24px;
-  transform: rotate(-45deg);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
 }
 
 .iw-modal-card[data-lens='on'] .iw-modal-lens-ring {

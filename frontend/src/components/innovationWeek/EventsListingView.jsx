@@ -790,9 +790,24 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
               e.currentTarget.setAttribute('data-lens', 'on');
             }}
             onMouseMove={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              e.currentTarget.style.setProperty('--lens-x', `${e.clientX - rect.left}px`);
-              e.currentTarget.style.setProperty('--lens-y', `${e.clientY - rect.top}px`);
+              const card = e.currentTarget;
+              const rect = card.getBoundingClientRect();
+              card.style.setProperty('--lens-x', `${e.clientX - rect.left}px`);
+              card.style.setProperty('--lens-y', `${e.clientY - rect.top}px`);
+
+              const scanBtn = card.querySelector('.iw-modal-scan-btn');
+              if (scanBtn) {
+                const btnRect = scanBtn.getBoundingClientRect();
+                const pad = 28;
+                const isNearScanBtn =
+                  e.clientX >= btnRect.left - pad &&
+                  e.clientX <= btnRect.right + pad &&
+                  e.clientY >= btnRect.top - pad &&
+                  e.clientY <= btnRect.bottom + pad;
+                card.setAttribute('data-lens', isNearScanBtn ? 'off' : 'on');
+              } else {
+                card.setAttribute('data-lens', 'on');
+              }
             }}
             onMouseLeave={(e) => {
               e.currentTarget.setAttribute('data-lens', 'off');
@@ -910,7 +925,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                 </button>
                 <button
                   type="button"
-                  className="iw-btn-primary"
+                  className="iw-btn-primary iw-modal-scan-btn"
                   onClick={() => {
                     const targetId = selectedEvent.id;
                     setSelectedEvent(null);
