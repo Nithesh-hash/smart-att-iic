@@ -515,8 +515,11 @@ export default function IWAdminDashboard() {
 
   return (
     <div>
-      {/* Top Analytics: Registered vs. OD Scanned Circular Gauge */}
-      <div style={{ marginBottom: 18 }}>
+      {/* Event Analytic Section */}
+      <section aria-label="Event Analytic" style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#190059' }}>Event Analytic</h2>
+        </div>
         <div
           className="iw-kpi-card"
           onClick={() => {
@@ -603,7 +606,7 @@ export default function IWAdminDashboard() {
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Global Policy Bar & Sub-tabs */}
       <div className="iw-toolbar-card">
