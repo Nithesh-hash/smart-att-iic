@@ -39,7 +39,7 @@ export function validateAlphaUnitForm(form) {
   if (!regNo) {
     errors.regNo = 'Please enter your register number.';
   } else if (!/^\d{2}[A-Z]{3}\d{4}$/.test(regNo)) {
-    errors.regNo = 'Use format YYBBBDDDD (e.g., 24MIS0319).';
+    errors.regNo = 'Use format YYBBBDDDD (e.g., 24ABC0001).';
   }
   if (!domain) {
     errors.domain = 'Please select your domain.';

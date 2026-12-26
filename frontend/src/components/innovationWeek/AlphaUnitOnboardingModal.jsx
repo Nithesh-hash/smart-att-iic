@@ -138,7 +138,7 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose }) {
                     id="au-name"
                     type="text"
                     className="ip-form-input"
-                    placeholder="e.g. NITHESH KUMAR T"
+                    placeholder="Enter your full name"
                     value={form.name}
                     onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                     required
@@ -152,7 +152,7 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose }) {
                     id="au-reg"
                     type="text"
                     className="ip-form-input"
-                    placeholder="24MIS0319"
+                    placeholder="YYBBBDDDD"
                     value={form.regNo}
                     onChange={(e) => setForm((p) => ({ ...p, regNo: e.target.value.toUpperCase() }))}
                     required
