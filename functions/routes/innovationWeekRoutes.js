@@ -431,9 +431,19 @@ router.post('/coordinator/google-login', async (req, res) => {
     const db = getDb();
     let decoded;
     try {
+      // In local dev, getDb() uses InMemoryFirestore without initializing firebase-admin.
+      // verifyIdToken() only needs the projectId to verify Google's public RS256 signature.
+      if (admin.apps.length === 0) {
+        admin.initializeApp({
+          projectId: process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID || 'smart-att-iic'
+        });
+      }
       decoded = await admin.auth().verifyIdToken(idToken);
-    } catch {
-      return res.status(401).json({ error: 'Invalid or expired Google sign-in token. Please try again.' });
+    } catch (verifyErr) {
+      console.error('Google verifyIdToken error:', verifyErr?.code || '', verifyErr?.message || verifyErr);
+      return res.status(401).json({
+        error: `Google token verification failed (${verifyErr?.code || 'invalid_token'}). Please try again.`
+      });
     }
 
     const email = iw.normalizeEmail(decoded?.email);
