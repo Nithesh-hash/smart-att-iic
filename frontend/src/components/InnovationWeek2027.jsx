@@ -95,6 +95,16 @@ export default function InnovationWeek2027({ onBackToLogin }) {
         )}
       </main>
 
+      <button
+        type="button"
+        className="iw-floating-3d-logo"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        title="Innovation Week 2027 — Back to top"
+        aria-label="Innovation Week 2027 — Scroll to top"
+      >
+        <img src="/innovation-week-2027-logo.png" alt="Innovation Week 2027 3D Logo" />
+      </button>
+
       {activeSection !== SECTIONS.ADMIN && (
         <button
           type="button"
