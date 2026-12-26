@@ -337,13 +337,50 @@
 .iw-brand-logos {
   display: flex;
   align-items: center;
-  gap: 22px;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: clamp(10px, 1.5vw, 18px);
 }
 
 .iw-mini-logo {
-  height: clamp(46px, 5.4vw, 60px);
+  height: clamp(32px, 4.1vw, 48px);
   width: auto;
   object-fit: contain;
+  flex-shrink: 0;
+}
+
+.iw-mini-logo-iw {
+  height: clamp(28px, 3.6vw, 42px);
+}
+
+.iw-brand-divider {
+  width: 1px;
+  height: clamp(22px, 2.8vw, 32px);
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .iw-topbar-inner {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .iw-topbar-spacer {
+    display: none;
+  }
+  .iw-brand-logos {
+    gap: 8px;
+  }
+  .iw-mini-logo {
+    height: 28px;
+  }
+  .iw-mini-logo-iw {
+    height: 24px;
+  }
+  .iw-brand-divider {
+    height: 18px;
+  }
 }
 
 .iw-brand-divider {
