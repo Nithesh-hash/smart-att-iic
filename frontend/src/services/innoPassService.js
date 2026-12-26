@@ -6,11 +6,15 @@ const COLLECTION_NAME = 'iw2027_innopasses';
 
 export const ALPHA_UNIT_DOMAINS = [
   'Software Innovations',
+  'Hardware Innovations',
+  'IPR',
   'Events',
-  'Operations',
+  'Editorial',
   'Design',
-  'Publicity & Media',
-  'Sponsorship & Outreach'
+  'Social Media',
+  'Alumni Connect',
+  'Industry Connect',
+  'Internships'
 ];
 
 export function normalizeRegNo(regNo) {
