@@ -268,9 +268,17 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
     [fiveDaySchedule, selectedDay]
   );
 
-  const timelineProgressPct = activeDayItem
-    ? `${((activeDayItem.day - 1) * 20) + 10}%`
-    : '100%';
+  const timelineRailStyle = activeDayItem
+    ? {
+        left: `calc(${(activeDayItem.day - 1) * 20}% + 23px)`,
+        width: `calc(${100 - (activeDayItem.day - 1) * 20}% - 23px)`,
+        '--rail-color': activeDayItem.accent || '#356BEB'
+      }
+    : {
+        left: '0%',
+        width: '100%',
+        '--rail-color': '#356BEB'
+      };
 
   const categoriesWithCounts = useMemo(() => {
     const counts = new Map();
@@ -416,10 +424,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
                 <div className="iw-ed-rail" aria-hidden="true">
                   <div
                     className={`iw-ed-rail-progress ${activeDayItem ? 'focused' : ''}`}
-                    style={{
-                      width: timelineProgressPct,
-                      '--rail-color': activeDayItem?.accent || '#356BEB'
-                    }}
+                    style={timelineRailStyle}
                   />
                 </div>
 

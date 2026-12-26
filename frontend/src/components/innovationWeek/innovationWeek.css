@@ -729,11 +729,17 @@
 }
 
 .iw-ed-rail-progress {
-  position: relative;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
   height: 100%;
   background: rgba(255, 255, 255, 0.88);
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.28);
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+  transition:
+    left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .iw-ed-rail-progress.focused {
