@@ -771,11 +771,10 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     );
   }
 
-  // Event selection view showing ALL events: assigned at top, remaining dull & locked below
+  // Event selection view showing ALL events: assigned at top (with photos), remaining dull & locked below
   if (!selectedEvent) {
     return (
       <div className="iw-coord-bg-stage">
-        <KineticTypographyBand theme="light" />
         <div className="iw-coord-bg-content">
         {/* Demo Mode Banner for Admin Previewing Coordinator View */}
         {isRealAdmin && viewAsCoordinator && (
@@ -863,12 +862,24 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
           ) : (
             <div className="iw-events-grid">
-              {myAssignedEvents.map((ev) => {
+              {myAssignedEvents.map((ev, idx) => {
                 const firstSess = ev.sessions?.[0] || {};
+                const imgSrc = ev.posterUrl || (ev.order ? `/iw2027-events/${String(ev.order).padStart(2, '0')}.webp` : '');
+                const timeText = firstSess.startTime && firstSess.startTime !== 'Dates TBA'
+                  ? (firstSess.endTime ? `${firstSess.startTime} – ${firstSess.endTime}` : firstSess.startTime)
+                  : 'Time TBA';
                 return (
-                  <div key={ev.id} className="iw-event-card">
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <article key={ev.id} className="iw-event-card">
+                    {imgSrc && (
+                      <div className="iw-event-thumb-wrap">
+                        <img src={imgSrc} alt={ev.name} className="iw-event-thumb" loading="lazy" />
+                        <span className="iw-event-num-badge">
+                          #{String(ev.order || idx + 1).padStart(2, '0')}
+                        </span>
+                      </div>
+                    )}
+                    <div className="iw-event-body">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span className="iw-status-badge iw-status-active">
                           {isAdmin ? ev.status : 'Assigned'}
                         </span>
@@ -876,23 +887,34 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                           {ev.totalScanned || 0} Scanned
                         </span>
                       </div>
-                      <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800 }}>{ev.name}</h3>
-                      <div className="iw-meta-line"><Calendar size={14} color="#190059" /><span>{firstSess.date || 'Dates TBA'}</span></div>
-                      <div className="iw-meta-line" style={{ marginTop: 4 }}><Clock size={14} color="#190059" /><span>{firstSess.startTime || 'Time TBA'}{firstSess.endTime ? ` – ${firstSess.endTime}` : ''}</span></div>
-                      <div className="iw-meta-line" style={{ marginTop: 4 }}><MapPin size={14} color="#190059" /><span>{firstSess.venue || 'VIT Campus'}</span></div>
+                      <h3 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#0f172a' }}>{ev.name}</h3>
+                      {ev.description && (
+                        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#475569' }}>
+                          {ev.description}
+                        </p>
+                      )}
+                      <div className="iw-event-footer">
+                        <div className="iw-event-meta-row">
+                          <span className="iw-meta-line"><Calendar size={14} color="#190059" /><span>{firstSess.date || 'Dates TBA'}</span></span>
+                          <span className="iw-meta-line"><Clock size={14} color="#190059" /><span>{timeText}</span></span>
+                          <span className="iw-meta-line"><MapPin size={14} color="#190059" /><span>{firstSess.venue || 'VIT Vellore'}</span></span>
+                        </div>
+                        <div className="iw-event-action">
+                          <button
+                            type="button"
+                            className="iw-btn-primary"
+                            onClick={() => {
+                              setSelectedEvent(ev);
+                              setSelectedSessionId(ev.sessions?.[0]?.id || '');
+                              setRawUploadState({ uploading: false, summary: null, error: '' });
+                            }}
+                          >
+                            Start Scanning
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      className="iw-btn-primary"
-                      onClick={() => {
-                        setSelectedEvent(ev);
-                        setSelectedSessionId(ev.sessions?.[0]?.id || '');
-                        setRawUploadState({ uploading: false, summary: null, error: '' });
-                      }}
-                    >
-                      Open Scanning Console
-                    </button>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -911,50 +933,69 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
 
             <div className="iw-events-grid">
-              {otherEvents.map((ev) => {
+              {otherEvents.map((ev, idx) => {
                 const firstSess = ev.sessions?.[0] || {};
+                const imgSrc = ev.posterUrl || (ev.order ? `/iw2027-events/${String(ev.order).padStart(2, '0')}.webp` : '');
+                const timeText = firstSess.startTime && firstSess.startTime !== 'Dates TBA'
+                  ? (firstSess.endTime ? `${firstSess.startTime} – ${firstSess.endTime}` : firstSess.startTime)
+                  : 'Time TBA';
                 return (
-                  <div
+                  <article
                     key={ev.id}
-                    className="iw-card"
+                    className="iw-event-card"
                     onClick={() => setUnassignedNotice(ev.name)}
                     style={{
-                      opacity: 0.48,
-                      filter: 'grayscale(0.65)',
+                      opacity: 0.45,
+                      filter: 'grayscale(0.7)',
                       cursor: 'not-allowed',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: 14,
                       background: '#f1f5f9',
                       borderColor: '#cbd5e1'
                     }}
                   >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    {imgSrc && (
+                      <div className="iw-event-thumb-wrap">
+                        <img src={imgSrc} alt={ev.name} className="iw-event-thumb" loading="lazy" />
+                        <span className="iw-event-num-badge">
+                          #{String(ev.order || idx + 1).padStart(2, '0')}
+                        </span>
+                      </div>
+                    )}
+                    <div className="iw-event-body">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                         <span className="iw-status-badge iw-status-completed" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           <Lock size={11} />
                           Not Assigned
                         </span>
                       </div>
-                      <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: '#475569' }}>{ev.name}</h3>
-                      <div className="iw-meta-line"><Calendar size={14} color="#64748b" /><span>{firstSess.date || 'Dates TBA'}</span></div>
-                      <div className="iw-meta-line" style={{ marginTop: 4 }}><Clock size={14} color="#64748b" /><span>{firstSess.startTime || 'Time TBA'}{firstSess.endTime ? ` – ${firstSess.endTime}` : ''}</span></div>
-                      <div className="iw-meta-line" style={{ marginTop: 4 }}><MapPin size={14} color="#64748b" /><span>{firstSess.venue || 'VIT Campus'}</span></div>
+                      <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#475569' }}>{ev.name}</h3>
+                      {ev.description && (
+                        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#64748b' }}>
+                          {ev.description}
+                        </p>
+                      )}
+                      <div className="iw-event-footer">
+                        <div className="iw-event-meta-row">
+                          <span className="iw-meta-line"><Calendar size={14} color="#64748b" /><span>{firstSess.date || 'Dates TBA'}</span></span>
+                          <span className="iw-meta-line"><Clock size={14} color="#64748b" /><span>{timeText}</span></span>
+                          <span className="iw-meta-line"><MapPin size={14} color="#64748b" /><span>{firstSess.venue || 'VIT Vellore'}</span></span>
+                        </div>
+                        <div className="iw-event-action">
+                          <button
+                            type="button"
+                            className="iw-btn-secondary"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setUnassignedNotice(ev.name);
+                            }}
+                            style={{ color: '#64748b', borderColor: '#cbd5e1', background: '#e2e8f0' }}
+                          >
+                            <Lock size={13} />
+                            <span>Not Assigned</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      className="iw-btn-secondary"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setUnassignedNotice(ev.name);
-                      }}
-                      style={{ color: '#64748b', borderColor: '#cbd5e1', background: '#e2e8f0' }}
-                    >
-                      <Lock size={13} />
-                      <span>Not Assigned to You</span>
-                    </button>
-                  </div>
+                  </article>
                 );
               })}
             </div>
