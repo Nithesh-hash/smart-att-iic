@@ -1993,100 +1993,54 @@
   }
 }
 
-/* Floating 3D Innovation Week Logo pinned at top-right throughout */
+/* Floating true-3D Innovation Week Logo pinned at top-right throughout */
 .iw-floating-3d-logo {
   position: fixed;
-  top: 86px;
-  right: 26px;
+  top: 78px;
+  right: 20px;
   z-index: 45;
-  width: 78px;
-  height: 59px;
+  width: 92px;
+  height: 74px;
   padding: 0;
   border: none;
   background: transparent;
   cursor: pointer;
-  perspective: 900px;
 }
 
-.iw-floating-3d-logo:hover .iw-3d-rotor {
-  animation-duration: 3.2s;
-}
-
-.iw-3d-scene {
-  display: block;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-}
-
-.iw-3d-rotor {
-  display: block;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  animation: iw-logo-spin-360 6.5s linear infinite;
-  will-change: transform;
-}
-
-.iw-3d-face {
+.iw-3d-canvas {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   pointer-events: none;
-  user-select: none;
-  backface-visibility: visible;
 }
 
-/* Soft oval contact shadow only (no plate), synced with rotation */
+/* Soft oval contact shadow only (no plate), synced with 3D rotation */
 .iw-3d-shadow {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: -11px;
+  left: 16%;
+  right: 16%;
+  bottom: -4px;
   height: 9px;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    rgba(10, 30, 94, 0.34) 0%,
+    rgba(10, 30, 94, 0.36) 0%,
     rgba(10, 30, 94, 0.14) 48%,
     rgba(10, 30, 94, 0) 76%
   );
   pointer-events: none;
-  animation: iw-logo-shadow-sync 6.5s linear infinite;
-}
-
-@keyframes iw-logo-spin-360 {
-  from {
-    transform: rotateY(0deg);
-  }
-  to {
-    transform: rotateY(360deg);
-  }
-}
-
-@keyframes iw-logo-shadow-sync {
-  0%, 50%, 100% {
-    transform: scaleX(1);
-    opacity: 0.9;
-  }
-  25%, 75% {
-    transform: scaleX(0.32);
-    opacity: 0.45;
-  }
+  will-change: transform, opacity;
 }
 
 @media (max-width: 640px) {
   .iw-floating-3d-logo {
-    top: 72px;
-    right: 14px;
-    width: 52px;
-    height: 39px;
+    top: 68px;
+    right: 10px;
+    width: 62px;
+    height: 50px;
   }
   .iw-3d-shadow {
-    bottom: -8px;
+    bottom: -3px;
     height: 7px;
   }
 }
