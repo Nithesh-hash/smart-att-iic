@@ -507,11 +507,10 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
         </div>
       </section>
 
-      {/* Join Alpha Unit Banner (UI placeholder — onboarding & InnoPass wired separately) */}
-      <section className="iw-alpha-banner" aria-label="Join Alpha Unit Coordinator Registration">
+      {/* Join Alpha Unit Banner */}
+      <section className="iw-alpha-banner" aria-label="Join Alpha Unit Registration">
         <div className="iw-alpha-banner-content">
-          <span className="iw-alpha-badge">INNOPASS · COORDINATOR</span>
-          <h2 className="iw-alpha-heading">Join Alpha Unit</h2>
+          <h2 className="iw-alpha-heading">InnoPass - Join Alpha Unit</h2>
         </div>
 
         <div className="iw-alpha-actions">

@@ -1221,13 +1221,13 @@
 }
 
 .iw-alpha-heading {
-  margin: 6px 0 2px;
-  font-family: var(--font-primary, 'Inter', sans-serif);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: #0f172a;
-  line-height: 1.25;
+  margin: 0;
+  font-family: 'Unbounded', var(--font-primary, 'Inter', sans-serif);
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #12131a;
+  line-height: 1.2;
 }
 
 .iw-alpha-subtitle {
