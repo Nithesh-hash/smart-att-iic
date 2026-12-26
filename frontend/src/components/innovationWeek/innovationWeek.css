@@ -337,11 +337,11 @@
 .iw-brand-logos {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 22px;
 }
 
 .iw-mini-logo {
-  height: clamp(38px, 4.5vw, 48px);
+  height: clamp(46px, 5.4vw, 60px);
   width: auto;
   object-fit: contain;
 }

@@ -54,8 +54,6 @@ export default function InnovationWeek2027({ onBackToLogin }) {
             <div className="iw-brand-logos">
               <img src="/vit-logo.png" alt="VIT Logo" className="iw-mini-logo" />
               <img src="/iic-logo.png" alt="IIC Logo" className="iw-mini-logo" />
-              <div className="iw-brand-divider" />
-              <img src="/innovation-week-2027-logo.png" alt="Innovation Week 2027" className="iw-mini-logo" />
             </div>
           </div>
 
