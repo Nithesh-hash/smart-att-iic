@@ -1248,16 +1248,16 @@
   flex-shrink: 0;
   background-repeat: repeat-y;
   background-position: center 0;
-  background-size: 68px 1280px;
+  background-size: 68px 1040px;
 }
 
 .iw-fill-left {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='1280' viewBox='0 0 68 1280'%3E%3Cg font-family='Arial Black,system-ui,sans-serif' font-weight='900' font-size='26' letter-spacing='2.5' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='34' y='285' transform='rotate(-90 34 285)' fill='rgba(25,0,89,0.12)'%3EINNOVATION WEEK 2027%3C/text%3E%3Ctext x='34' y='580' transform='rotate(-90 34 580)' fill='rgba(53,107,235,0.42)'%3E%E2%80%A2%3C/text%3E%3Ctext x='34' y='765' transform='rotate(-90 34 765)' fill='none' stroke='rgba(53,107,235,0.32)' stroke-width='1.3'%3EVIT VELLORE%3C/text%3E%3Ctext x='34' y='950' transform='rotate(-90 34 950)' fill='rgba(53,107,235,0.42)'%3E%E2%80%A2%3C/text%3E%3Ctext x='34' y='1100' transform='rotate(-90 34 1100)' fill='rgba(25,0,89,0.12)'%3E15%E2%80%9319 MAR%3C/text%3E%3Ctext x='34' y='1250' transform='rotate(-90 34 1250)' fill='rgba(53,107,235,0.42)'%3E%E2%80%A2%3C/text%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='1040' viewBox='0 0 68 1040'%3E%3Cg font-family='Arial Black,system-ui,sans-serif' font-weight='900' font-size='26' letter-spacing='2' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='34' y='520' transform='rotate(-90 34 520)'%3E%3Ctspan fill='rgba(25,0,89,0.12)'%3EINNOVATION WEEK 2027%3C/tspan%3E%3Ctspan fill='rgba(53,107,235,0.45)'%3E%C2%A0%C2%A0%E2%80%A2%C2%A0%C2%A0%3C/tspan%3E%3Ctspan fill='none' stroke='rgba(53,107,235,0.32)' stroke-width='1.3'%3EVIT VELLORE%3C/tspan%3E%3Ctspan fill='rgba(53,107,235,0.45)'%3E%C2%A0%C2%A0%E2%80%A2%C2%A0%C2%A0%3C/tspan%3E%3Ctspan fill='rgba(25,0,89,0.12)'%3E15%E2%80%9319 MAR%3C/tspan%3E%3Ctspan fill='rgba(53,107,235,0.45)'%3E%C2%A0%C2%A0%E2%80%A2%C2%A0%C2%A0%3C/tspan%3E%3C/text%3E%3C/g%3E%3C/svg%3E");
   animation: iw-bg-scroll-up 20s linear infinite;
 }
 
 .iw-fill-right {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='1280' viewBox='0 0 68 1280'%3E%3Cg font-family='Arial Black,system-ui,sans-serif' font-weight='900' font-size='26' letter-spacing='2.5' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='34' y='190' transform='rotate(90 34 190)' fill='none' stroke='rgba(53,107,235,0.32)' stroke-width='1.3'%3ECOMPETITIONS%3C/text%3E%3Ctext x='34' y='395' transform='rotate(90 34 395)' fill='rgba(53,107,235,0.42)'%3E%E2%80%A2%3C/text%3E%3Ctext x='34' y='555' transform='rotate(90 34 555)' fill='rgba(25,0,89,0.12)'%3EWORKSHOPS%3C/text%3E%3Ctext x='34' y='715' transform='rotate(90 34 715)' fill='rgba(53,107,235,0.42)'%3E%E2%80%A2%3C/text%3E%3Ctext x='34' y='980' transform='rotate(90 34 980)' fill='none' stroke='rgba(53,107,235,0.32)' stroke-width='1.3'%3ESTARTUPS %26amp%3B IDEAS%3C/text%3E%3Ctext x='34' y='1245' transform='rotate(90 34 1245)' fill='rgba(53,107,235,0.42)'%3E%E2%80%A2%3C/text%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='1040' viewBox='0 0 68 1040'%3E%3Cg font-family='Arial Black,system-ui,sans-serif' font-weight='900' font-size='26' letter-spacing='2' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='34' y='520' transform='rotate(90 34 520)'%3E%3Ctspan fill='none' stroke='rgba(53,107,235,0.32)' stroke-width='1.3'%3ECOMPETITIONS%3C/tspan%3E%3Ctspan fill='rgba(53,107,235,0.45)'%3E%C2%A0%C2%A0%E2%80%A2%C2%A0%C2%A0%3C/tspan%3E%3Ctspan fill='rgba(25,0,89,0.12)'%3EWORKSHOPS%3C/tspan%3E%3Ctspan fill='rgba(53,107,235,0.45)'%3E%C2%A0%C2%A0%E2%80%A2%C2%A0%C2%A0%3C/tspan%3E%3Ctspan fill='none' stroke='rgba(53,107,235,0.32)' stroke-width='1.3'%3ESTARTUPS %26amp%3B IDEAS%3C/tspan%3E%3Ctspan fill='rgba(53,107,235,0.45)'%3E%C2%A0%C2%A0%E2%80%A2%C2%A0%C2%A0%3C/tspan%3E%3C/text%3E%3C/g%3E%3C/svg%3E");
   animation: iw-bg-scroll-down 22s linear infinite;
 }
 
@@ -1266,13 +1266,13 @@
     background-position-y: 0;
   }
   to {
-    background-position-y: -1280px;
+    background-position-y: -1040px;
   }
 }
 
 @keyframes iw-bg-scroll-down {
   from {
-    background-position-y: -1280px;
+    background-position-y: -1040px;
   }
   to {
     background-position-y: 0;
