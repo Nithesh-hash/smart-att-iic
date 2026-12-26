@@ -2005,14 +2005,15 @@
   background: transparent;
   cursor: pointer;
   transform-style: preserve-3d;
-  animation: iw-logo-float-3d 4.8s ease-in-out infinite;
-  transition: transform 0.2s ease, filter 0.2s ease;
+  animation: iw-logo-float-3d 7s linear infinite;
+  transition: filter 0.2s ease;
 }
 
 .iw-floating-3d-logo img {
   display: block;
   width: 100%;
   height: auto;
+  backface-visibility: visible;
   filter: drop-shadow(0 12px 18px rgba(10, 30, 94, 0.26));
   pointer-events: none;
   user-select: none;
@@ -2020,18 +2021,24 @@
 
 .iw-floating-3d-logo:hover {
   animation-play-state: paused;
-  transform: perspective(600px) translateY(-4px) scale(1.08) rotateY(-10deg) rotateX(6deg);
+  filter: brightness(1.08);
 }
 
 @keyframes iw-logo-float-3d {
   0% {
-    transform: perspective(600px) translateY(0px) rotateY(-8deg) rotateX(4deg);
+    transform: perspective(700px) translateY(0px) rotateY(0deg);
+  }
+  25% {
+    transform: perspective(700px) translateY(-7px) rotateY(90deg);
   }
   50% {
-    transform: perspective(600px) translateY(-9px) rotateY(8deg) rotateX(-4deg);
+    transform: perspective(700px) translateY(0px) rotateY(180deg);
+  }
+  75% {
+    transform: perspective(700px) translateY(-7px) rotateY(270deg);
   }
   100% {
-    transform: perspective(600px) translateY(0px) rotateY(-8deg) rotateX(4deg);
+    transform: perspective(700px) translateY(0px) rotateY(360deg);
   }
 }
 
