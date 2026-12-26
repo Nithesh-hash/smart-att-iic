@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ShieldCheck, User } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import EventsListingView from './innovationWeek/EventsListingView';
 import CoordinatorScannerView from './innovationWeek/CoordinatorScannerView';
 import IWAdminDashboard from './innovationWeek/IWAdminDashboard';
@@ -79,18 +79,6 @@ export default function InnovationWeek2027({ onBackToLogin }) {
           </div>
 
           <nav className="iw-nav-pills" aria-label="Innovation Week Navigation">
-            <button
-              type="button"
-              className="iw-nav-btn iw-nav-btn-ghost"
-              onClick={() => {
-                setSavedPasses(getAllCachedInnoPasses());
-                setShowProfile(true);
-              }}
-              aria-label="Open Profile and Passes"
-            >
-              <User size={15} />
-              <span>Profile</span>
-            </button>
             {activeSection !== SECTIONS.EVENTS ? (
               <button
                 type="button"
