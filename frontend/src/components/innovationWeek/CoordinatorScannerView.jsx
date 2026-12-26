@@ -31,6 +31,7 @@ import {
   computeEventAttendanceBreakdown
 } from '../../services/eventAttendanceService';
 import {
+  subscribeToIWPolicy,
   fetchPublicEvents,
   fetchCoordinatorProfile,
   loginCoordinatorWithGoogle,
@@ -133,6 +134,17 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [isInitializing, setIsInitializing] = useState(false); // Always prompt fresh VIT Google Sign-In on entry
   const [viewAsCoordinator, setViewAsCoordinator] = useState(false);
   const [unassignedNotice, setUnassignedNotice] = useState(null);
+  const [livePolicy, setLivePolicy] = useState(null);
+
+  // Subscribe to real-time Admin policy updates (Kill-Switch, Time-Window Override, per-event flags)
+  useEffect(() => {
+    const unsub = subscribeToIWPolicy((policy) => {
+      setLivePolicy(policy);
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, []);
 
   // Raw Excel upload state (for missed scans uploaded after event ends)
   const rawFileInputRef = useRef(null);
@@ -1031,8 +1043,39 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     : 'Time TBA';
 
   const timeWindow = getEventTimeWindow(activeSession);
-  const canScanNow = isAdmin || (assignedIdSet.has(selectedEvent.id) && timeWindow.canScan);
-  const canUploadRawNow = isAdmin || (assignedIdSet.has(selectedEvent.id) && timeWindow.canUploadRaw);
+  const evPolicy = livePolicy?.eventsById?.[selectedEvent.id] || {};
+  const globalKillActive = Boolean(livePolicy?.globalKillSwitch);
+  const globalTimeOverride = Boolean(livePolicy?.globalTimeWindowOverride);
+  const eventScanningEnabled = evPolicy.scanningEnabled !== false && selectedEvent.scanningEnabled !== false;
+  const eventTimeOverride = Boolean(
+    evPolicy.allowOutsideTimeWindow ?? selectedEvent.allowOutsideTimeWindow ?? selectedEvent.adminScanningOverride
+  );
+  const effectiveTimeAllowed = timeWindow.canScan || globalTimeOverride || eventTimeOverride;
+  const canScanNow =
+    isAdmin ||
+    (assignedIdSet.has(selectedEvent.id) &&
+      !globalKillActive &&
+      eventScanningEnabled &&
+      effectiveTimeAllowed);
+  const canUploadRawNow = isAdmin || (assignedIdSet.has(selectedEvent.id) && !globalKillActive && (timeWindow.canUploadRaw || globalTimeOverride || eventTimeOverride));
+
+  const blockReasonTitle = !assignedIdSet.has(selectedEvent.id)
+    ? 'This Event Is Not Assigned to You'
+    : globalKillActive
+      ? 'Scanning Paused Globally by Admin'
+      : !eventScanningEnabled
+        ? 'Scanning Disabled for This Event'
+        : 'Scanning Available Only During Event Time';
+
+  const blockReasonMessage = !assignedIdSet.has(selectedEvent.id)
+    ? 'This event is not assigned to you. Please return to the event list and open your assigned event.'
+    : globalKillActive
+      ? 'The Global Scanning Kill-Switch is active. Live OD scanning is temporarily paused across all events.'
+      : !eventScanningEnabled
+        ? 'An Administrator has disabled scanning for this event.'
+        : !effectiveTimeAllowed
+          ? timeWindow.message
+          : accessState.error;
 
   return (
     <div className="iw-coord-bg-stage">
@@ -1278,16 +1321,10 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         <div className="iw-card" style={{ borderColor: '#fecaca', background: '#fef2f2', padding: 28, textAlign: 'center' }}>
           <AlertTriangle size={32} color="#dc2626" style={{ margin: '0 auto 10px' }} />
           <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: '#991b1b' }}>
-            {!assignedIdSet.has(selectedEvent.id)
-              ? 'This Event Is Not Assigned to You'
-              : 'Scanning Available Only During Event Time'}
+            {blockReasonTitle}
           </h3>
           <p style={{ margin: '0 auto 16px', maxWidth: 520, fontSize: 13.5, color: '#7f1d1d' }}>
-            {!assignedIdSet.has(selectedEvent.id)
-              ? 'This event is not assigned to you. Please return to the event list and open your assigned event.'
-              : !timeWindow.canScan
-                ? timeWindow.message
-                : accessState.error}
+            {blockReasonMessage}
           </p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
             {canUploadRawNow && (

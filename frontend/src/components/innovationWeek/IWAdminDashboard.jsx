@@ -25,6 +25,7 @@ import {
   Copy
 } from 'lucide-react';
 import {
+  formatSessionScheduleLine,
   fetchAdminOverview,
   loginAdminWithGoogle,
   createIWEvent,
@@ -63,6 +64,7 @@ export default function IWAdminDashboard() {
   const [adminSessionOk, setAdminSessionOk] = useState(false); // Always prompt VIT Google sign-in on entry
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [gaugeEventScope, setGaugeEventScope] = useState('ALL');
 
   const [activeTab, setActiveTab] = useState(ADMIN_TABS.EVENTS);
   const [overview, setOverview] = useState({
@@ -303,6 +305,32 @@ export default function IWAdminDashboard() {
     }
   };
 
+  const handleChangeDedupeScope = async (ev, nextScope) => {
+    try {
+      await updateIWEvent(ev.id, { dedupeScope: nextScope });
+      window.dispatchEvent(new CustomEvent('iw2027_events_updated'));
+      await loadOverview();
+    } catch (err) {
+      setBannerMsg({ type: 'error', text: err?.message || 'Failed to update deduplication scope.' });
+    }
+  };
+
+  // Distinct Registered vs. OD Scanned circular gauge metrics (never raw scan counts)
+  const gaugeStats = useMemo(() => {
+    if (gaugeEventScope === 'ALL') {
+      const reg = Number(overview.stats?.registeredCount || 0);
+      const od = Number(overview.stats?.odScannedCount || 0);
+      const pct = reg > 0 ? Math.min(100, Math.round((od / reg) * 100)) : 0;
+      return { registered: reg, odScanned: od, pct, label: 'All Events' };
+    }
+    const perEv = overview.stats?.byEventDistinct?.[gaugeEventScope] || {};
+    const evObj = (overview.events || []).find((e) => e.id === gaugeEventScope);
+    const reg = Number(perEv.registeredCount ?? evObj?.registeredCount ?? 0);
+    const od = Number(perEv.odScannedCount ?? evObj?.distinctOdScanned ?? 0);
+    const pct = reg > 0 ? Math.min(100, Math.round((od / reg) * 100)) : 0;
+    return { registered: reg, odScanned: od, pct, label: evObj?.name || 'Selected Event' };
+  }, [gaugeEventScope, overview.stats, overview.events]);
+
   const handleDeleteOrArchiveEvent = async (ev, archiveOnly) => {
     const label = archiveOnly ? `archive "${ev.name}"` : `permanently delete "${ev.name}"`;
     if (!window.confirm(`Are you sure you want to ${label}?`)) return;
@@ -478,13 +506,110 @@ export default function IWAdminDashboard() {
     );
   }
 
+  const gaugeRadius = 30;
+  const gaugeCirc = 2 * Math.PI * gaugeRadius;
+  const gaugeOffset = gaugeCirc * (1 - gaugeStats.pct / 100);
+  const scheduledEventsCount = Number(overview.stats?.scheduledEvents || 0);
+  const tbaEventsCount = Number(overview.stats?.tbaEvents || 0);
+  const globalKillActive = Boolean(overview.settings?.globalKillSwitch);
+
   return (
     <div>
-      {/* Admin KPI Strip */}
-      <div className="iw-kpi-grid">
+      {/* Admin KPI Strip + Distinct Registered vs. OD Scanned Circular Gauge */}
+      <div className="iw-kpi-grid" style={{ alignItems: 'stretch' }}>
+        <div
+          className="iw-kpi-card"
+          onClick={() => {
+            setAttFilterEvent(gaugeEventScope === 'ALL' ? '' : gaugeEventScope);
+            setActiveTab(ADMIN_TABS.ATTENDANCE);
+          }}
+          style={{
+            gridColumn: 'span 2',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            cursor: 'pointer',
+            borderColor: '#c7d2fe',
+            background: '#fafbff'
+          }}
+          title="Click to filter & drill down in Attendance tab"
+        >
+          <svg width="76" height="76" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
+            <circle
+              cx="38"
+              cy="38"
+              r={gaugeRadius}
+              fill="none"
+              stroke="#E2E8F0"
+              strokeWidth="8"
+            />
+            <circle
+              cx="38"
+              cy="38"
+              r={gaugeRadius}
+              fill="none"
+              stroke="#4F46E5"
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray={gaugeCirc}
+              strokeDashoffset={gaugeOffset}
+              transform="rotate(-90 38 38)"
+              style={{ transition: 'stroke-dashoffset 0.35s ease' }}
+            />
+            <text
+              x="38"
+              y="42"
+              textAnchor="middle"
+              style={{
+                fontFamily: 'Inter, system-ui, sans-serif',
+                fontSize: '15px',
+                fontWeight: 800,
+                fill: '#1e1b4b'
+              }}
+            >
+              {gaugeStats.pct}%
+            </text>
+          </svg>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="iw-kpi-label" style={{ color: '#4338ca' }}>Registered vs. OD Scanned</span>
+              <select
+                className="iw-input"
+                value={gaugeEventScope}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setGaugeEventScope(e.target.value)}
+                style={{ width: 'auto', maxWidth: 160, padding: '2px 6px', fontSize: 11.5 }}
+                aria-label="Gauge event scope"
+              >
+                <option value="ALL">All Events</option>
+                {(overview.events || []).filter((ev) => !ev.archived).map((ev) => (
+                  <option key={ev.id} value={ev.id}>{ev.name}</option>
+                ))}
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: '#4F46E5', lineHeight: 1.1 }}>
+                  {gaugeStats.odScanned}
+                </div>
+                <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>OD Scanned (distinct)</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
+                  {gaugeStats.registered}
+                </div>
+                <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Registered (distinct)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="iw-kpi-card">
           <div className="iw-kpi-label">Active Events</div>
           <div className="iw-kpi-value">{overview.stats.totalEvents}</div>
+          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+            {scheduledEventsCount} Scheduled · {tbaEventsCount} TBA
+          </div>
         </div>
         <div className="iw-kpi-card">
           <div className="iw-kpi-label">Scheduled Sessions</div>
@@ -508,7 +633,7 @@ export default function IWAdminDashboard() {
         </div>
       </div>
 
-      {/* Global Override Control & Sub-tabs */}
+      {/* Global Policy Bar & Sub-tabs */}
       <div className="iw-toolbar-card">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
@@ -537,24 +662,62 @@ export default function IWAdminDashboard() {
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#334155' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span
+            className="iw-status-badge iw-status-upcoming"
+            title="Incremented on every global or per-event policy change"
+          >
+            Policy v{overview.settings?.policyVersion || 1}
+          </span>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155' }}>
             <span>Opening (IST):</span>
             <input
               type="time"
               className="iw-input"
-              style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }}
-              value={overview.settings?.openingTime || '09:00'}
-              onChange={(e) => updateIWSettings({ openingDate: '2027-03-15', openingTime: e.target.value }).then(loadOverview)}
+              style={{ width: 'auto', padding: '4px 7px', fontSize: 12 }}
+              value={overview.settings?.openingIST || overview.settings?.openingTime || '09:00'}
+              onChange={(e) => updateIWSettings({ openingDate: '2027-03-15', openingTime: e.target.value, openingIST: e.target.value }).then(loadOverview)}
             />
           </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+            <span>Closing / Cutoff (IST):</span>
+            <input
+              type="time"
+              className="iw-input"
+              style={{ width: 'auto', padding: '4px 7px', fontSize: 12 }}
+              value={overview.settings?.closingIST || overview.settings?.closingTime || '18:00'}
+              onChange={(e) => updateIWSettings({ closingTime: e.target.value, closingIST: e.target.value }).then(loadOverview)}
+            />
+          </label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
             <input
               type="checkbox"
-              checked={Boolean(overview.settings?.allowGlobalOverride)}
-              onChange={(e) => updateIWSettings({ allowGlobalOverride: e.target.checked }).then(loadOverview)}
+              checked={Boolean(overview.settings?.globalTimeWindowOverride ?? overview.settings?.allowGlobalOverride)}
+              onChange={(e) => updateIWSettings({ allowGlobalOverride: e.target.checked, globalTimeWindowOverride: e.target.checked }).then(loadOverview)}
             />
             <span>Global Time-Window Override</span>
+          </label>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              padding: '4px 10px',
+              borderRadius: 9999,
+              border: `1px solid ${globalKillActive ? '#dc2626' : '#cbd5e1'}`,
+              background: globalKillActive ? '#fef2f2' : '#ffffff',
+              color: globalKillActive ? '#b91c1c' : '#334155'
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={globalKillActive}
+              onChange={(e) => updateIWSettings({ globalKillSwitch: e.target.checked }).then(loadOverview)}
+            />
+            <span>Global Scanning Kill-Switch</span>
           </label>
           <button type="button" className="iw-btn-secondary" onClick={loadOverview} disabled={isLoading}>
             <RefreshCw size={14} className={isLoading ? 'spinning-icon' : ''} />
@@ -624,7 +787,9 @@ export default function IWAdminDashboard() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Chronological Event Schedule</h2>
-              <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>Create multi-session Innovation Week events and control live scanning windows.</p>
+              <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
+                {scheduledEventsCount} Scheduled · {tbaEventsCount} TBA · Create multi-session events and manage live scanning policies.
+              </p>
             </div>
             <button type="button" className="iw-btn-primary" onClick={openCreateEventModal}>
               <Plus size={16} />
@@ -670,18 +835,26 @@ export default function IWAdminDashboard() {
                             )}
                           </td>
                           <td>
-                            {(ev.sessions || []).map((s) => (
-                              <div key={s.id} style={{ fontSize: 12.5, marginBottom: 4 }}>
-                                <strong>{s.label}:</strong> {s.date} · {s.startTime}–{s.endTime} · {s.venue}
-                              </div>
-                            ))}
+                            {(ev.sessions || []).map((s) => {
+                              const fmt = formatSessionScheduleLine(s);
+                              return (
+                                <div key={s.id} style={{ fontSize: 12.5, marginBottom: 4 }}>
+                                  <strong>{s.label}:</strong> {fmt.summary}
+                                </div>
+                              );
+                            })}
                           </td>
                           <td>
-                            <span className={`iw-status-badge ${
-                              ev.status === 'Active' ? 'iw-status-active' : ev.status === 'Completed' ? 'iw-status-completed' : 'iw-status-upcoming'
-                            }`}>
-                              {ev.status}
-                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                              <span className={`iw-status-badge ${
+                                ev.status === 'Active' ? 'iw-status-active' : ev.status === 'Completed' ? 'iw-status-completed' : 'iw-status-upcoming'
+                              }`}>
+                                {ev.status}
+                              </span>
+                              <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 700 }}>
+                                Policy v{ev.policyVersion || 1}
+                              </span>
+                            </div>
                           </td>
                           <td>
                             <div style={{ fontWeight: 700, color: '#047857' }}>{ev.successfulScans || 0} valid</div>
@@ -702,10 +875,22 @@ export default function IWAdminDashboard() {
                               <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                                 <input
                                   type="checkbox"
-                                  checked={Boolean(ev.adminScanningOverride)}
-                                  onChange={() => handleToggleEventFlag(ev, 'adminScanningOverride')}
+                                  checked={Boolean(ev.allowOutsideTimeWindow ?? ev.adminScanningOverride)}
+                                  onChange={() => handleToggleEventFlag(ev, 'allowOutsideTimeWindow')}
                                 />
                                 <span>Allow Outside Time Window</span>
+                              </label>
+                              <label style={{ fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 6, color: '#475569' }}>
+                                <span>Dedupe:</span>
+                                <select
+                                  className="iw-input"
+                                  value={ev.dedupeScope === 'per_session' ? 'per_session' : 'per_event'}
+                                  onChange={(e) => handleChangeDedupeScope(ev, e.target.value)}
+                                  style={{ width: 'auto', padding: '2px 6px', fontSize: 11.5 }}
+                                >
+                                  <option value="per_event">Per Event</option>
+                                  <option value="per_session">Per Session</option>
+                                </select>
                               </label>
                             </div>
                           </td>
@@ -722,7 +907,19 @@ export default function IWAdminDashboard() {
                               <button
                                 type="button"
                                 className="iw-btn-secondary"
-                                style={{ padding: '5px 9px', fontSize: 12, color: '#dc2626', borderColor: '#fecaca' }}
+                                disabled={(ev.successfulScans || 0) > 0}
+                                title={
+                                  (ev.successfulScans || 0) > 0
+                                    ? 'Hard delete is disabled when scans exist — use Archive instead.'
+                                    : 'Permanently delete event (zero scans)'
+                                }
+                                style={{
+                                  padding: '5px 9px',
+                                  fontSize: 12,
+                                  color: (ev.successfulScans || 0) > 0 ? '#94a3b8' : '#dc2626',
+                                  borderColor: (ev.successfulScans || 0) > 0 ? '#e2e8f0' : '#fecaca',
+                                  cursor: (ev.successfulScans || 0) > 0 ? 'not-allowed' : 'pointer'
+                                }}
                                 onClick={() => handleDeleteOrArchiveEvent(ev, false)}
                               >
                                 <Trash2 size={13} />

@@ -15,7 +15,8 @@ import {
   updateDoc,
   deleteDoc,
   query,
-  where
+  where,
+  onSnapshot
 } from 'firebase/firestore';
 import { getDb } from '../firebase/firebaseConfig';
 import { getStudentAuth } from './studentAuthService';
@@ -29,7 +30,8 @@ const COLLECTIONS = {
   SESSIONS: 'iw2027_sessions',
   COORDINATORS: 'iw2027_coordinators',
   ATTENDANCE: 'iw2027_attendance',
-  SETTINGS: 'iw2027_settings'
+  SETTINGS: 'iw2027_settings',
+  ROSTERS: 'event_rosters'
 };
 
 const SEED_ADMIN_EMAIL = 'nitheshkumar.t2024@vitstudent.ac.in';
@@ -37,6 +39,20 @@ const SEED_ADMIN_NAME = 'Nithesh Kumar T';
 const SEED_ADMIN_REG_NO = '24MIS0319';
 
 const VIT_REG_REGEX = /^\d{2}[A-Z]{3}\d{4}$/;
+
+const DEFAULT_SETTINGS = {
+  openingDate: '2027-03-15',
+  openingTime: '09:00',
+  openingIST: '09:00',
+  closingTime: '18:00',
+  closingIST: '18:00',
+  allowGlobalOverride: false,
+  globalTimeWindowOverride: false,
+  globalKillSwitch: false,
+  scanningGloballyEnabled: true,
+  policyVersion: 1,
+  updatedAt: ''
+};
 
 // In-memory active session (also mirrored to sessionStorage for same-tab reloads during scanning)
 const COORD_SESSION_KEY = 'iw2027_active_coord_session';
@@ -64,6 +80,121 @@ function isValidVitStudentEmail(email) {
 
 function isValidVitRegNo(reg) {
   return VIT_REG_REGEX.test(normalizeRegNo(reg));
+}
+
+function isTBAText(val) {
+  const s = String(val || '').trim();
+  return !s || /\b(tba|tbd|unscheduled)\b/i.test(s);
+}
+
+/**
+ * Cleanly formats a session date/time/venue without trailing dashes (never "Time TBA–").
+ */
+export function formatSessionScheduleLine(sess) {
+  const dateRaw = String(sess?.dateIST || sess?.date || '').trim();
+  const startRaw = String(sess?.startIST || sess?.startTime || '').trim();
+  const endRaw = String(sess?.endIST || sess?.endTime || '').trim();
+  const venueRaw = String(sess?.venue || '').trim() || 'VIT Vellore';
+
+  const datePart = isTBAText(dateRaw) ? 'Dates TBA' : dateRaw;
+  let timePart = 'Time TBA';
+  if (!isTBAText(startRaw) && !isTBAText(endRaw)) {
+    timePart = `${startRaw} – ${endRaw}`;
+  } else if (!isTBAText(startRaw)) {
+    timePart = startRaw;
+  }
+
+  return {
+    datePart,
+    timePart,
+    venuePart: venueRaw,
+    isTBA: isTBAText(dateRaw) || isTBAText(startRaw),
+    summary: `${datePart} · ${timePart} · ${venueRaw}`
+  };
+}
+
+/**
+ * Normalizes a raw session object into the canonical Innovation Week session schema.
+ */
+function normalizeSession(s, eventId, idx = 0) {
+  const dateIST = String(s?.dateIST ?? s?.date ?? '').trim();
+  const startIST = String(s?.startIST ?? s?.startTime ?? '').trim();
+  const endIST = String(s?.endIST ?? s?.endTime ?? '').trim();
+  const isTBA = Boolean(s?.isTBA ?? (isTBAText(dateIST) || isTBAText(startIST)));
+  const sessionId = s?.sessionId || s?.id || `${eventId}__s${idx + 1}`;
+  return {
+    id: sessionId,
+    sessionId,
+    eventId,
+    label: String(s?.label || `Session ${idx + 1}`).trim(),
+    date: dateIST,
+    dateIST,
+    startTime: isTBA && isTBAText(startIST) ? 'Time TBA' : startIST,
+    startIST: isTBA && isTBAText(startIST) ? '' : startIST,
+    endTime: isTBAText(endIST) ? '' : endIST,
+    endIST: isTBAText(endIST) ? '' : endIST,
+    venue: String(s?.venue || 'VIT Vellore').trim(),
+    isTBA,
+    scanningEnabled: s?.scanningEnabled !== false
+  };
+}
+
+/**
+ * Normalizes a raw event object into the canonical Innovation Week Event & Policy schema.
+ */
+function normalizeEvent(ev, sessList = [], stats = {}, assignedRegNos = []) {
+  const eventId = ev.eventId || ev.id;
+  const sessions = (sessList.length > 0 ? sessList : (Array.isArray(ev.sessions) ? ev.sessions : []))
+    .map((s, idx) => normalizeSession(s, eventId, idx))
+    .sort((a, b) => String(a.dateIST || '9999').localeCompare(String(b.dateIST || '9999')));
+  const firstSess = sessions[0] || {};
+  const primaryDate = /^\d{4}-\d{2}-\d{2}$/.test(String(ev.primaryDate || firstSess.dateIST || ''))
+    ? String(ev.primaryDate || firstSess.dateIST)
+    : '';
+  const isTBA = !primaryDate || sessions.every((s) => s.isTBA);
+
+  const allowOutsideTimeWindow = Boolean(
+    ev.allowOutsideTimeWindow ?? ev.adminScanningOverride ?? false
+  );
+  const dedupeScope = ev.dedupeScope === 'per_session' ? 'per_session' : 'per_event';
+  const scanningEnabled = ev.scanningEnabled !== false;
+
+  const successfulScans = stats.successful || 0;
+  const duplicateScans = stats.duplicate || 0;
+  const invalidScans = stats.invalid || 0;
+  const distinctOdScanned = stats.distinctRegs ? stats.distinctRegs.size : successfulScans;
+  const registeredCount = stats.registeredCount || 0;
+
+  return {
+    ...ev,
+    id: eventId,
+    eventId,
+    name: ev.title || ev.name || 'Untitled Event',
+    title: ev.title || ev.name || 'Untitled Event',
+    description: ev.shortDescription || ev.description || '',
+    shortDescription: ev.shortDescription || ev.description || '',
+    category: ev.category || 'Innovation Week 2027',
+    status: ev.status || 'Upcoming',
+    sessions,
+    primaryDate,
+    isTBA,
+    scanningEnabled,
+    allowOutsideTimeWindow,
+    adminScanningOverride: allowOutsideTimeWindow,
+    dedupeScope,
+    assignedCoordinatorRegNos: Array.from(new Set([
+      ...(Array.isArray(ev.assignedCoordinatorRegNos) ? ev.assignedCoordinatorRegNos : []),
+      ...assignedRegNos
+    ].map(normalizeRegNo).filter(Boolean))),
+    policyVersion: Number(ev.policyVersion || 1),
+    updatedAt: ev.updatedAt || '',
+    totalScanned: successfulScans,
+    successfulScans,
+    duplicateScans,
+    invalidScans,
+    distinctOdScanned,
+    registeredCount
+  };
 }
 
 function formatISTDateTime(date = new Date()) {
@@ -135,7 +266,7 @@ function triggerBlobDownload(blob, filename) {
 }
 
 // --------------------------------------------------------------------------
-// 1. Seed & Event Helpers
+// 1. Seed & Event Helpers (Atomic Mutex)
 // --------------------------------------------------------------------------
 
 let seedChecked = false;
@@ -161,17 +292,23 @@ async function ensureOfficialEventsInFirestore(db) {
             const { sessions = [], ...eventFields } = ev;
             await setDoc(doc(db, COLLECTIONS.EVENTS, ev.id), {
               ...eventFields,
+              eventId: ev.id,
+              title: ev.name,
+              shortDescription: ev.description || '',
               archived: false,
               scanningEnabled: true,
+              allowOutsideTimeWindow: false,
+              adminScanningOverride: false,
+              dedupeScope: 'per_event',
+              assignedCoordinatorRegNos: [],
+              policyVersion: 1,
               createdAt: now,
               updatedAt: now
             }, { merge: true });
             await Promise.all(
-              sessions.map((sess) =>
+              sessions.map((sess, idx) =>
                 setDoc(doc(db, COLLECTIONS.SESSIONS, sess.id), {
-                  ...sess,
-                  eventId: ev.id,
-                  scanningEnabled: true,
+                  ...normalizeSession(sess, ev.id, idx),
                   createdAt: now,
                   updatedAt: now
                 }, { merge: true })
@@ -191,20 +328,128 @@ async function ensureOfficialEventsInFirestore(db) {
   await seedPromise;
 }
 
+function normalizeSettings(raw = {}) {
+  const openingIST = raw.openingIST || raw.openingTime || DEFAULT_SETTINGS.openingIST;
+  const closingIST = raw.closingIST || raw.closingTime || DEFAULT_SETTINGS.closingIST;
+  const globalTimeWindowOverride = Boolean(
+    raw.globalTimeWindowOverride ?? raw.allowGlobalOverride ?? false
+  );
+  const globalKillSwitch = Boolean(raw.globalKillSwitch ?? false);
+  return {
+    ...DEFAULT_SETTINGS,
+    ...raw,
+    openingTime: openingIST,
+    openingIST,
+    closingTime: closingIST,
+    closingIST,
+    allowGlobalOverride: globalTimeWindowOverride,
+    globalTimeWindowOverride,
+    globalKillSwitch,
+    scanningGloballyEnabled: !globalKillSwitch,
+    policyVersion: Number(raw.policyVersion || 1),
+    updatedAt: raw.updatedAt || ''
+  };
+}
+
+async function fetchRegisteredRegsByEvent(db) {
+  const map = new Map();
+  const allRegs = new Set();
+  try {
+    const snap = await getDocs(collection(db, COLLECTIONS.ROSTERS));
+    snap.docs.forEach((d) => {
+      const data = d.data() || {};
+      const list = Array.isArray(data.students)
+        ? data.students
+        : data.studentsMap
+          ? Object.values(data.studentsMap)
+          : [];
+      const regs = new Set();
+      list.forEach((s) => {
+        const rn = normalizeRegNo(s?.regNo);
+        if (rn) {
+          regs.add(rn);
+          allRegs.add(rn);
+        }
+      });
+      map.set(d.id, regs);
+    });
+  } catch {
+    // ignore if roster collection unreadable
+  }
+  return { byEvent: map, globalDistinct: allRegs };
+}
+
 async function loadAllEventsWithSessions(db, includeArchived = false) {
   await ensureOfficialEventsInFirestore(db);
-  const [evSnap, sessSnap, attSnap] = await Promise.all([
+  const [evSnap, sessSnap, attSnap, coordSnap, rostersInfo] = await Promise.all([
     getDocs(collection(db, COLLECTIONS.EVENTS)),
     getDocs(collection(db, COLLECTIONS.SESSIONS)),
-    getDocs(collection(db, COLLECTIONS.ATTENDANCE))
+    getDocs(collection(db, COLLECTIONS.ATTENDANCE)),
+    getDocs(collection(db, COLLECTIONS.COORDINATORS)).catch(() => ({ docs: [] })),
+    fetchRegisteredRegsByEvent(db)
   ]);
 
-  const countByEvent = new Map();
+  const statsByEvent = new Map();
+  const globalDistinctOd = new Set();
+  let totalSuccessfulScans = 0;
+  let totalDuplicateScans = 0;
+  let totalInvalidScans = 0;
+
   attSnap.docs.forEach((d) => {
-    const data = d.data();
-    if (data?.status !== 'invalid') {
-      countByEvent.set(data.eventId, (countByEvent.get(data.eventId) || 0) + 1);
+    const data = d.data() || {};
+    const evId = data.eventId;
+    if (!evId) return;
+    if (!statsByEvent.has(evId)) {
+      statsByEvent.set(evId, {
+        successful: 0,
+        duplicate: 0,
+        invalid: 0,
+        distinctRegs: new Set(),
+        registeredCount: rostersInfo.byEvent.get(evId)?.size || 0
+      });
     }
+    const st = statsByEvent.get(evId);
+    if (data.status === 'invalid') {
+      st.invalid += 1;
+      totalInvalidScans += 1;
+    } else if (data.status === 'duplicate') {
+      st.duplicate += 1;
+      totalDuplicateScans += 1;
+    } else {
+      st.successful += 1;
+      totalSuccessfulScans += 1;
+      const rn = normalizeRegNo(data.regNo);
+      if (rn) {
+        st.distinctRegs.add(rn);
+        globalDistinctOd.add(rn);
+      }
+    }
+  });
+
+  // Attach registered count even for events with 0 scans
+  rostersInfo.byEvent.forEach((regSet, evId) => {
+    if (!statsByEvent.has(evId)) {
+      statsByEvent.set(evId, {
+        successful: 0,
+        duplicate: 0,
+        invalid: 0,
+        distinctRegs: new Set(),
+        registeredCount: regSet.size
+      });
+    }
+  });
+
+  const assignedRegNosByEvent = new Map();
+  coordSnap.docs.forEach((d) => {
+    const c = d.data() || {};
+    if (c.isActive === false) return;
+    const rn = normalizeRegNo(c.regNo);
+    if (!rn) return;
+    (Array.isArray(c.assignedEventIds) ? c.assignedEventIds : []).forEach((evId) => {
+      const list = assignedRegNosByEvent.get(evId) || [];
+      list.push(rn);
+      assignedRegNosByEvent.set(evId, list);
+    });
   });
 
   const sessionsByEvent = new Map();
@@ -216,24 +461,19 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
   });
 
   let events = evSnap.docs.map((d) => {
-    const ev = { id: d.id, ...d.data() };
-    const sessList = (sessionsByEvent.get(ev.id) || []).sort((a, b) =>
-      String(a.date || '').localeCompare(String(b.date || ''))
+    const rawEv = { id: d.id, ...d.data() };
+    return normalizeEvent(
+      rawEv,
+      sessionsByEvent.get(rawEv.id) || [],
+      statsByEvent.get(rawEv.id) || {},
+      assignedRegNosByEvent.get(rawEv.id) || []
     );
-    const firstSess = sessList[0] || {};
-    return {
-      ...ev,
-      sessions: sessList.length > 0 ? sessList : (Array.isArray(ev.sessions) ? ev.sessions : []),
-      primaryDate: ev.primaryDate || firstSess.date || '',
-      totalScanned: countByEvent.get(ev.id) || 0
-    };
   });
 
   if (events.length === 0) {
-    events = OFFICIAL_IW2027_EVENTS.map((ev) => ({
-      ...ev,
-      totalScanned: countByEvent.get(ev.id) || 0
-    }));
+    events = OFFICIAL_IW2027_EVENTS.map((ev) =>
+      normalizeEvent(ev, ev.sessions || [], statsByEvent.get(ev.id) || [], [])
+    );
   }
 
   if (!includeArchived) {
@@ -241,7 +481,26 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
   }
 
   events.sort((a, b) => (a.order || 999) - (b.order || 999));
-  return events;
+
+  return {
+    events,
+    aggregates: {
+      totalSuccessfulScans,
+      totalDuplicateScans,
+      totalInvalidScans,
+      registeredCount: rostersInfo.globalDistinct.size,
+      odScannedCount: globalDistinctOd.size,
+      byEventDistinct: Object.fromEntries(
+        Array.from(statsByEvent.entries()).map(([evId, st]) => [
+          evId,
+          {
+            registeredCount: st.registeredCount,
+            odScannedCount: st.distinctRegs.size
+          }
+        ])
+      )
+    }
+  };
 }
 
 // --------------------------------------------------------------------------
@@ -251,11 +510,11 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
 export async function fsFetchPublicEvents() {
   try {
     const db = getDb();
-    const events = await loadAllEventsWithSessions(db, false);
+    const { events } = await loadAllEventsWithSessions(db, false);
     const dates = Array.from(
       new Set(
         events
-          .flatMap((e) => (e.sessions || []).map((s) => s.date))
+          .flatMap((e) => (e.sessions || []).map((s) => s.dateIST || s.date))
           .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')))
       )
     ).sort();
@@ -278,14 +537,82 @@ export async function fsFetchPublicEvents() {
 
 export async function fsFetchPublicEventDetails(eventId) {
   const db = getDb();
-  const events = await loadAllEventsWithSessions(db, false);
+  const { events } = await loadAllEventsWithSessions(db, false);
   const found = events.find((e) => e.id === eventId);
   if (!found) throw makeError('Event not found.', 404);
   return { event: found };
 }
 
 // --------------------------------------------------------------------------
-// 3. Google Sign-In (Coordinator & Admin — Free Spark Plan)
+// 3. Live Policy Subscription Contract (Admin ↔ Coordinator Site Sync)
+// --------------------------------------------------------------------------
+
+export function fsSubscribeToIWPolicy(callback) {
+  let active = true;
+  let latestSettings = normalizeSettings(DEFAULT_SETTINGS);
+  let latestEventsById = {};
+
+  const emit = () => {
+    if (!active) return;
+    callback({
+      policyVersion: latestSettings.policyVersion,
+      globalKillSwitch: latestSettings.globalKillSwitch,
+      globalTimeWindowOverride: latestSettings.globalTimeWindowOverride,
+      openingIST: latestSettings.openingIST,
+      closingIST: latestSettings.closingIST,
+      updatedAt: latestSettings.updatedAt,
+      eventsById: latestEventsById
+    });
+  };
+
+  try {
+    const db = getDb();
+    const unsubSettings = onSnapshot(
+      doc(db, COLLECTIONS.SETTINGS, 'global'),
+      (snap) => {
+        latestSettings = normalizeSettings(snap.exists() ? snap.data() : {});
+        emit();
+      },
+      () => emit()
+    );
+
+    const unsubEvents = onSnapshot(
+      collection(db, COLLECTIONS.EVENTS),
+      (snap) => {
+        const map = {};
+        snap.docs.forEach((d) => {
+          const ev = d.data() || {};
+          map[d.id] = {
+            eventId: d.id,
+            scanningEnabled: ev.scanningEnabled !== false,
+            allowOutsideTimeWindow: Boolean(ev.allowOutsideTimeWindow ?? ev.adminScanningOverride ?? false),
+            dedupeScope: ev.dedupeScope === 'per_session' ? 'per_session' : 'per_event',
+            policyVersion: Number(ev.policyVersion || 1),
+            archived: Boolean(ev.archived),
+            updatedAt: ev.updatedAt || ''
+          };
+        });
+        latestEventsById = map;
+        emit();
+      },
+      () => emit()
+    );
+
+    return () => {
+      active = false;
+      unsubSettings();
+      unsubEvents();
+    };
+  } catch {
+    emit();
+    return () => {
+      active = false;
+    };
+  }
+}
+
+// --------------------------------------------------------------------------
+// 4. Google Sign-In (Coordinator & Admin — Free Spark Plan)
 // --------------------------------------------------------------------------
 
 async function getVerifiedGoogleEmail() {
@@ -345,14 +672,16 @@ export async function fsLoginAdminWithGoogle() {
   const db = getDb();
 
   if (email === SEED_ADMIN_EMAIL) {
-    const adminUser = {
-      id: `iw_admin_${SEED_ADMIN_REG_NO}`,
-      name: user.displayName || SEED_ADMIN_NAME,
-      email: SEED_ADMIN_EMAIL,
-      reg_no: SEED_ADMIN_REG_NO,
-      role: 'admin'
+    return {
+      success: true,
+      user: {
+        id: `iw_admin_${SEED_ADMIN_REG_NO}`,
+        name: user.displayName || SEED_ADMIN_NAME,
+        email: SEED_ADMIN_EMAIL,
+        reg_no: SEED_ADMIN_REG_NO,
+        role: 'admin'
+      }
     };
-    return { success: true, user: adminUser };
   }
 
   const usersSnap = await getDocs(
@@ -379,12 +708,11 @@ export async function fsFetchCoordinatorProfile() {
     throw makeError('Coordinator authentication required.', 401);
   }
   const db = getDb();
-  const allEvents = await loadAllEventsWithSessions(db, false);
+  const { events } = await loadAllEventsWithSessions(db, false);
   if (coord.isGlobalAdmin) {
-    return { coordinator: coord, events: allEvents };
+    return { coordinator: coord, events };
   }
 
-  // Refresh coordinator assignments from Firestore
   const cSnap = await getDoc(doc(db, COLLECTIONS.COORDINATORS, coord.id));
   if (!cSnap.exists() || cSnap.data()?.isActive !== true) {
     setCoordSession(null);
@@ -395,12 +723,12 @@ export async function fsFetchCoordinatorProfile() {
   const assignedSet = new Set(freshCoord.assignedEventIds || []);
   return {
     coordinator: freshCoord,
-    events: allEvents.filter((e) => assignedSet.has(e.id))
+    events: events.filter((e) => assignedSet.has(e.id))
   };
 }
 
 // --------------------------------------------------------------------------
-// 4. Coordinator Scanning & Attendance (Atomic Duplicate-Safe)
+// 5. Coordinator Scanning & Attendance (Policy-Gated + Dedupe Scope)
 // --------------------------------------------------------------------------
 
 export async function fsVerifyCoordinatorEventAccess(eventId, sessionId = '') {
@@ -408,21 +736,35 @@ export async function fsVerifyCoordinatorEventAccess(eventId, sessionId = '') {
   if (!coord) throw makeError('Coordinator authentication required.', 401);
 
   const db = getDb();
-  const allEvents = await loadAllEventsWithSessions(db, true);
-  const ev = allEvents.find((e) => e.id === eventId);
+  const [{ events }, settingsSnap] = await Promise.all([
+    loadAllEventsWithSessions(db, true),
+    getDoc(doc(db, COLLECTIONS.SETTINGS, 'global'))
+  ]);
+  const settings = normalizeSettings(settingsSnap.exists() ? settingsSnap.data() : {});
+  const ev = events.find((e) => e.id === eventId);
   if (!ev) throw makeError('Event not found.', 404);
 
   if (!coord.isGlobalAdmin && !(coord.assignedEventIds || []).includes(eventId)) {
     throw makeError('This event is not assigned to you.', 403);
   }
 
+  if (settings.globalKillSwitch && !coord.isGlobalAdmin) {
+    throw makeError('Scanning is temporarily paused globally by the Administrator (Kill-Switch active).', 403);
+  }
+  if (ev.scanningEnabled === false && !coord.isGlobalAdmin) {
+    throw makeError('Scanning is currently disabled for this event by the Administrator.', 403);
+  }
+
   const sess = (ev.sessions || []).find((s) => s.id === sessionId) || ev.sessions?.[0] || {
     id: `${eventId}__default`,
+    sessionId: `${eventId}__default`,
     label: 'Main Session',
     date: ev.primaryDate || 'Dates TBA',
+    dateIST: ev.primaryDate || 'Dates TBA',
     startTime: 'Time TBA',
     endTime: '',
-    venue: 'VIT Vellore'
+    venue: 'VIT Vellore',
+    isTBA: true
   };
 
   const attSnap = await getDocs(
@@ -430,22 +772,61 @@ export async function fsVerifyCoordinatorEventAccess(eventId, sessionId = '') {
   );
   const recentRecords = attSnap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((r) => r.status !== 'invalid')
+    .filter((r) => r.status !== 'invalid' && r.status !== 'duplicate')
     .sort((a, b) => String(b.scannedAt || '').localeCompare(String(a.scannedAt || '')));
 
   return {
     allowed: true,
     session: sess,
+    eventPolicy: {
+      scanningEnabled: ev.scanningEnabled !== false,
+      allowOutsideTimeWindow: Boolean(ev.allowOutsideTimeWindow),
+      dedupeScope: ev.dedupeScope || 'per_event',
+      policyVersion: ev.policyVersion || 1
+    },
+    globalPolicy: {
+      globalKillSwitch: settings.globalKillSwitch,
+      globalTimeWindowOverride: settings.globalTimeWindowOverride,
+      openingIST: settings.openingIST,
+      closingIST: settings.closingIST,
+      policyVersion: settings.policyVersion
+    },
     adminOverride: Boolean(coord.isGlobalAdmin),
     recentRecords
   };
 }
 
-export async function fsSubmitCoordinatorScan(eventId, { sessionId, regNo, studentName = '', source = 'Mobile Barcode Scanner', isManualEntry = false }) {
+export async function fsSubmitCoordinatorScan(
+  eventId,
+  { sessionId, regNo, studentName = '', source = 'Mobile Barcode Scanner', isManualEntry = false }
+) {
   const coord = getCoordSession();
   if (!coord) return { success: false, unauthorized: true, message: 'Coordinator authentication required.' };
   if (!coord.isGlobalAdmin && !(coord.assignedEventIds || []).includes(eventId)) {
     return { success: false, unauthorized: true, message: 'This event is not assigned to you.' };
+  }
+
+  const db = getDb();
+  const [settingsSnap, evSnap] = await Promise.all([
+    getDoc(doc(db, COLLECTIONS.SETTINGS, 'global')),
+    getDoc(doc(db, COLLECTIONS.EVENTS, eventId))
+  ]);
+  const settings = normalizeSettings(settingsSnap.exists() ? settingsSnap.data() : {});
+  const evData = evSnap.exists() ? evSnap.data() : {};
+
+  if (settings.globalKillSwitch && !coord.isGlobalAdmin) {
+    return {
+      success: false,
+      unauthorized: true,
+      message: 'Global Scanning Kill-Switch is active. Scanning is paused across all events.'
+    };
+  }
+  if (evData.scanningEnabled === false && !coord.isGlobalAdmin) {
+    return {
+      success: false,
+      unauthorized: true,
+      message: 'Scanning is disabled for this event by the Administrator.'
+    };
   }
 
   const cleanReg = normalizeRegNo(regNo);
@@ -453,9 +834,11 @@ export async function fsSubmitCoordinatorScan(eventId, { sessionId, regNo, stude
     return { success: false, invalidId: true, message: `Invalid registration number: ${regNo}` };
   }
 
-  const db = getDb();
+  const dedupeScope = evData.dedupeScope === 'per_session' ? 'per_session' : 'per_event';
   const safeSessId = sessionId || `${eventId}__default`;
-  const recordId = `${eventId}__${safeSessId}__${cleanReg}`;
+  const recordId = dedupeScope === 'per_session'
+    ? `${eventId}__${safeSessId}__${cleanReg}`
+    : `${eventId}__${cleanReg}`;
   const docRef = doc(db, COLLECTIONS.ATTENDANCE, recordId);
 
   const existing = await getDoc(docRef);
@@ -464,7 +847,10 @@ export async function fsSubmitCoordinatorScan(eventId, { sessionId, regNo, stude
       success: false,
       isDuplicate: true,
       existingRecord: { id: existing.id, ...existing.data() },
-      message: 'Already marked present for this event.'
+      message:
+        dedupeScope === 'per_session'
+          ? 'Already marked present for this session.'
+          : 'Already marked present for this event.'
     };
   }
 
@@ -483,6 +869,7 @@ export async function fsSubmitCoordinatorScan(eventId, { sessionId, regNo, stude
     coordinatorEmail: coord.email,
     coordinatorName: coord.name,
     coordinatorRegNo: coord.regNo,
+    dedupeScope,
     status: 'present'
   };
 
@@ -501,7 +888,25 @@ export async function fsSubmitCoordinatorScan(eventId, { sessionId, regNo, stude
   }
 }
 
-export async function fsLogInvalidCoordinatorScan() {
+export async function fsLogInvalidCoordinatorScan(eventId, { sessionId, rawInput, source }) {
+  try {
+    const db = getDb();
+    const dt = formatISTDateTime(new Date());
+    const logId = `inv_${eventId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    await setDoc(doc(db, COLLECTIONS.ATTENDANCE, logId), {
+      id: logId,
+      eventId,
+      sessionId: sessionId || '',
+      regNo: String(rawInput || '').slice(0, 40),
+      source: source || 'Scanner',
+      attendanceDate: dt.attendanceDate,
+      attendanceTime: dt.attendanceTime,
+      scannedAt: dt.iso,
+      status: 'invalid'
+    });
+  } catch {
+    // non-fatal
+  }
   return null;
 }
 
@@ -516,15 +921,14 @@ export async function fsDeleteCoordinatorAttendanceRecord(eventId, recordId) {
 }
 
 // --------------------------------------------------------------------------
-// 5. Admin Dashboard CRUD & Overview
+// 6. Admin Dashboard CRUD, Policy Versioning & Overview
 // --------------------------------------------------------------------------
 
 export async function fsFetchAdminOverview() {
   const db = getDb();
-  const [events, coordSnap, attSnap, settingsSnap] = await Promise.all([
+  const [{ events, aggregates }, coordSnap, settingsSnap] = await Promise.all([
     loadAllEventsWithSessions(db, true),
     getDocs(collection(db, COLLECTIONS.COORDINATORS)),
-    getDocs(collection(db, COLLECTIONS.ATTENDANCE)),
     getDoc(doc(db, COLLECTIONS.SETTINGS, 'global'))
   ]);
 
@@ -532,23 +936,40 @@ export async function fsFetchAdminOverview() {
     .map((d) => buildSanitizedCoordinator({ id: d.id, ...d.data() }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const validScans = attSnap.docs.filter((d) => d.data()?.status !== 'invalid').length;
   const activeEvents = events.filter((e) => !e.archived);
+  const scheduledEventsCount = activeEvents.filter((e) => !e.isTBA).length;
+  const tbaEventsCount = activeEvents.filter((e) => e.isTBA).length;
   const totalSessions = activeEvents.reduce((sum, e) => sum + (e.sessions?.length || 0), 0);
+  const settings = normalizeSettings(settingsSnap.exists() ? settingsSnap.data() : {});
 
   return {
     events,
     coordinators,
-    settings: settingsSnap.exists()
-      ? settingsSnap.data()
-      : { scanningGloballyEnabled: true, allowTimeOverride: false },
+    settings,
+    policy: {
+      policyVersion: settings.policyVersion,
+      globalKillSwitch: settings.globalKillSwitch,
+      globalTimeWindowOverride: settings.globalTimeWindowOverride,
+      openingIST: settings.openingIST,
+      closingIST: settings.closingIST,
+      registeredCount: aggregates.registeredCount,
+      odScannedCount: aggregates.odScannedCount
+    },
     stats: {
       totalEvents: activeEvents.length,
+      scheduledEvents: scheduledEventsCount,
+      tbaEvents: tbaEventsCount,
       totalSessions,
       totalCoordinators: coordinators.filter((c) => c.isActive).length,
-      totalScans: validScans,
-      duplicateScans: 0,
-      invalidScans: 0
+      totalScans: aggregates.totalSuccessfulScans,
+      totalSuccessfulScans: aggregates.totalSuccessfulScans,
+      duplicateScans: aggregates.totalDuplicateScans,
+      totalDuplicateScans: aggregates.totalDuplicateScans,
+      invalidScans: aggregates.totalInvalidScans,
+      totalInvalidScans: aggregates.totalInvalidScans,
+      registeredCount: aggregates.registeredCount,
+      odScannedCount: aggregates.odScannedCount,
+      byEventDistinct: aggregates.byEventDistinct
     }
   };
 }
@@ -558,11 +979,24 @@ export async function fsCreateIWEvent(payload) {
   const id = `iw_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const now = new Date().toISOString();
   const { sessions = [], ...fields } = payload || {};
+  const allowOutsideTimeWindow = Boolean(
+    fields.allowOutsideTimeWindow ?? fields.adminScanningOverride ?? false
+  );
   const evDoc = {
     ...fields,
     id,
+    eventId: id,
+    name: fields.title || fields.name || 'Untitled Event',
+    title: fields.title || fields.name || 'Untitled Event',
+    description: fields.shortDescription || fields.description || '',
+    shortDescription: fields.shortDescription || fields.description || '',
     archived: false,
     scanningEnabled: fields.scanningEnabled !== false,
+    allowOutsideTimeWindow,
+    adminScanningOverride: allowOutsideTimeWindow,
+    dedupeScope: fields.dedupeScope === 'per_session' ? 'per_session' : 'per_event',
+    assignedCoordinatorRegNos: Array.isArray(fields.assignedCoordinatorRegNos) ? fields.assignedCoordinatorRegNos : [],
+    policyVersion: 1,
     status: fields.status || 'Upcoming',
     createdAt: now,
     updatedAt: now
@@ -570,11 +1004,9 @@ export async function fsCreateIWEvent(payload) {
   await setDoc(doc(db, COLLECTIONS.EVENTS, id), evDoc);
   const savedSessions = [];
   for (let i = 0; i < sessions.length; i++) {
-    const s = sessions[i];
-    const sid = s.id || `${id}__s${i + 1}`;
-    const sDoc = { ...s, id: sid, eventId: id, scanningEnabled: true, createdAt: now, updatedAt: now };
-    await setDoc(doc(db, COLLECTIONS.SESSIONS, sid), sDoc);
-    savedSessions.push(sDoc);
+    const norm = normalizeSession(sessions[i], id, i);
+    await setDoc(doc(db, COLLECTIONS.SESSIONS, norm.id), { ...norm, createdAt: now, updatedAt: now });
+    savedSessions.push(norm);
   }
   return { success: true, event: { ...evDoc, sessions: savedSessions } };
 }
@@ -582,43 +1014,103 @@ export async function fsCreateIWEvent(payload) {
 export async function fsUpdateIWEvent(eventId, payload) {
   const db = getDb();
   const now = new Date().toISOString();
+  const evRef = doc(db, COLLECTIONS.EVENTS, eventId);
+  const snap = await getDoc(evRef);
+  const current = snap.exists() ? snap.data() : {};
+  const nextVersion = Number(current.policyVersion || 1) + 1;
+
   const { sessions, ...fields } = payload || {};
-  await setDoc(doc(db, COLLECTIONS.EVENTS, eventId), { ...fields, updatedAt: now }, { merge: true });
+  const patch = {
+    ...fields,
+    policyVersion: nextVersion,
+    updatedAt: now
+  };
+  if ('adminScanningOverride' in patch && !('allowOutsideTimeWindow' in patch)) {
+    patch.allowOutsideTimeWindow = Boolean(patch.adminScanningOverride);
+  }
+  if ('allowOutsideTimeWindow' in patch) {
+    patch.adminScanningOverride = Boolean(patch.allowOutsideTimeWindow);
+  }
+  if ('dedupeScope' in patch) {
+    patch.dedupeScope = patch.dedupeScope === 'per_session' ? 'per_session' : 'per_event';
+  }
+  if ('name' in patch) patch.title = patch.name;
+  if ('description' in patch) patch.shortDescription = patch.description;
+
+  await setDoc(evRef, patch, { merge: true });
   if (Array.isArray(sessions)) {
     for (let i = 0; i < sessions.length; i++) {
-      const s = sessions[i];
-      const sid = s.id || `${eventId}__s${i + 1}`;
-      await setDoc(
-        doc(db, COLLECTIONS.SESSIONS, sid),
-        { ...s, id: sid, eventId, updatedAt: now },
-        { merge: true }
-      );
+      const norm = normalizeSession(sessions[i], eventId, i);
+      await setDoc(doc(db, COLLECTIONS.SESSIONS, norm.id), { ...norm, updatedAt: now }, { merge: true });
     }
   }
-  return { success: true };
+  return { success: true, policyVersion: nextVersion };
 }
 
 export async function fsDeleteIWEvent(eventId, archiveOnly = false) {
   const db = getDb();
   if (archiveOnly) {
+    const snap = await getDoc(doc(db, COLLECTIONS.EVENTS, eventId));
+    const nextVersion = Number(snap.data()?.policyVersion || 1) + 1;
     await updateDoc(doc(db, COLLECTIONS.EVENTS, eventId), {
       archived: true,
+      scanningEnabled: false,
+      policyVersion: nextVersion,
       updatedAt: new Date().toISOString()
     });
-  } else {
-    await deleteDoc(doc(db, COLLECTIONS.EVENTS, eventId));
+    return { success: true, archived: true };
   }
-  return { success: true };
+
+  // Gate hard delete strictly on zero recorded valid scans
+  const attSnap = await getDocs(
+    query(collection(db, COLLECTIONS.ATTENDANCE), where('eventId', '==', eventId))
+  );
+  const validCount = attSnap.docs.filter((d) => {
+    const st = d.data()?.status;
+    return st !== 'invalid' && st !== 'duplicate';
+  }).length;
+  if (validCount > 0) {
+    throw makeError(
+      `Cannot permanently delete: this event has ${validCount} recorded OD scan(s). Use Archive instead to preserve attendance history.`,
+      400
+    );
+  }
+
+  await deleteDoc(doc(db, COLLECTIONS.EVENTS, eventId));
+  return { success: true, deleted: true };
 }
 
 export async function fsUpdateIWSettings(payload) {
   const db = getDb();
-  await setDoc(
-    doc(db, COLLECTIONS.SETTINGS, 'global'),
-    { ...payload, updatedAt: new Date().toISOString() },
-    { merge: true }
+  const ref = doc(db, COLLECTIONS.SETTINGS, 'global');
+  const snap = await getDoc(ref);
+  const current = normalizeSettings(snap.exists() ? snap.data() : {});
+  const nextVersion = current.policyVersion + 1;
+
+  const openingIST = payload.openingIST ?? payload.openingTime ?? current.openingIST;
+  const closingIST = payload.closingIST ?? payload.closingTime ?? current.closingIST;
+  const globalTimeWindowOverride = Boolean(
+    payload.globalTimeWindowOverride ?? payload.allowGlobalOverride ?? current.globalTimeWindowOverride
   );
-  return { success: true };
+  const globalKillSwitch = Boolean(payload.globalKillSwitch ?? current.globalKillSwitch);
+
+  const nextSettings = {
+    ...current,
+    ...payload,
+    openingTime: openingIST,
+    openingIST,
+    closingTime: closingIST,
+    closingIST,
+    allowGlobalOverride: globalTimeWindowOverride,
+    globalTimeWindowOverride,
+    globalKillSwitch,
+    scanningGloballyEnabled: !globalKillSwitch,
+    policyVersion: nextVersion,
+    updatedAt: new Date().toISOString()
+  };
+
+  await setDoc(ref, nextSettings, { merge: true });
+  return { success: true, settings: nextSettings, policyVersion: nextVersion };
 }
 
 export async function fsCreateOrAssignCoordinator(payload) {
@@ -668,7 +1160,7 @@ export async function fsFetchAdminAttendance(params = {}) {
   const snap = await getDocs(collection(db, COLLECTIONS.ATTENDANCE));
   let records = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((r) => r.status !== 'invalid');
+    .filter((r) => r.status !== 'invalid' && r.status !== 'duplicate');
 
   if (params.eventId) records = records.filter((r) => r.eventId === params.eventId);
   if (params.date) records = records.filter((r) => r.attendanceDate === params.date);
@@ -701,14 +1193,14 @@ export async function fsExportSingleEventExcel(eventId, fallbackName = 'IW2027_A
     getDoc(doc(db, COLLECTIONS.EVENTS, eventId)),
     getDocs(query(collection(db, COLLECTIONS.ATTENDANCE), where('eventId', '==', eventId)))
   ]);
-  const evName = evSnap.exists() ? evSnap.data()?.name : eventId;
+  const evName = evSnap.exists() ? (evSnap.data()?.title || evSnap.data()?.name) : eventId;
   const rows = [
     [evName],
     ['Reg. No', 'Name', 'Date', 'Time', 'Source', 'Coordinator']
   ];
   attSnap.docs
     .map((d) => d.data())
-    .filter((r) => r.status !== 'invalid')
+    .filter((r) => r.status !== 'invalid' && r.status !== 'duplicate')
     .sort((a, b) => String(a.regNo || '').localeCompare(String(b.regNo || '')))
     .forEach((r) => {
       rows.push([r.regNo, r.studentName || '', r.attendanceDate || '', r.attendanceTime || '', r.source || '', r.coordinatorEmail || '']);
@@ -726,7 +1218,7 @@ export async function fsExportSingleEventExcel(eventId, fallbackName = 'IW2027_A
 
 export async function fsRunBulkSegregation(eventIds = []) {
   const db = getDb();
-  const [allEvents, attSnap] = await Promise.all([
+  const [{ events: allEvents }, attSnap] = await Promise.all([
     loadAllEventsWithSessions(db, true),
     getDocs(collection(db, COLLECTIONS.ATTENDANCE))
   ]);
@@ -734,7 +1226,7 @@ export async function fsRunBulkSegregation(eventIds = []) {
   const selectedSet = new Set(eventIds);
   const validRecords = attSnap.docs
     .map((d) => d.data())
-    .filter((r) => r.status !== 'invalid' && (selectedSet.size === 0 || selectedSet.has(r.eventId)));
+    .filter((r) => r.status !== 'invalid' && r.status !== 'duplicate' && (selectedSet.size === 0 || selectedSet.has(r.eventId)));
 
   const byBranch = new Map();
   validRecords.forEach((r) => {
@@ -743,7 +1235,7 @@ export async function fsRunBulkSegregation(eventIds = []) {
     list.push({
       regNo: r.regNo,
       name: r.studentName || '',
-      event: evMap.get(r.eventId)?.name || r.eventId,
+      event: evMap.get(r.eventId)?.title || evMap.get(r.eventId)?.name || r.eventId,
       date: r.attendanceDate || '',
       time: r.attendanceTime || ''
     });
