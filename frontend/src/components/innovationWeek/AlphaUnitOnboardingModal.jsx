@@ -182,7 +182,7 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose, onJoine
                     value={form.assignedEvent}
                     onChange={(e) => setForm((p) => ({ ...p, assignedEvent: e.target.value }))}
                   >
-                    <option value="">Default — INNOVATION WEEK 27</option>
+                    <option value="">Innovation Week 2027</option>
                     {(events || []).map((ev) => (
                       <option key={ev.id} value={ev.name}>{ev.name}</option>
                     ))}

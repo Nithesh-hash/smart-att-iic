@@ -7,7 +7,7 @@ const InnoPassTicket = forwardRef(function InnoPassTicket({ pass }, ref) {
 
   const isBlank = !pass || !pass.passId;
   const unit = pass?.unit || 'ALPHA UNIT';
-  const assignedEvent = pass?.assignedEvent || 'INNOVATION WEEK 27';
+  const assignedEvent = pass?.assignedEvent || 'INNOVATION WEEK 2027';
   const coordinatorName = pass?.coordinatorName || '';
   const regNo = pass?.regNo || '';
   const email = pass?.email || '';

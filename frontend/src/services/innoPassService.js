@@ -57,7 +57,7 @@ export function validateAlphaUnitForm(form) {
       email,
       regNo,
       domain: domain.toUpperCase(),
-      assignedEvent: String(form?.assignedEvent || '').trim().toUpperCase() || 'INNOVATION WEEK 27'
+      assignedEvent: String(form?.assignedEvent || '').trim().toUpperCase() || 'INNOVATION WEEK 2027'
     }
   };
 }
