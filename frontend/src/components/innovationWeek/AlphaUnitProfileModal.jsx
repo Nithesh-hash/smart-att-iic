@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { X, Download, FileText, Printer, Ticket, Plus, CheckCircle2 } from 'lucide-react';
+import { X, Download, FileText, Ticket, Plus, CheckCircle2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import InnoPassTicket from './InnoPassTicket';
@@ -79,10 +79,6 @@ function SavedPassCard({ pass }) {
           <span>{status || `${pass.passId} · ${pass.status || 'REVIEW'}`}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <button type="button" className="iw-btn-secondary" onClick={() => window.print()}>
-            <Printer size={14} />
-            <span>Print</span>
-          </button>
           <button type="button" className="iw-btn-secondary" onClick={handleDownloadPdf}>
             <FileText size={14} />
             <span>PDF</span>

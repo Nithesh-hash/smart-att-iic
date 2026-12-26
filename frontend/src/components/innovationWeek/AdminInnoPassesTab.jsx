@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, Search, Ticket, Eye, X, Download, Printer, FileText } from 'lucide-react';
+import { RefreshCw, Search, Ticket, Eye, X, Download, FileText } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import InnoPassTicket from './InnoPassTicket';
@@ -189,10 +189,6 @@ export default function AdminInnoPassesTab() {
                   {exportMsg || 'Admin view — full pass preview.'}
                 </span>
                 <div className="ip-export-group">
-                  <button type="button" className="iw-btn-secondary" onClick={() => window.print()}>
-                    <Printer size={14} />
-                    <span>Print</span>
-                  </button>
                   <button type="button" className="iw-btn-secondary" onClick={handleDownloadPdf}>
                     <FileText size={14} />
                     <span>PDF</span>
