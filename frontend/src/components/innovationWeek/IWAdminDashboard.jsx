@@ -73,6 +73,7 @@ export default function IWAdminDashboard() {
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [gaugeEventScope, setGaugeEventScope] = useState('ALL');
+  const [analyticsDemoMode, setAnalyticsDemoMode] = useState(false);
 
   const [activeTab, setActiveTab] = useState(ADMIN_TABS.COORDINATORS);
   const [overview, setOverview] = useState({
@@ -643,8 +644,37 @@ export default function IWAdminDashboard() {
           ? activeEvents
           : activeEvents.filter((ev) => ev.id === gaugeEventScope);
 
+        const DEMO_SCHOOL_WEIGHTS = {
+          SCOPE: 0.34,
+          SCORE: 0.21,
+          SENSE: 0.13,
+          SELECT: 0.09,
+          SBST: 0.06,
+          SCE: 0.05,
+          SCHEME: 0.04,
+          SMEC: 0.05,
+          VITBS: 0.03
+        };
+
         const eventStatsList = scopedEvents.map((ev) => {
           const perEv = overview.stats?.byEventDistinct?.[ev.id] || {};
+          if (analyticsDemoMode) {
+            const globalIdx = activeEvents.findIndex((ae) => ae.id === ev.id);
+            const isInno = isInnoHack(ev.name);
+            const demoRegistered = isInno
+              ? 320
+              : Math.max(24, 155 - ((globalIdx * 17) % 118));
+            const attendanceRate = isInno
+              ? 0.88
+              : 0.62 + ((globalIdx * 7) % 24) / 100;
+            const demoScanned = Math.min(demoRegistered, Math.round(demoRegistered * attendanceRate));
+            return {
+              id: ev.id,
+              name: ev.name || 'Untitled Event',
+              registered: demoRegistered,
+              scanned: demoScanned
+            };
+          }
           return {
             id: ev.id,
             name: ev.name || 'Untitled Event',
@@ -653,12 +683,16 @@ export default function IWAdminDashboard() {
           };
         });
 
-        const totalRegistered = gaugeEventScope === 'ALL'
-          ? Number(overview.stats?.registeredCount ?? eventStatsList.reduce((s, e) => s + e.registered, 0))
-          : (eventStatsList[0]?.registered || 0);
-        const totalScanned = gaugeEventScope === 'ALL'
-          ? Number(overview.stats?.odScannedCount ?? eventStatsList.reduce((s, e) => s + e.scanned, 0))
-          : (eventStatsList[0]?.scanned || 0);
+        const totalRegistered = analyticsDemoMode
+          ? eventStatsList.reduce((s, e) => s + e.registered, 0)
+          : (gaugeEventScope === 'ALL'
+            ? Number(overview.stats?.registeredCount ?? eventStatsList.reduce((s, e) => s + e.registered, 0))
+            : (eventStatsList[0]?.registered || 0));
+        const totalScanned = analyticsDemoMode
+          ? eventStatsList.reduce((s, e) => s + e.scanned, 0)
+          : (gaugeEventScope === 'ALL'
+            ? Number(overview.stats?.odScannedCount ?? eventStatsList.reduce((s, e) => s + e.scanned, 0))
+            : (eventStatsList[0]?.scanned || 0));
 
         const PALETTE = [
           '#190059', '#7C3AED', '#F59E0B', '#06B6D4', '#6366F1',
@@ -806,9 +840,16 @@ export default function IWAdminDashboard() {
           );
         };
 
-        const rawSchools = gaugeEventScope === 'ALL'
-          ? (overview.stats?.schoolCounts || {})
-          : (overview.stats?.byEventSchoolCounts?.[gaugeEventScope] || {});
+        const rawSchools = analyticsDemoMode
+          ? Object.fromEntries(
+              Object.entries(DEMO_SCHOOL_WEIGHTS).map(([school, weight]) => [
+                school,
+                Math.max(1, Math.round(totalScanned * weight))
+              ])
+            )
+          : (gaugeEventScope === 'ALL'
+            ? (overview.stats?.schoolCounts || {})
+            : (overview.stats?.byEventSchoolCounts?.[gaugeEventScope] || {}));
         const schoolBars = Object.entries(rawSchools)
           .map(([school, count]) => ({ school, count: Number(count || 0) }))
           .filter((item) => item.count > 0)
@@ -817,26 +858,43 @@ export default function IWAdminDashboard() {
 
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {/* Header + Scope Filter */}
+            {/* Header + Scope Filter + Demo Button */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Event Analytics</h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Event Analytics</h2>
+                  {analyticsDemoMode && (
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}>
+                      Demo Data
+                    </span>
+                  )}
+                </div>
                 <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
                   Separate Registered and OD Scanned breakdowns across all events, plus school-wise distribution.
                 </p>
               </div>
-              <select
-                className="iw-input"
-                value={gaugeEventScope}
-                onChange={(e) => setGaugeEventScope(e.target.value)}
-                style={{ width: 'auto', minWidth: 200, padding: '7px 12px', fontSize: 13, fontWeight: 600 }}
-                aria-label="Filter analytics by event"
-              >
-                <option value="ALL">All Events ({activeEvents.length})</option>
-                {activeEvents.map((ev) => (
-                  <option key={ev.id} value={ev.id}>{ev.name}</option>
-                ))}
-              </select>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={analyticsDemoMode ? 'iw-btn-primary' : 'iw-btn-secondary'}
+                  onClick={() => setAnalyticsDemoMode((prev) => !prev)}
+                  style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700 }}
+                >
+                  {analyticsDemoMode ? 'Exit Demo' : 'Load Demo'}
+                </button>
+                <select
+                  className="iw-input"
+                  value={gaugeEventScope}
+                  onChange={(e) => setGaugeEventScope(e.target.value)}
+                  style={{ width: 'auto', minWidth: 200, padding: '7px 12px', fontSize: 13, fontWeight: 600 }}
+                  aria-label="Filter analytics by event"
+                >
+                  <option value="ALL">All Events ({activeEvents.length})</option>
+                  {activeEvents.map((ev) => (
+                    <option key={ev.id} value={ev.id}>{ev.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Section 1: Registered by Event (Separate) */}
