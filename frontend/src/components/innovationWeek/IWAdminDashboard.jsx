@@ -515,8 +515,8 @@ export default function IWAdminDashboard() {
 
   return (
     <div>
-      {/* Admin KPI Strip + Distinct Registered vs. OD Scanned Circular Gauge */}
-      <div className="iw-kpi-grid" style={{ alignItems: 'stretch' }}>
+      {/* Top Analytics: Registered vs. OD Scanned Circular Gauge */}
+      <div style={{ marginBottom: 18 }}>
         <div
           className="iw-kpi-card"
           onClick={() => {
@@ -524,17 +524,17 @@ export default function IWAdminDashboard() {
             setActiveTab(ADMIN_TABS.ATTENDANCE);
           }}
           style={{
-            gridColumn: 'span 2',
+            maxWidth: 440,
             display: 'flex',
             alignItems: 'center',
-            gap: 16,
+            gap: 18,
             cursor: 'pointer',
             borderColor: '#c7d2fe',
             background: '#fafbff'
           }}
           title="Click to filter & drill down in Attendance tab"
         >
-          <svg width="76" height="76" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
+          <svg width="82" height="82" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
             <circle
               cx="38"
               cy="38"
@@ -578,7 +578,7 @@ export default function IWAdminDashboard() {
                 value={gaugeEventScope}
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => setGaugeEventScope(e.target.value)}
-                style={{ width: 'auto', maxWidth: 160, padding: '2px 6px', fontSize: 11.5 }}
+                style={{ width: 'auto', maxWidth: 180, padding: '3px 8px', fontSize: 12 }}
                 aria-label="Gauge event scope"
               >
                 <option value="ALL">All Events</option>
@@ -587,49 +587,21 @@ export default function IWAdminDashboard() {
                 ))}
               </select>
             </div>
-            <div style={{ display: 'flex', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 22, marginTop: 10, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#4F46E5', lineHeight: 1.1 }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: '#4F46E5', lineHeight: 1.1 }}>
                   {gaugeStats.odScanned}
                 </div>
-                <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>OD Scanned (distinct)</div>
+                <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>OD Scanned (distinct)</div>
               </div>
               <div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
                   {gaugeStats.registered}
                 </div>
-                <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Registered (distinct)</div>
+                <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>Registered (distinct)</div>
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Active Events</div>
-          <div className="iw-kpi-value">{overview.stats.totalEvents}</div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-            {scheduledEventsCount} Scheduled · {tbaEventsCount} TBA
-          </div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Scheduled Sessions</div>
-          <div className="iw-kpi-value">{overview.stats.totalSessions}</div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Active Coordinators</div>
-          <div className="iw-kpi-value">{overview.stats.totalCoordinators}</div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Successful Scans</div>
-          <div className="iw-kpi-value" style={{ color: '#047857' }}>{overview.stats.totalSuccessfulScans}</div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Duplicate Blocks</div>
-          <div className="iw-kpi-value" style={{ color: '#d97706' }}>{overview.stats.totalDuplicateScans}</div>
-        </div>
-        <div className="iw-kpi-card">
-          <div className="iw-kpi-label">Invalid ID Scans</div>
-          <div className="iw-kpi-value" style={{ color: '#dc2626' }}>{overview.stats.totalInvalidScans}</div>
         </div>
       </div>
 
