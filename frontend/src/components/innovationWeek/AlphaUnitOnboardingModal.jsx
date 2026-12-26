@@ -175,7 +175,7 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose, onJoine
                 </div>
 
                 <div className="ip-form-field full-span">
-                  <label htmlFor="au-event">Assigned Role / Event (Optional)</label>
+                  <label htmlFor="au-event">Events</label>
                   <select
                     id="au-event"
                     className="ip-form-input"
@@ -183,9 +183,6 @@ export default function AlphaUnitOnboardingModal({ events = [], onClose, onJoine
                     onChange={(e) => setForm((p) => ({ ...p, assignedEvent: e.target.value }))}
                   >
                     <option value="">Innovation Week 2027</option>
-                    {(events || []).map((ev) => (
-                      <option key={ev.id} value={ev.name}>{ev.name}</option>
-                    ))}
                   </select>
                 </div>
               </div>
