@@ -447,7 +447,16 @@ export default function IWAdminDashboard() {
   };
 
   // Bulk Processing Handlers
-  const activeEventsForBulk = useMemo(() => (overview.events || []).filter((e) => !e.archived), [overview.events]);
+  const activeEventsForBulk = useMemo(
+    () => (overview.events || [])
+      .filter((e) => !e.archived)
+      .sort((a, b) => {
+        const aInno = /inno\s*hack/i.test(String(a.name || '')) ? 0 : 1;
+        const bInno = /inno\s*hack/i.test(String(b.name || '')) ? 0 : 1;
+        return aInno - bInno;
+      }),
+    [overview.events]
+  );
 
   const toggleBulkEvent = (eventId) => {
     setSelectedBulkEventIds((prev) =>
@@ -621,7 +630,15 @@ export default function IWAdminDashboard() {
 
       {/* TAB: EVENT ANALYTICS */}
       {activeTab === ADMIN_TABS.ANALYTICS && (() => {
-        const activeEvents = (overview.events || []).filter((ev) => !ev.archived);
+        const isInnoHack = (name) => /inno\s*hack/i.test(String(name || ''));
+        const activeEvents = (overview.events || [])
+          .filter((ev) => !ev.archived)
+          .sort((a, b) => {
+            const aInno = isInnoHack(a.name) ? 0 : 1;
+            const bInno = isInnoHack(b.name) ? 0 : 1;
+            if (aInno !== bInno) return aInno - bInno;
+            return 0;
+          });
         const scopedEvents = gaugeEventScope === 'ALL'
           ? activeEvents
           : activeEvents.filter((ev) => ev.id === gaugeEventScope);
@@ -650,7 +667,12 @@ export default function IWAdminDashboard() {
         ];
 
         const renderEventDonutAndTable = ({ title, tableTitle, metricKey, badgeBg, badgeColor, barColor, emptyText }) => {
-          const rows = [...eventStatsList].sort((a, b) => b[metricKey] - a[metricKey] || a.name.localeCompare(b.name));
+          const rows = [...eventStatsList].sort((a, b) => {
+            const aInno = isInnoHack(a.name) ? 0 : 1;
+            const bInno = isInnoHack(b.name) ? 0 : 1;
+            if (aInno !== bInno) return aInno - bInno;
+            return b[metricKey] - a[metricKey] || a.name.localeCompare(b.name);
+          });
           const sum = rows.reduce((acc, r) => acc + r[metricKey], 0);
           const nonZeroRows = rows.filter((r) => r[metricKey] > 0);
 
