@@ -89,7 +89,7 @@ export default function InnovationWeek2027({ onBackToLogin }) {
               aria-label="Open Profile and Passes"
             >
               <User size={15} />
-              <span>Profile{savedPasses.length > 0 ? ` (${savedPasses.length})` : ''}</span>
+              <span>Profile</span>
             </button>
             {activeSection !== SECTIONS.EVENTS ? (
               <button
@@ -146,7 +146,7 @@ export default function InnovationWeek2027({ onBackToLogin }) {
       )}
       {showProfile && (
         <AlphaUnitProfileModal
-          passes={savedPasses}
+          passes={savedPasses.slice(0, 1)}
           onClose={() => setShowProfile(false)}
           onAddNew={() => {
             setShowProfile(false);

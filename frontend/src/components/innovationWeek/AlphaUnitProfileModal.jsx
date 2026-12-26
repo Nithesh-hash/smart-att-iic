@@ -102,8 +102,8 @@ export default function AlphaUnitProfileModal({ passes = [], onClose, onAddNew }
             <h3>Profile &middot; Pass</h3>
             <p>
               {passes.length === 0
-                ? 'Your Alpha Unit InnoPasses will appear here after you join.'
-                : `${passes.length} saved InnoPass${passes.length === 1 ? '' : 'es'} stored in your profile for offline venue check-in.`}
+                ? 'Your Alpha Unit InnoPass will appear here after you join.'
+                : 'Your personal Alpha Unit InnoPass saved for offline venue check-in.'}
             </p>
           </div>
           <button type="button" className="ip-close-btn" onClick={onClose} aria-label="Close profile modal">
