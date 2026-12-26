@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import {
   LogOut,
@@ -14,18 +14,23 @@ import {
   Search,
   Trash2,
   X,
-  ExternalLink
+  ExternalLink,
+  Lock,
+  Upload,
+  Eye
 } from 'lucide-react';
 import MobileIDScanner from '../scanner/MobileIDScanner';
 import RosterManagerModal from '../scanner/RosterManagerModal';
 import AttendanceBreakdownModal from '../scanner/AttendanceBreakdownModal';
 import KineticTypographyBand from './KineticTypographyBand';
+import { OFFICIAL_IW2027_EVENTS } from '../../data/officialIW2027Events';
 import {
   getEventRoster,
   subscribeToEventRoster,
   computeEventAttendanceBreakdown
 } from '../../services/eventAttendanceService';
 import {
+  fetchPublicEvents,
   fetchCoordinatorProfile,
   loginCoordinator,
   logoutCoordinator,
@@ -48,10 +53,93 @@ function formatDisplayDate(item) {
   return '—';
 }
 
+function parseTimeTo24h(timeStr) {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const clean = timeStr.trim();
+  if (!clean || /tba|tbd/i.test(clean)) return null;
+
+  const ampm = clean.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (ampm) {
+    let h = parseInt(ampm[1], 10);
+    const m = parseInt(ampm[2], 10);
+    const period = ampm[3].toUpperCase();
+    if (period === 'PM' && h < 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    return { h, m };
+  }
+
+  const h24 = clean.match(/^(\d{1,2}):(\d{2})$/);
+  if (h24) {
+    const h = parseInt(h24[1], 10);
+    const m = parseInt(h24[2], 10);
+    if (h >= 0 && h < 24 && m >= 0 && m < 60) return { h, m };
+  }
+  return null;
+}
+
+/**
+ * Evaluates whether a coordinator is inside the scheduled Asia/Kolkata event time window.
+ * Admin (nitheshkumar.t2024@vitstudent.ac.in) bypasses this gate and can scan/upload anytime.
+ */
+function getEventTimeWindow(session) {
+  const dateStr = String(session?.date || '').trim();
+  const isIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  const startParts = parseTimeTo24h(session?.startTime);
+  const endParts = parseTimeTo24h(session?.endTime);
+
+  if (!isIsoDate || !startParts || !endParts) {
+    return {
+      status: 'tba',
+      canScan: false,
+      canUploadRaw: false,
+      message: 'Event date and time are not finalized yet. OD scanning is enabled only during the scheduled event time.'
+    };
+  }
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const startMs = new Date(`${dateStr}T${pad2(startParts.h)}:${pad2(startParts.m)}:00+05:30`).getTime();
+  const endMs = new Date(`${dateStr}T${pad2(endParts.h)}:${pad2(endParts.m)}:59+05:30`).getTime();
+  const nowMs = Date.now();
+
+  if (nowMs < startMs) {
+    return {
+      status: 'before',
+      canScan: false,
+      canUploadRaw: false,
+      message: `Scanning opens on ${dateStr} at ${session.startTime} IST. Coordinators can only scan during the event time.`
+    };
+  }
+  if (nowMs > endMs) {
+    return {
+      status: 'after',
+      canScan: false,
+      canUploadRaw: true,
+      message: `This event ended on ${dateStr} at ${session.endTime} IST. Live scanning is closed — use Upload Raw Excel to submit external barcode scans.`
+    };
+  }
+  return {
+    status: 'during',
+    canScan: true,
+    canUploadRaw: false,
+    message: `Live scanning is active until ${session.endTime} IST.`
+  };
+}
+
 export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [coordinator, setCoordinator] = useState(null);
   const [assignedEvents, setAssignedEvents] = useState([]);
+  const [allEvents, setAllEvents] = useState([]);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [viewAsCoordinator, setViewAsCoordinator] = useState(false);
+  const [unassignedNotice, setUnassignedNotice] = useState(null);
+
+  // Raw Excel upload state (for missed scans uploaded after event ends)
+  const rawFileInputRef = useRef(null);
+  const [rawUploadState, setRawUploadState] = useState({
+    uploading: false,
+    summary: null,
+    error: ''
+  });
 
   // Auth form state
   const [email, setEmail] = useState('');
@@ -75,34 +163,97 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
   const [isExporting, setIsExporting] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
 
-  const isAdmin = Boolean(coordinator?.isGlobalAdmin);
+  const isRealAdmin = Boolean(coordinator?.isGlobalAdmin);
+  const isAdmin = isRealAdmin && !viewAsCoordinator;
 
   const loadCoordinatorSession = useCallback(async (targetEventId = '') => {
     setIsInitializing(true);
     try {
-      const res = await fetchCoordinatorProfile();
-      setCoordinator(res.coordinator || null);
-      const evs = Array.isArray(res.events) ? res.events : [];
-      setAssignedEvents(evs);
+      const [res, publicRes] = await Promise.all([
+        fetchCoordinatorProfile(),
+        fetchPublicEvents().catch(() => ({ events: [] }))
+      ]);
+      const coord = res.coordinator || null;
+      setCoordinator(coord);
 
+      const assignedList = Array.isArray(res.events) ? res.events : [];
+      setAssignedEvents(assignedList);
+
+      // Merge assigned events + public events + bundled official fallback so ALL events are shown
+      const mergedMap = new Map();
+      const addAll = (list) => {
+        if (!Array.isArray(list)) return;
+        list.forEach((ev) => {
+          if (ev?.id && !mergedMap.has(ev.id)) {
+            mergedMap.set(ev.id, ev);
+          } else if (ev?.id && mergedMap.has(ev.id)) {
+            mergedMap.set(ev.id, { ...mergedMap.get(ev.id), ...ev });
+          }
+        });
+      };
+      addAll(OFFICIAL_IW2027_EVENTS);
+      addAll(publicRes?.events);
+      addAll(assignedList);
+      const mergedAll = Array.from(mergedMap.values()).sort(
+        (a, b) => (a.order || 999) - (b.order || 999)
+      );
+      setAllEvents(mergedAll);
+
+      const realAdmin = Boolean(coord?.isGlobalAdmin);
       if (targetEventId) {
-        const match = evs.find((e) => e.id === targetEventId);
+        const match = assignedList.find((e) => e.id === targetEventId)
+          || (realAdmin ? mergedAll.find((e) => e.id === targetEventId) : null);
         if (match) {
           setSelectedEvent(match);
-          const firstSessId = match.sessions?.[0]?.id || '';
-          setSelectedSessionId(firstSessId);
+          setSelectedSessionId(match.sessions?.[0]?.id || '');
         }
-      } else if (evs.length === 1) {
-        setSelectedEvent(evs[0]);
-        setSelectedSessionId(evs[0].sessions?.[0]?.id || '');
+      } else if (!realAdmin && assignedList.length === 1) {
+        setSelectedEvent(assignedList[0]);
+        setSelectedSessionId(assignedList[0].sessions?.[0]?.id || '');
       }
     } catch {
       setCoordinator(null);
       setAssignedEvents([]);
+      setAllEvents([]);
     } finally {
       setIsInitializing(false);
     }
   }, []);
+
+  // Effective assigned vs unassigned event lists (supports Admin "View as Coordinator" demo mode)
+  const { myAssignedEvents, otherEvents, assignedIdSet } = useMemo(() => {
+    const sourceEvents = allEvents.length > 0 ? allEvents : assignedEvents;
+    if (isAdmin) {
+      return {
+        myAssignedEvents: sourceEvents,
+        otherEvents: [],
+        assignedIdSet: new Set(sourceEvents.map((e) => e.id))
+      };
+    }
+
+    // In "View as Coordinator" demo mode for Admin, demo 1 assigned event at top and 23 dull unassigned below
+    let idSet;
+    if (isRealAdmin && viewAsCoordinator) {
+      const demoId = (preselectedEventId && sourceEvents.some((e) => e.id === preselectedEventId))
+        ? preselectedEventId
+        : sourceEvents[0]?.id;
+      idSet = new Set(demoId ? [demoId] : []);
+    } else {
+      idSet = new Set(assignedEvents.map((e) => e.id));
+    }
+
+    const mine = [];
+    const rest = [];
+    sourceEvents.forEach((ev) => {
+      if (idSet.has(ev.id)) mine.push(ev);
+      else rest.push(ev);
+    });
+    return {
+      myAssignedEvents: mine,
+      otherEvents: rest,
+      assignedIdSet: idSet
+    };
+  }, [allEvents, assignedEvents, isAdmin, isRealAdmin, viewAsCoordinator, preselectedEventId]);
 
   useEffect(() => {
     loadCoordinatorSession(preselectedEventId);
@@ -227,8 +378,115 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     await logoutCoordinator().catch(() => {});
     setCoordinator(null);
     setAssignedEvents([]);
+    setAllEvents([]);
+    setViewAsCoordinator(false);
+    setUnassignedNotice(null);
     setSelectedEvent(null);
     setAccessState({ checked: false, allowed: false, error: '', session: null, adminOverride: false });
+  };
+
+  const handleToggleDemoMode = () => {
+    const nextDemo = !viewAsCoordinator;
+    setViewAsCoordinator(nextDemo);
+    setUnassignedNotice(null);
+    setRawUploadState({ uploading: false, summary: null, error: '' });
+    if (nextDemo && selectedEvent) {
+      const sourceEvents = allEvents.length > 0 ? allEvents : assignedEvents;
+      const demoId = (preselectedEventId && sourceEvents.some((e) => e.id === preselectedEventId))
+        ? preselectedEventId
+        : sourceEvents[0]?.id;
+      if (selectedEvent.id !== demoId) {
+        setSelectedEvent(null);
+      }
+    }
+  };
+
+  const handleRawExcelUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !selectedEvent) return;
+
+    const activeSess =
+      accessState.session ||
+      selectedEvent.sessions?.find((s) => s.id === selectedSessionId) ||
+      selectedEvent.sessions?.[0] ||
+      {};
+
+    setRawUploadState({ uploading: true, summary: null, error: '' });
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const regSet = new Set();
+      const regPattern = /\b\d{2}[A-Z]{3}\d{4}\b/gi;
+
+      wb.SheetNames.forEach((sheetName) => {
+        const ws = wb.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false });
+        rows.forEach((row) => {
+          (row || []).forEach((cell) => {
+            const matches = String(cell || '').match(regPattern);
+            if (matches) {
+              matches.forEach((m) => regSet.add(m.toUpperCase()));
+            }
+          });
+        });
+      });
+
+      const uniqueRegs = Array.from(regSet);
+      if (uniqueRegs.length === 0) {
+        setRawUploadState({
+          uploading: false,
+          summary: null,
+          error: 'No valid VIT registration numbers (e.g. 24MIS0319) were found in this Excel file.'
+        });
+        return;
+      }
+
+      let added = 0;
+      let duplicates = 0;
+      let failed = 0;
+
+      for (const regNo of uniqueRegs) {
+        const rosterStudent = rosterNameMap.get(regNo) || null;
+        try {
+          const res = await submitCoordinatorScan(selectedEvent.id, {
+            sessionId: activeSess.id || selectedSessionId,
+            regNo,
+            studentName: rosterStudent?.name || '',
+            source: 'Raw Excel Upload',
+            isManualEntry: true
+          });
+          if (res?.duplicate) {
+            duplicates += 1;
+          } else if (res?.record) {
+            added += 1;
+            setRecentRecords((prev) =>
+              prev.some((r) => r.regNo === res.record.regNo) ? prev : [res.record, ...prev]
+            );
+          } else {
+            added += 1;
+          }
+        } catch (err) {
+          if (String(err?.message || '').toLowerCase().includes('already')) {
+            duplicates += 1;
+          } else {
+            failed += 1;
+          }
+        }
+      }
+
+      setRawUploadState({
+        uploading: false,
+        summary: { totalFound: uniqueRegs.length, added, duplicates, failed },
+        error: ''
+      });
+    } catch (err) {
+      setRawUploadState({
+        uploading: false,
+        summary: null,
+        error: err?.message || 'Failed to read the uploaded Excel file.'
+      });
+    }
   };
 
   // Reused MobileIDScanner handler -> duplicate-safe & roster-aware
@@ -513,22 +771,66 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     );
   }
 
-  // Event selection view when coordinator has multiple assigned events (or 0 assigned)
+  // Event selection view showing ALL events: assigned at top, remaining dull & locked below
   if (!selectedEvent) {
     return (
       <div className="iw-coord-bg-stage">
         <KineticTypographyBand theme="light" />
         <div className="iw-coord-bg-content">
+        {/* Demo Mode Banner for Admin Previewing Coordinator View */}
+        {isRealAdmin && viewAsCoordinator && (
+          <div
+            style={{
+              marginBottom: 14,
+              padding: '10px 16px',
+              borderRadius: 12,
+              background: '#eef2ff',
+              border: '1px solid #c7d2fe',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              fontSize: 13,
+              color: '#1e1b4b'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+              <Eye size={15} color="#356BEB" />
+              <span>Demo Preview — Viewing as Coordinator (1 event assigned, {otherEvents.length} locked &amp; dull)</span>
+            </div>
+            <button
+              type="button"
+              className="iw-btn-primary"
+              onClick={handleToggleDemoMode}
+              style={{ padding: '6px 16px', fontSize: 12.5 }}
+            >
+              <span>View as Admin</span>
+            </button>
+          </div>
+        )}
+
         <div className="iw-card" style={{ marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#190059' }}>
-              {isAdmin ? 'All Innovation Week Events (Admin Access)' : 'Assigned Innovation Week Events'}
+              {isAdmin ? 'All Innovation Week Events (Admin Access)' : 'Innovation Week Events'}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
               Signed in as <strong>{coordinator.name}</strong> ({coordinator.email} · {coordinator.regNo})
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {isRealAdmin && !viewAsCoordinator && (
+              <button
+                type="button"
+                className="iw-btn-primary"
+                onClick={handleToggleDemoMode}
+                style={{ padding: '8px 16px', fontSize: 12.5 }}
+              >
+                <Eye size={14} />
+                <span>View as Coordinator</span>
+              </button>
+            )}
             <button type="button" className="iw-btn-secondary" onClick={() => loadCoordinatorSession()}>
               <RefreshCw size={14} />
               <span>Refresh</span>
@@ -540,45 +842,144 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           </div>
         </div>
 
-        {assignedEvents.length === 0 ? (
-          <div className="iw-card" style={{ textAlign: 'center', padding: 48 }}>
-            <AlertTriangle size={34} color="#d97706" style={{ margin: '0 auto 10px' }} />
-            <h3 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700 }}>No Events Assigned Yet</h3>
-            <p style={{ margin: 0, fontSize: 13.5, color: '#64748b' }}>
-              Ask an Innovation Week 2027 administrator to assign you to an event before scanning participant IDs.
-            </p>
-          </div>
-        ) : (
-          <div className="iw-events-grid">
-            {assignedEvents.map((ev) => {
-              const firstSess = ev.sessions?.[0] || {};
-              return (
-                <div key={ev.id} className="iw-event-card">
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <span className="iw-status-badge iw-status-active">{ev.status}</span>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: '#190059' }}>
-                        {ev.totalScanned || 0} Scanned
-                      </span>
+        {/* Assigned Events Section (Top — Active & Full Brightness) */}
+        <div style={{ marginBottom: otherEvents.length > 0 ? 28 : 0 }}>
+          {!isAdmin && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#190059' }}>
+                Assigned to You
+              </h3>
+              <span className="iw-status-badge iw-status-active">{myAssignedEvents.length}</span>
+            </div>
+          )}
+
+          {myAssignedEvents.length === 0 ? (
+            <div className="iw-card" style={{ textAlign: 'center', padding: 36 }}>
+              <AlertTriangle size={30} color="#d97706" style={{ margin: '0 auto 10px' }} />
+              <h3 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700 }}>No Events Assigned Yet</h3>
+              <p style={{ margin: 0, fontSize: 13.5, color: '#64748b' }}>
+                Ask an Innovation Week 2027 administrator to assign you to an event before scanning participant IDs.
+              </p>
+            </div>
+          ) : (
+            <div className="iw-events-grid">
+              {myAssignedEvents.map((ev) => {
+                const firstSess = ev.sessions?.[0] || {};
+                return (
+                  <div key={ev.id} className="iw-event-card">
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span className="iw-status-badge iw-status-active">
+                          {isAdmin ? ev.status : 'Assigned'}
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#190059' }}>
+                          {ev.totalScanned || 0} Scanned
+                        </span>
+                      </div>
+                      <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800 }}>{ev.name}</h3>
+                      <div className="iw-meta-line"><Calendar size={14} color="#190059" /><span>{firstSess.date || 'Dates TBA'}</span></div>
+                      <div className="iw-meta-line" style={{ marginTop: 4 }}><Clock size={14} color="#190059" /><span>{firstSess.startTime || 'Time TBA'}{firstSess.endTime ? ` – ${firstSess.endTime}` : ''}</span></div>
+                      <div className="iw-meta-line" style={{ marginTop: 4 }}><MapPin size={14} color="#190059" /><span>{firstSess.venue || 'VIT Campus'}</span></div>
                     </div>
-                    <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800 }}>{ev.name}</h3>
-                    <div className="iw-meta-line"><Calendar size={14} color="#190059" /><span>{firstSess.date || 'Dates TBA'}</span></div>
-                    <div className="iw-meta-line" style={{ marginTop: 4 }}><Clock size={14} color="#190059" /><span>{firstSess.startTime || 'Time TBA'}{firstSess.endTime ? ` – ${firstSess.endTime}` : ''}</span></div>
-                    <div className="iw-meta-line" style={{ marginTop: 4 }}><MapPin size={14} color="#190059" /><span>{firstSess.venue || 'VIT Campus'}</span></div>
+                    <button
+                      type="button"
+                      className="iw-btn-primary"
+                      onClick={() => {
+                        setSelectedEvent(ev);
+                        setSelectedSessionId(ev.sessions?.[0]?.id || '');
+                        setRawUploadState({ uploading: false, summary: null, error: '' });
+                      }}
+                    >
+                      Open Scanning Console
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="iw-btn-primary"
-                    onClick={() => {
-                      setSelectedEvent(ev);
-                      setSelectedSessionId(ev.sessions?.[0]?.id || '');
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Remaining Events (Not Assigned — Dull, Locked & Cannot Scan/View) */}
+        {otherEvents.length > 0 && (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <Lock size={14} color="#64748b" />
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#475569' }}>
+                Remaining Events (Not Assigned to You)
+              </h3>
+              <span className="iw-status-badge iw-status-completed">{otherEvents.length}</span>
+            </div>
+
+            <div className="iw-events-grid">
+              {otherEvents.map((ev) => {
+                const firstSess = ev.sessions?.[0] || {};
+                return (
+                  <div
+                    key={ev.id}
+                    className="iw-card"
+                    onClick={() => setUnassignedNotice(ev.name)}
+                    style={{
+                      opacity: 0.48,
+                      filter: 'grayscale(0.65)',
+                      cursor: 'not-allowed',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: 14,
+                      background: '#f1f5f9',
+                      borderColor: '#cbd5e1'
                     }}
                   >
-                    Open Scanning Console
-                  </button>
-                </div>
-              );
-            })}
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span className="iw-status-badge iw-status-completed" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Lock size={11} />
+                          Not Assigned
+                        </span>
+                      </div>
+                      <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: '#475569' }}>{ev.name}</h3>
+                      <div className="iw-meta-line"><Calendar size={14} color="#64748b" /><span>{firstSess.date || 'Dates TBA'}</span></div>
+                      <div className="iw-meta-line" style={{ marginTop: 4 }}><Clock size={14} color="#64748b" /><span>{firstSess.startTime || 'Time TBA'}{firstSess.endTime ? ` – ${firstSess.endTime}` : ''}</span></div>
+                      <div className="iw-meta-line" style={{ marginTop: 4 }}><MapPin size={14} color="#64748b" /><span>{firstSess.venue || 'VIT Campus'}</span></div>
+                    </div>
+                    <button
+                      type="button"
+                      className="iw-btn-secondary"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setUnassignedNotice(ev.name);
+                      }}
+                      style={{ color: '#64748b', borderColor: '#cbd5e1', background: '#e2e8f0' }}
+                    >
+                      <Lock size={13} />
+                      <span>Not Assigned to You</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Disclaimer Modal for Unassigned Events */}
+        {unassignedNotice && (
+          <div className="iw-modal-backdrop" onClick={() => setUnassignedNotice(null)}>
+            <div className="iw-modal-card" style={{ maxWidth: 420, padding: 24 }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <Lock size={20} color="#dc2626" />
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#0f172a' }}>
+                  Event Not Assigned
+                </h3>
+              </div>
+              <p style={{ margin: '0 0 18px', fontSize: 13.5, lineHeight: 1.55, color: '#475569' }}>
+                <strong>{unassignedNotice}</strong> is not assigned to you. Coordinators can only view attendance and scan IDs for their assigned event(s).
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="iw-btn-primary" onClick={() => setUnassignedNotice(null)}>
+                  Got It
+                </button>
+              </div>
+            </div>
           </div>
         )}
         </div>
@@ -592,26 +993,73 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     ? (activeSession.endTime ? `${activeSession.startTime} – ${activeSession.endTime}` : activeSession.startTime)
     : 'Time TBA';
 
+  const timeWindow = getEventTimeWindow(activeSession);
+  const canScanNow = isAdmin || (assignedIdSet.has(selectedEvent.id) && timeWindow.canScan);
+  const canUploadRawNow = isAdmin || (assignedIdSet.has(selectedEvent.id) && timeWindow.canUploadRaw);
+
   return (
     <div className="iw-coord-bg-stage">
       <KineticTypographyBand theme="light" />
       <div className="iw-coord-bg-content">
-      {/* Header Bar with Student List & Sign Out */}
+      {/* Hidden input for Raw Excel upload (external barcode scanner imports) */}
+      <input
+        ref={rawFileInputRef}
+        type="file"
+        accept=".xlsx,.xls,.csv"
+        onChange={handleRawExcelUpload}
+        style={{ display: 'none' }}
+      />
+
+      {/* Demo Mode Banner for Admin Previewing Coordinator View */}
+      {isRealAdmin && viewAsCoordinator && (
+        <div
+          style={{
+            marginBottom: 14,
+            padding: '10px 16px',
+            borderRadius: 12,
+            background: '#eef2ff',
+            border: '1px solid #c7d2fe',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            fontSize: 13,
+            color: '#1e1b4b'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+            <Eye size={15} color="#356BEB" />
+            <span>Demo Preview — Viewing as Coordinator (time restrictions &amp; Raw Excel lock active)</span>
+          </div>
+          <button
+            type="button"
+            className="iw-btn-primary"
+            onClick={handleToggleDemoMode}
+            style={{ padding: '6px 16px', fontSize: 12.5 }}
+          >
+            <span>View as Admin</span>
+          </button>
+        </div>
+      )}
+
+      {/* Header Bar with Student List, Upload Raw Excel, View Toggle & Sign Out */}
       <div className="iw-card" style={{ marginBottom: 18 }}>
         <div className="iw-coord-header-row">
           <div style={{ minWidth: 0 }}>
             <button
               type="button"
               className="iw-btn-secondary"
-              style={{ marginBottom: 10, padding: '5px 10px', fontSize: 12 }}
+              style={{ marginBottom: 10, padding: '5px 14px', fontSize: 12 }}
               onClick={() => {
                 setSelectedEvent(null);
                 setLastScanned(null);
                 setSearchQuery('');
+                setRawUploadState({ uploading: false, summary: null, error: '' });
               }}
             >
               <ArrowLeft size={14} />
-              <span>{isAdmin ? `All Events (${assignedEvents.length})` : `Assigned Events (${assignedEvents.length})`}</span>
+              <span>{`All Events (${myAssignedEvents.length + otherEvents.length})`}</span>
             </button>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#190059', wordBreak: 'break-word' }}>{selectedEvent.name}</h2>
             <div style={{ display: 'flex', gap: '8px 16px', flexWrap: 'wrap', marginTop: 8 }}>
@@ -622,15 +1070,49 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           </div>
 
           <div className="iw-coord-header-actions">
-            <button
-              type="button"
-              className="iw-btn-secondary iw-coord-btn-mobile-full"
-              onClick={() => setShowRosterModal(true)}
-              style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700, borderColor: '#190059', color: '#190059' }}
-            >
-              <Users size={15} />
-              <span>Student list</span>
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {isRealAdmin && !viewAsCoordinator && (
+                <button
+                  type="button"
+                  className="iw-btn-primary iw-coord-btn-mobile-full"
+                  onClick={handleToggleDemoMode}
+                  style={{ padding: '7px 15px', fontSize: 12.5 }}
+                >
+                  <Eye size={14} />
+                  <span>View as Coordinator</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="iw-btn-secondary iw-coord-btn-mobile-full"
+                onClick={() => rawFileInputRef.current?.click()}
+                disabled={!canUploadRawNow || rawUploadState.uploading}
+                title={
+                  canUploadRawNow
+                    ? 'Upload raw Excel scanned using an external barcode scanner'
+                    : 'Available once the event ends'
+                }
+                style={{
+                  padding: '7px 14px',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  opacity: canUploadRawNow ? 1 : 0.55,
+                  cursor: canUploadRawNow ? 'pointer' : 'not-allowed'
+                }}
+              >
+                <Upload size={14} />
+                <span>{rawUploadState.uploading ? 'Uploading...' : 'Upload Raw Excel'}</span>
+              </button>
+              <button
+                type="button"
+                className="iw-btn-secondary iw-coord-btn-mobile-full"
+                onClick={() => setShowRosterModal(true)}
+                style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700, borderColor: '#190059', color: '#190059' }}
+              >
+                <Users size={15} />
+                <span>Student list</span>
+              </button>
+            </div>
             <div className="iw-coord-sub-actions">
               {(selectedEvent.sessions?.length || 0) > 1 && (
                 <select
@@ -658,6 +1140,19 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
           </div>
         </div>
+
+        {/* Raw Excel Upload Feedback */}
+        {rawUploadState.error && (
+          <div style={{ marginTop: 12, padding: '10px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 13 }}>
+            {rawUploadState.error}
+          </div>
+        )}
+        {rawUploadState.summary && (
+          <div style={{ marginTop: 12, padding: '10px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13, fontWeight: 600 }}>
+            Raw Excel imported: {rawUploadState.summary.added} added · {rawUploadState.summary.duplicates} duplicates skipped
+            {rawUploadState.summary.failed > 0 ? ` · ${rawUploadState.summary.failed} failed` : ''} (found {rawUploadState.summary.totalFound} unique IDs).
+          </div>
+        )}
       </div>
 
       {/* Primary KPI Row: Total IDs Scanned, Scan Date, Latest Scan Time, Download Excel */}
@@ -741,24 +1236,43 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         </button>
       </div>
 
-      {/* Gate Blocked Banner OR Camera Scanner Workspace */}
-      {accessState.checked && !accessState.allowed ? (
+      {/* Gate Blocked Banner (Unassigned / Outside Event Time Window) OR Camera Scanner Workspace */}
+      {!canScanNow || (accessState.checked && !accessState.allowed) ? (
         <div className="iw-card" style={{ borderColor: '#fecaca', background: '#fef2f2', padding: 28, textAlign: 'center' }}>
           <AlertTriangle size={32} color="#dc2626" style={{ margin: '0 auto 10px' }} />
           <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: '#991b1b' }}>
-            Scanning Not Permitted Right Now
+            {!assignedIdSet.has(selectedEvent.id)
+              ? 'This Event Is Not Assigned to You'
+              : 'Scanning Available Only During Event Time'}
           </h3>
           <p style={{ margin: '0 auto 16px', maxWidth: 520, fontSize: 13.5, color: '#7f1d1d' }}>
-            {accessState.error}
+            {!assignedIdSet.has(selectedEvent.id)
+              ? 'This event is not assigned to you. Please return to the event list and open your assigned event.'
+              : !timeWindow.canScan
+                ? timeWindow.message
+                : accessState.error}
           </p>
-          <button
-            type="button"
-            className="iw-btn-secondary"
-            onClick={() => checkEventAccess(selectedEvent.id, selectedSessionId)}
-          >
-            <RefreshCw size={14} />
-            <span>Re-check Session Authorization</span>
-          </button>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            {canUploadRawNow && (
+              <button
+                type="button"
+                className="iw-btn-primary"
+                onClick={() => rawFileInputRef.current?.click()}
+                disabled={rawUploadState.uploading}
+              >
+                <Upload size={14} />
+                <span>{rawUploadState.uploading ? 'Uploading...' : 'Upload Raw Excel'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="iw-btn-secondary"
+              onClick={() => checkEventAccess(selectedEvent.id, selectedSessionId)}
+            >
+              <RefreshCw size={14} />
+              <span>Re-check Session Authorization</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="iw-scanner-grid">
