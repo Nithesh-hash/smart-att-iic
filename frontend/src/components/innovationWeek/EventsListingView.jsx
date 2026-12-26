@@ -13,7 +13,6 @@ import {
 import { fetchPublicEvents } from '../../services/iw2027Service';
 import KineticTypographyBand from './KineticTypographyBand';
 import AlphaUnitOnboardingModal from './AlphaUnitOnboardingModal';
-import InnoPassTicket from './InnoPassTicket';
 
 function formatDayHeading(isoDate, dayNumber) {
   if (!isoDate) return 'THE EVENTS · OFFICIAL INNOVATION WEEK 2027 LINEUP';
@@ -991,13 +990,13 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
         </div>
       )}
 
-      {/* InnoPass Sample Preview Modal (Blank Template — no hardcoded personal details) */}
+      {/* InnoPass Sample Preview Modal */}
       {showPassPreview && (
         <div className="iw-modal-backdrop" onClick={() => setShowPassPreview(false)}>
           <div
             className="iw-modal-card"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 960, width: '100%', background: '#ffffff', borderRadius: 20, overflow: 'hidden' }}
+            style={{ maxWidth: 920, width: '100%', background: '#ffffff', borderRadius: 20, overflow: 'hidden' }}
           >
             <div style={{ padding: '20px 24px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0' }}>
               <div>
@@ -1005,7 +1004,7 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
                   InnoPass · Coordinator Pass Preview
                 </h3>
                 <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#64748b' }}>
-                  Blank boarding-pass template hydrated with your details after registration.
+                  Sample pass generated after Alpha Unit coordinator registration.
                 </p>
               </div>
               <button
@@ -1018,7 +1017,11 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
               </button>
             </div>
             <div style={{ padding: '20px 24px 24px', background: '#f8fafc', display: 'flex', justifyContent: 'center' }}>
-              <InnoPassTicket />
+              <img
+                src="/innopass-preview.webp"
+                alt="InnoPass Coordinator Pass Preview"
+                style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, boxShadow: '0 10px 30px rgba(15, 23, 42, 0.12)' }}
+              />
             </div>
           </div>
         </div>
