@@ -1993,58 +1993,6 @@
   }
 }
 
-/* Floating true-3D Innovation Week Logo pinned at top-right throughout */
-.iw-floating-3d-logo {
-  position: fixed;
-  top: 78px;
-  right: 20px;
-  z-index: 45;
-  width: 92px;
-  height: 74px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-.iw-3d-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-/* Soft oval contact shadow only (no plate), synced with 3D rotation */
-.iw-3d-shadow {
-  position: absolute;
-  left: 16%;
-  right: 16%;
-  bottom: -4px;
-  height: 9px;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(10, 30, 94, 0.36) 0%,
-    rgba(10, 30, 94, 0.14) 48%,
-    rgba(10, 30, 94, 0) 76%
-  );
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-@media (max-width: 640px) {
-  .iw-floating-3d-logo {
-    top: 68px;
-    right: 10px;
-    width: 62px;
-    height: 50px;
-  }
-  .iw-3d-shadow {
-    bottom: -3px;
-    height: 7px;
-  }
-}
-
 /* ==========================================================================
    CONTINUOUS LEFT-TO-RIGHT 24-EVENT MARQUEE (Barlow Condensed 800)
    ========================================================================== */

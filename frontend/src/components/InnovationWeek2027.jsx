@@ -3,7 +3,6 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import EventsListingView from './innovationWeek/EventsListingView';
 import CoordinatorScannerView from './innovationWeek/CoordinatorScannerView';
 import IWAdminDashboard from './innovationWeek/IWAdminDashboard';
-import IWFloating3DLogo from './innovationWeek/IWFloating3DLogo';
 import './innovationWeek/innovationWeek.css';
 
 const SECTIONS = {
@@ -55,6 +54,8 @@ export default function InnovationWeek2027({ onBackToLogin }) {
             <div className="iw-brand-logos">
               <img src="/vit-logo.png" alt="VIT Logo" className="iw-mini-logo" />
               <img src="/iic-logo.png" alt="IIC Logo" className="iw-mini-logo" />
+              <div className="iw-brand-divider" />
+              <img src="/innovation-week-2027-logo.png" alt="Innovation Week 2027" className="iw-mini-logo" />
             </div>
           </div>
 
@@ -93,8 +94,6 @@ export default function InnovationWeek2027({ onBackToLogin }) {
           <IWAdminDashboard />
         )}
       </main>
-
-      <IWFloating3DLogo onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
 
       {activeSection !== SECTIONS.ADMIN && (
         <button
