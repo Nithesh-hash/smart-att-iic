@@ -33,7 +33,6 @@ import {
 import {
   fetchPublicEvents,
   fetchCoordinatorProfile,
-  loginCoordinator,
   loginCoordinatorWithGoogle,
   logoutCoordinator,
   verifyCoordinatorEventAccess,
@@ -143,11 +142,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     error: ''
   });
 
-  // Auth form state
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // Auth state
   const [authError, setAuthError] = useState('');
-  const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [showAdminInfo, setShowAdminInfo] = useState(false);
 
@@ -359,23 +355,6 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       );
     });
   }, [recentRecords, searchQuery, resolveStudentName]);
-
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    setIsSubmittingAuth(true);
-    try {
-      await loginCoordinator({
-        email: email.trim().toLowerCase(),
-        password: password.trim()
-      });
-      await loadCoordinatorSession(preselectedEventId);
-    } catch (err) {
-      setAuthError(err?.message || 'Coordinator authentication failed.');
-    } finally {
-      setIsSubmittingAuth(false);
-    }
-  };
 
   const handleGoogleLogin = async () => {
     setAuthError('');
@@ -730,69 +709,22 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               </div>
             )}
 
-            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>VIT Mail ID (Username)</label>
-                <input
-                  type="email"
-                  className="iw-input"
-                  placeholder="name.year@vitstudent.ac.in"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Register Number (Password)</label>
-                <input
-                  type="password"
-                  className="iw-input"
-                  placeholder="Enter your registration number (e.g. 24MIS0319)"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <button type="submit" className="iw-btn-primary" disabled={isSubmittingAuth || isGoogleSigningIn}>
-                <span>{isSubmittingAuth ? 'Verifying...' : 'Sign In to Scanner'}</span>
-              </button>
-            </form>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                margin: '14px 0',
-                color: '#94a3b8',
-                fontSize: 11.5,
-                fontWeight: 700,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase'
-              }}
-            >
-              <span style={{ flex: 1, height: 1, background: 'rgba(148, 163, 184, 0.35)' }} />
-              <span>or</span>
-              <span style={{ flex: 1, height: 1, background: 'rgba(148, 163, 184, 0.35)' }} />
-            </div>
-
             <button
               type="button"
-              className="iw-btn-secondary"
+              className="iw-btn-primary"
               onClick={handleGoogleLogin}
-              disabled={isGoogleSigningIn || isSubmittingAuth}
+              disabled={isGoogleSigningIn}
               style={{
                 width: '100%',
-                padding: '11px 18px',
-                background: 'rgba(255, 255, 255, 0.85)',
-                borderColor: 'rgba(203, 213, 225, 0.9)',
+                padding: '12px 20px',
+                background: '#ffffff',
+                border: '1px solid rgba(203, 213, 225, 0.95)',
                 color: '#0f172a',
-                fontWeight: 700
+                fontWeight: 700,
+                boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)'
               }}
             >
-              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z" />
                 <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.11A12 12 0 0 0 12 24z" />
                 <path fill="#FBBC05" d="M5.29 14.3A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.3V6.59H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.41l4.01-3.11z" />
