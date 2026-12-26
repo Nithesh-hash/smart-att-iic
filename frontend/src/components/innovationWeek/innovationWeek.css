@@ -1148,14 +1148,33 @@
   width: 100%;
   margin: 24px 0;
   padding: 16px 24px;
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-  border: 1px solid #e2e8f0;
+  background: linear-gradient(90deg, #f8faff 0%, #ffffff 50%, rgba(238, 242, 255, 0.65) 100%);
+  border: 1px solid #dce4f7;
   border-radius: 16px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(79, 70, 229, 0.05);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+}
+
+.iw-alpha-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.iw-alpha-icon-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #eef2ff;
+  border: 1px solid rgba(79, 70, 229, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .iw-alpha-banner-content {
@@ -1163,6 +1182,13 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+
+.iw-alpha-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .iw-alpha-badge {
@@ -1177,6 +1203,20 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  line-height: 1.5;
+}
+
+.iw-alpha-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-family: var(--font-primary, 'Inter', sans-serif);
+  font-size: 11px;
+  font-weight: 500;
   line-height: 1.5;
 }
 
@@ -1197,6 +1237,32 @@
   font-weight: 400;
   color: #475569;
   line-height: 1.45;
+}
+
+.iw-alpha-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.iw-alpha-ghost-link {
+  background: transparent;
+  border: none;
+  padding: 8px 10px;
+  border-radius: 9999px;
+  color: #475569;
+  font-family: var(--font-primary, 'Inter', sans-serif);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.iw-alpha-ghost-link:hover {
+  color: #190059;
+  background: rgba(238, 242, 255, 0.7);
 }
 
 .iw-alpha-cta {
@@ -1221,8 +1287,8 @@
 
 .iw-alpha-cta:hover {
   background: #120042;
-  box-shadow: 0 4px 12px rgba(25, 0, 89, 0.28);
-  transform: translateY(-0.5px);
+  box-shadow: 0 5px 14px rgba(25, 0, 89, 0.28);
+  transform: translateY(-1px);
 }
 
 .iw-alpha-cta:active {
@@ -1238,8 +1304,20 @@
     gap: 14px;
     margin: 18px 0;
   }
-  .iw-alpha-cta {
+  .iw-alpha-left {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .iw-alpha-actions {
     width: 100%;
+    justify-content: space-between;
+  }
+  .iw-alpha-ghost-link {
+    flex: 1;
+    text-align: center;
+  }
+  .iw-alpha-cta {
+    flex: 1.4;
   }
 }
 

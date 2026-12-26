@@ -503,26 +503,46 @@ export default function EventsListingView({ onCoordinatorLoginClick, onJoinAlpha
 
       {/* Join Alpha Unit Banner (UI placeholder — onboarding & InnoPass wired separately) */}
       <section className="iw-alpha-banner" aria-label="Join Alpha Unit Coordinator Registration">
-        <div className="iw-alpha-banner-content">
-          <span className="iw-alpha-badge">INNOPASS · COORDINATOR</span>
-          <h2 className="iw-alpha-heading">Join Alpha Unit</h2>
-          <p className="iw-alpha-subtitle">
-            Register as an Innovation Week 2027 coordinator to get your InnoPass and event assignments.
-          </p>
+        <div className="iw-alpha-left">
+          <div className="iw-alpha-icon-tile" aria-hidden="true">
+            <ShieldCheck size={20} strokeWidth={2.1} color="#4F46E5" />
+          </div>
+          <div className="iw-alpha-banner-content">
+            <div className="iw-alpha-meta-row">
+              <span className="iw-alpha-badge">INNOPASS · COORDINATOR</span>
+              <span className="iw-alpha-meta-pill">24 Events · @vitstudent.ac.in</span>
+            </div>
+            <h2 className="iw-alpha-heading">Join Alpha Unit</h2>
+            <p className="iw-alpha-subtitle">
+              Verified coordinator access, InnoPass QR, and event assignment for Innovation Week 2027.
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          className="iw-alpha-cta"
-          onClick={() => {
-            if (onJoinAlphaUnit) {
-              onJoinAlphaUnit();
-            } else {
-              window.alert('Alpha Unit coordinator onboarding & InnoPass registration is coming soon.');
-            }
-          }}
-        >
-          <span>Join Alpha Unit →</span>
-        </button>
+
+        <div className="iw-alpha-actions">
+          <button
+            type="button"
+            className="iw-alpha-ghost-link"
+            onClick={() => {
+              window.alert('InnoPass QR preview is coming soon.');
+            }}
+          >
+            Pass preview
+          </button>
+          <button
+            type="button"
+            className="iw-alpha-cta"
+            onClick={() => {
+              if (onJoinAlphaUnit) {
+                onJoinAlphaUnit();
+              } else {
+                window.alert('Alpha Unit coordinator onboarding & InnoPass registration is coming soon.');
+              }
+            }}
+          >
+            <span>Join Alpha Unit →</span>
+          </button>
+        </div>
       </section>
 
       {/* Category Track Filter Tabs */}
