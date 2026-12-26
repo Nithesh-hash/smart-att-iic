@@ -510,8 +510,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     <div>
       {/* Header Bar with Student List & Sign Out */}
       <div className="iw-card" style={{ marginBottom: 18 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
-          <div>
+        <div className="iw-coord-header-row">
+          <div style={{ minWidth: 0 }}>
             <button
               type="button"
               className="iw-btn-secondary"
@@ -525,31 +525,31 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               <ArrowLeft size={14} />
               <span>{isAdmin ? `All Events (${assignedEvents.length})` : `Assigned Events (${assignedEvents.length})`}</span>
             </button>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#190059' }}>{selectedEvent.name}</h2>
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#190059', wordBreak: 'break-word' }}>{selectedEvent.name}</h2>
+            <div style={{ display: 'flex', gap: '8px 16px', flexWrap: 'wrap', marginTop: 8 }}>
               <span className="iw-meta-line"><Calendar size={14} color="#190059" />{activeSession.date || 'TBD'}</span>
               <span className="iw-meta-line"><Clock size={14} color="#190059" />{sessionTimeText}</span>
               <span className="iw-meta-line"><MapPin size={14} color="#190059" />{activeSession.venue || 'VIT Campus'}</span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+          <div className="iw-coord-header-actions">
             <button
               type="button"
-              className="iw-btn-secondary"
+              className="iw-btn-secondary iw-coord-btn-mobile-full"
               onClick={() => setShowRosterModal(true)}
               style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700, borderColor: '#190059', color: '#190059' }}
             >
               <Users size={15} />
               <span>Student list</span>
             </button>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div className="iw-coord-sub-actions">
               {(selectedEvent.sessions?.length || 0) > 1 && (
                 <select
                   className="iw-input"
                   value={selectedSessionId}
                   onChange={(e) => setSelectedSessionId(e.target.value)}
-                  style={{ width: 'auto', padding: '6px 10px', fontSize: 12.5 }}
+                  style={{ width: 'auto', maxWidth: '100%', padding: '6px 10px', fontSize: 12.5 }}
                 >
                   {selectedEvent.sessions.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -560,7 +560,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
               )}
               <button
                 type="button"
-                className="iw-btn-secondary"
+                className="iw-btn-secondary iw-coord-btn-mobile-full"
                 onClick={handleLogout}
                 style={{ color: '#dc2626', borderColor: '#fecaca', padding: '6px 12px', fontSize: 12.5 }}
               >
@@ -675,7 +675,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       ) : (
         <div className="iw-scanner-grid">
           {/* Left: Existing Smart Attendance Segregator Scanner Component */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <MobileIDScanner
               selectedEvent={{
                 id: selectedEvent.id,
@@ -688,12 +688,12 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           </div>
 
           {/* Right: Last Scanned Participant & Scanned Attendance Log */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
             <div className="iw-card">
               <div className="iw-kpi-label" style={{ marginBottom: 8 }}>Last Scanned Participant</div>
               {lastScanned ? (
                 <div style={{ padding: 12, borderRadius: 8, background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
                     <span style={{ fontSize: 18, fontWeight: 800, color: '#065f46' }}>{lastScanned.regNo}</span>
                     <span className="iw-status-badge iw-status-active">
                       <CheckCircle2 size={12} style={{ marginRight: 4 }} />
@@ -712,8 +712,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
 
             <div className="iw-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="iw-log-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#190059' }}>
                     Scanned Attendance Log
                   </h3>
@@ -722,8 +722,8 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div className="search-input-pill-box">
+                <div className="iw-log-controls">
+                  <div className="search-input-pill-box" style={{ flex: 1, minWidth: 0 }}>
                     <Search size={14} className="search-icon-gray" />
                     <input
                       type="text"
