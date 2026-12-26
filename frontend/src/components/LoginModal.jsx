@@ -142,48 +142,35 @@ export default function LoginModal({
             </span>
           </button>
 
-          {/* Try ID Scanning Quick Access */}
-          {onSwitchToScanner && (
-            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
-              <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '8px' }}>
-                Looking for the Live Event ID Card Barcode Scanner?
-              </p>
-              <button
-                type="button"
-                onClick={onSwitchToScanner}
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  backgroundColor: '#f5f3ff',
-                  border: '1px solid #ddd6fe',
-                  borderRadius: '6px',
-                  color: '#190059',
-                  fontWeight: '600',
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px'
-                }}
-              >
-                <Camera size={16} />
-                <span>Try ID Scanning →</span>
-              </button>
-            </div>
-          )}
+          {/* Utility Actions: Try ID Scanning & Install as WebApp */}
+          {(onSwitchToScanner || !isStandalone) && (
+            <div className="login-utility-divider">
+              {onSwitchToScanner && (
+                <>
+                  <p className="login-utility-helper">
+                    Looking for the Live Event ID Card Barcode Scanner?
+                  </p>
+                  <button
+                    type="button"
+                    className="btn-login-tertiary"
+                    onClick={onSwitchToScanner}
+                  >
+                    <Camera size={16} />
+                    <span>Try ID Scanning →</span>
+                  </button>
+                </>
+              )}
 
-          {/* Direct Mobile/Desktop WebApp Install Button */}
-          {!isStandalone && (
-            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
-              <button
-                type="button"
-                className="btn-install-login-direct"
-                onClick={triggerPWAInstall}
-              >
-                <Download size={15} />
-                <span>Install as WebApp</span>
-              </button>
+              {!isStandalone && (
+                <button
+                  type="button"
+                  className="btn-install-login-direct"
+                  onClick={triggerPWAInstall}
+                >
+                  <Download size={15} />
+                  <span>Install as WebApp</span>
+                </button>
+              )}
             </div>
           )}
         </div>
