@@ -199,6 +199,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       setAllEvents(mergedAll);
 
       const realAdmin = Boolean(coord?.isGlobalAdmin);
+      // Always show the full events overview (assigned on top, unassigned below) after sign-in
       if (targetEventId) {
         const match = assignedList.find((e) => e.id === targetEventId)
           || (realAdmin ? mergedAll.find((e) => e.id === targetEventId) : null);
@@ -206,9 +207,6 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           setSelectedEvent(match);
           setSelectedSessionId(match.sessions?.[0]?.id || '');
         }
-      } else if (!realAdmin && assignedList.length === 1) {
-        setSelectedEvent(assignedList[0]);
-        setSelectedSessionId(assignedList[0].sessions?.[0]?.id || '');
       }
     } catch {
       setCoordinator(null);
@@ -377,7 +375,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
 
       const idToken = await result.user.getIdToken();
       await loginCoordinatorWithGoogle(idToken);
-      await loadCoordinatorSession(preselectedEventId);
+      await loadCoordinatorSession('');
     } catch (err) {
       const code = err?.code || '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
