@@ -197,6 +197,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
   const [selectedDay, setSelectedDay] = useState('ALL');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [dateFilter, setDateFilter] = useState('ALL');
   const [selectedEvent, setSelectedEvent] = useState(null);
 
   const loadEvents = async () => {
@@ -288,10 +289,31 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
     }));
   }, [events]);
 
+  const dateFilterOptions = useMemo(() => {
+    const base = FIVE_DAY_MILESTONES.map((d) => ({
+      value: d.date,
+      label: `${d.dayNum} Mar 2027 · ${d.weekday.slice(0, 3)}`
+    }));
+    const seen = new Set(base.map((b) => b.value));
+    (dates || []).forEach((d) => {
+      if (d && !seen.has(d)) {
+        seen.add(d);
+        base.push({ value: d, label: formatReadableDate(d) });
+      }
+    });
+    return base;
+  }, [dates]);
+
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
       if (statusFilter !== 'ALL' && ev.status !== statusFilter) return false;
       if (selectedCategory !== 'ALL' && String(ev.category || '').trim() !== selectedCategory) return false;
+      if (dateFilter !== 'ALL') {
+        const matchesDate =
+          ev.primaryDate === dateFilter ||
+          (Array.isArray(ev.sessions) && ev.sessions.some((s) => s.date === dateFilter));
+        if (!matchesDate) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = ev.name?.toLowerCase().includes(q);
@@ -304,7 +326,7 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
       }
       return true;
     });
-  }, [events, statusFilter, selectedCategory, searchQuery]);
+  }, [events, statusFilter, selectedCategory, dateFilter, searchQuery]);
 
   // Group events chronologically by scheduled session date (or primary date)
   const groupedByDay = useMemo(() => {
@@ -519,24 +541,32 @@ export default function EventsListingView({ onCoordinatorLoginClick }) {
           />
         </div>
 
-        <div className="iw-status-pills" role="tablist" aria-label="Filter by Status">
-          {[
-            { value: 'ALL', label: 'All' },
-            { value: 'Active', label: 'Active' },
-            { value: 'Upcoming', label: 'Upcoming' },
-            { value: 'Completed', label: 'Completed' }
-          ].map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === opt.value}
-              className={`iw-status-pill ${statusFilter === opt.value ? 'active' : ''}`}
-              onClick={() => setStatusFilter(opt.value)}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="iw-filter-group">
+          <select
+            className="iw-input iw-filter-select"
+            aria-label="Filter by Status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Upcoming">Upcoming</option>
+            <option value="Completed">Completed</option>
+          </select>
+
+          <select
+            className="iw-input iw-filter-select"
+            aria-label="Filter by Date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+          >
+            <option value="ALL">All Dates</option>
+            {dateFilterOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
