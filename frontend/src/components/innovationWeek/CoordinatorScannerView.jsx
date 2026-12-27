@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as XLSX from 'xlsx';
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from 'firebase/auth';
 import {
   LogOut,
   Calendar,
@@ -248,10 +248,14 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
           setSelectedSessionId(match.sessions?.[0]?.id || '');
         }
       }
-    } catch {
+    } catch (err) {
+      console.error('[IW2027] loadCoordinatorSession failed:', err);
       setCoordinator(null);
       setAssignedEvents([]);
       setAllEvents([]);
+      if (err?.message && err?.status !== 401) {
+        setAuthError(err.message);
+      }
     } finally {
       setIsInitializing(false);
     }
@@ -344,17 +348,39 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     };
   }, [coordinator, selectedEvent?.id]);
 
-  // Auto-restore coordinator session on browser refresh (supports simultaneous login on mobile & laptop)
+  // Auto-restore coordinator session on browser refresh & complete redirect sign-in if returning from Google
   useEffect(() => {
     let mounted = true;
-    try {
-      const hasSaved = Boolean(localStorage.getItem('iw2027_active_coord_session'));
-      if (hasSaved && mounted) {
-        loadCoordinatorSession(preselectedEventId);
+    const initAuth = async () => {
+      try {
+        const auth = getStudentAuth();
+        const redirectRes = await getRedirectResult(auth).catch(() => null);
+        if (redirectRes?.user && mounted) {
+          const email = String(redirectRes.user.email || '').trim().toLowerCase();
+          if (!email.endsWith('@vitstudent.ac.in')) {
+            await signOut(auth).catch(() => {});
+            setAuthError('Only official VIT student Google accounts (@vitstudent.ac.in) are permitted.');
+            return;
+          }
+          const idToken = await redirectRes.user.getIdToken();
+          await loginCoordinatorWithGoogle(idToken);
+          await loadCoordinatorSession(preselectedEventId);
+          return;
+        }
+      } catch (err) {
+        if (mounted) setAuthError(err?.message || 'Google redirect sign-in failed.');
       }
-    } catch {
-      // ignore storage access errors
-    }
+
+      try {
+        const hasSaved = Boolean(localStorage.getItem('iw2027_active_coord_session'));
+        if (hasSaved && mounted) {
+          await loadCoordinatorSession(preselectedEventId);
+        }
+      } catch {
+        // ignore storage access errors
+      }
+    };
+    initAuth();
     return () => { mounted = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -426,7 +452,7 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
     });
   }, [recentRecords, searchQuery, resolveStudentName]);
 
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = async (useRedirect = false) => {
     setAuthError('');
     setIsGoogleSigningIn(true);
     try {
@@ -436,6 +462,11 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
         hd: 'vitstudent.ac.in',
         prompt: 'select_account'
       });
+
+      if (useRedirect) {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
 
       const result = await signInWithPopup(auth, provider);
       const googleEmail = String(result?.user?.email || '').trim().toLowerCase();
@@ -451,14 +482,28 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       await loadCoordinatorSession('');
     } catch (err) {
       const code = err?.code || '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        setAuthError('Sign-in popup was blocked by your browser. Redirecting to Google Sign-In...');
+        try {
+          const auth = getStudentAuth();
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ hd: 'vitstudent.ac.in', prompt: 'select_account' });
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectErr) {
+          setAuthError(redirectErr?.message || 'Unable to start Google Sign-In.');
+          return;
+        }
+      }
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Google Sign-In popup was closed before finishing. Click "Sign in with VIT Google" or try "Continue in same tab".');
         return;
       }
       if (code === 'auth/operation-not-allowed') {
         setAuthError('Google Sign-In is not enabled yet in Firebase Console (Authentication → Sign-in method → Google).');
         return;
       }
-      setAuthError(err?.message || 'VIT Google sign-in failed.');
+      setAuthError(err?.message ? `${err.message}${code ? ` (${code})` : ''}` : 'VIT Google sign-in failed.');
     } finally {
       setIsGoogleSigningIn(false);
     }
@@ -781,15 +826,33 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
             </div>
 
             {authError && (
-              <div style={{ padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 7, color: '#991b1b', fontSize: 13, marginBottom: 14 }}>
-                {authError}
+              <div style={{ padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 7, color: '#991b1b', fontSize: 13, marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span>{authError}</span>
+                <button
+                  type="button"
+                  onClick={() => handleGoogleLogin(true)}
+                  disabled={isGoogleSigningIn}
+                  style={{
+                    alignSelf: 'flex-start',
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: '#4f46e5',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    textDecoration: 'underline',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Continue sign-in in same tab →
+                </button>
               </div>
             )}
 
             <button
               type="button"
               className="iw-btn-primary"
-              onClick={handleGoogleLogin}
+              onClick={() => handleGoogleLogin(false)}
               disabled={isGoogleSigningIn}
               style={{
                 width: '100%',
