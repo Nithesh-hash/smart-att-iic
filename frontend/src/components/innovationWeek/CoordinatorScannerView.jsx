@@ -35,6 +35,7 @@ import {
 } from '../../services/eventAttendanceService';
 import {
   subscribeToIWPolicy,
+  subscribeToEventAttendance,
   fetchPublicEvents,
   fetchCoordinatorProfile,
   loginCoordinatorWithGoogle,
@@ -331,6 +332,31 @@ export default function CoordinatorScannerView({ preselectedEventId = '' }) {
       checkEventAccess(selectedEvent.id, selectedSessionId);
     }
   }, [coordinator, selectedEvent?.id, selectedSessionId, checkEventAccess]);
+
+  // Real-time live scan sync across mobile & laptop via Firestore onSnapshot
+  useEffect(() => {
+    if (!coordinator || !selectedEvent?.id) return () => {};
+    const unsub = subscribeToEventAttendance(selectedEvent.id, (records) => {
+      setRecentRecords(Array.isArray(records) ? records : []);
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [coordinator, selectedEvent?.id]);
+
+  // Auto-restore coordinator session on browser refresh (supports simultaneous login on mobile & laptop)
+  useEffect(() => {
+    let mounted = true;
+    try {
+      const hasSaved = Boolean(localStorage.getItem('iw2027_active_coord_session'));
+      if (hasSaved && mounted) {
+        loadCoordinatorSession(preselectedEventId);
+      }
+    } catch {
+      // ignore storage access errors
+    }
+    return () => { mounted = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load & subscribe to uploaded Excel registered students list for this event
   useEffect(() => {

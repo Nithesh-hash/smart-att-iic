@@ -6,6 +6,7 @@
 export {
   formatSessionScheduleLine,
   fsSubscribeToIWPolicy as subscribeToIWPolicy,
+  fsSubscribeToEventAttendance as subscribeToEventAttendance,
   fsFetchPublicEvents as fetchPublicEvents,
   fsFetchPublicEventDetails as fetchPublicEventDetails,
   fsLoginCoordinatorWithGoogle as loginCoordinatorWithGoogle,

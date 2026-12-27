@@ -219,9 +219,9 @@ function setCoordSession(coord) {
   memoryCoordSession = coord;
   try {
     if (coord) {
-      sessionStorage.setItem(COORD_SESSION_KEY, JSON.stringify(coord));
+      localStorage.setItem(COORD_SESSION_KEY, JSON.stringify(coord));
     } else {
-      sessionStorage.removeItem(COORD_SESSION_KEY);
+      localStorage.removeItem(COORD_SESSION_KEY);
     }
   } catch {
     // ignore storage errors
@@ -231,7 +231,7 @@ function setCoordSession(coord) {
 function getCoordSession() {
   if (memoryCoordSession) return memoryCoordSession;
   try {
-    const raw = sessionStorage.getItem(COORD_SESSION_KEY);
+    const raw = localStorage.getItem(COORD_SESSION_KEY);
     if (raw) {
       memoryCoordSession = JSON.parse(raw);
       return memoryCoordSession;
@@ -966,6 +966,29 @@ export async function fsLogInvalidCoordinatorScan(eventId, { sessionId, rawInput
     // non-fatal
   }
   return null;
+}
+
+export function fsSubscribeToEventAttendance(eventId, callback) {
+  if (!eventId || typeof callback !== 'function') return () => {};
+  try {
+    const db = getDb();
+    const q = query(collection(db, COLLECTIONS.ATTENDANCE), where('eventId', '==', eventId));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const records = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((r) => r.status !== 'invalid' && r.status !== 'duplicate')
+          .sort((a, b) => String(b.scannedAt || '').localeCompare(String(a.scannedAt || '')));
+        callback(records);
+      },
+      (err) => {
+        console.warn('[IW2027] Attendance live listener error:', err?.message || err);
+      }
+    );
+  } catch {
+    return () => {};
+  }
 }
 
 export async function fsDeleteCoordinatorAttendanceRecord(eventId, recordId) {
