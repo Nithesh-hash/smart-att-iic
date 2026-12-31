@@ -8,17 +8,10 @@ import {
   AlertCircle
 } from 'lucide-react';
 
-const PRIMARY_DARK = '#27105E';
-const REGISTERED_COLOR = '#625CE8';
-const SCANNED_COLOR = '#12A6A0';
-const SECONDARY_BLUE = '#3997C8';
-const HIGHLIGHT_AMBER = '#E5A23C';
-const ERROR_CORAL = '#D65B63';
+const REGISTERED_COLOR = '#2563EB';
+const SCANNED_COLOR = '#7C3AED';
 const NOT_SCANNED_COLOR = '#CBD5E1';
-const TEXT_MUTED = '#64748B';
-const SURFACE_BG = '#F8FAFC';
-const CARD_BG = '#FFFFFF';
-const BORDER_COLOR = '#E9EDF3';
+const PRIMARY_DARK = '#190059';
 
 const DEMO_SCHOOL_WEIGHTS = {
   SCOPE: 0.34,
@@ -48,18 +41,18 @@ function formatShortDate(iso) {
 }
 
 function getHeatColor(val, maxVal) {
-  if (!val || val <= 0 || !maxVal) return SURFACE_BG;
+  if (!val || val <= 0 || !maxVal) return '#f1f5f9';
   const ratio = val / maxVal;
-  if (ratio >= 0.8) return '#27105E';
-  if (ratio >= 0.6) return '#483DC2';
-  if (ratio >= 0.4) return '#625CE8';
-  if (ratio >= 0.2) return '#9A96F0';
-  return '#DCDDF9';
+  if (ratio >= 0.8) return '#190059';
+  if (ratio >= 0.6) return '#4338ca';
+  if (ratio >= 0.4) return '#6366f1';
+  if (ratio >= 0.2) return '#818cf8';
+  return '#c7d2fe';
 }
 
 function getHeatTextColor(val, maxVal) {
-  if (!val || val <= 0 || !maxVal) return '#94A3B8';
-  return val / maxVal >= 0.4 ? '#FFFFFF' : '#27105E';
+  if (!val || val <= 0 || !maxVal) return '#94a3b8';
+  return val / maxVal >= 0.4 ? '#ffffff' : '#1e1b4b';
 }
 
 export default function IWAdvancedAnalytics({
@@ -401,50 +394,50 @@ export default function IWAdvancedAnalytics({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* A. OD Conversion Funnel */}
-      <div className="iw-card" style={{ background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }}>
+      <div className="iw-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: PRIMARY_DARK, letterSpacing: '-0.01em' }}>
-            <Filter size={16} color={REGISTERED_COLOR} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
+            <Filter size={17} />
             <span>OD Conversion Funnel</span>
           </div>
-          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: 'rgba(18, 166, 160, 0.11)', color: '#0D7873', border: `1px solid ${BORDER_COLOR}` }}>
+          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: '#f5f3ff', color: '#5b21b6' }}>
             Conversion: {conversionPct}%
           </span>
         </div>
 
         {/* Summary KPI Strip */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 18 }}>
-          <div style={{ padding: '12px 14px', borderRadius: 10, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}`, borderTop: `3px solid ${REGISTERED_COLOR}` }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: TEXT_MUTED }}>Total Registered</div>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#1e40af' }}>Total Registered</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: PRIMARY_DARK, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {totalRegistered}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 10, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}`, borderTop: `3px solid ${SCANNED_COLOR}` }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: TEXT_MUTED }}>Successfully OD Scanned</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: SCANNED_COLOR, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#f5f3ff', border: '1px solid #ddd6fe' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#5b21b6' }}>Successfully OD Scanned</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#5b21b6', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {totalScanned}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 10, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}`, borderTop: `3px solid ${NOT_SCANNED_COLOR}` }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: TEXT_MUTED }}>Not Scanned</div>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#475569' }}>Not Scanned</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: '#334155', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {notScanned}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 10, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}`, borderTop: `3px solid ${HIGHLIGHT_AMBER}` }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: TEXT_MUTED }}>OD Conversion Rate</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: PRIMARY_DARK, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#065f46' }}>OD Conversion Rate</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {conversionPct}%
             </div>
           </div>
         </div>
 
         {/* Horizontal Funnel Bars */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, borderRadius: 12, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}` }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ width: 120, fontSize: 12.5, fontWeight: 700, color: '#334155', flexShrink: 0 }}>Registered</span>
-            <div style={{ flex: 1, height: 30, borderRadius: 6, background: BORDER_COLOR, overflow: 'hidden' }}>
+            <div style={{ flex: 1, height: 32, borderRadius: 8, background: '#f1f5f9', overflow: 'hidden' }}>
               <div
                 style={{
                   width: totalRegistered > 0 ? '100%' : '0%',
@@ -519,13 +512,13 @@ export default function IWAdvancedAnalytics({
       </div>
 
       {/* B. School-wise Registered vs OD Scanned */}
-      <div className="iw-card" style={{ background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }} onMouseLeave={() => setHoveredSchool(null)}>
+      <div className="iw-card" onMouseLeave={() => setHoveredSchool(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: PRIMARY_DARK, letterSpacing: '-0.01em' }}>
-            <BarChart3 size={16} color={REGISTERED_COLOR} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
+            <BarChart3 size={17} />
             <span>School-wise Registered vs OD Scanned</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: TEXT_MUTED }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: '#334155' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 10, height: 10, borderRadius: 2, background: REGISTERED_COLOR }} />
               Registered
@@ -538,11 +531,11 @@ export default function IWAdvancedAnalytics({
         </div>
 
         {schoolComparison.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 28, color: TEXT_MUTED, fontSize: 13 }}>
+          <div style={{ textAlign: 'center', padding: 28, color: '#64748b', fontSize: 13 }}>
             No school-wise registration or scan data available for this selection.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}` }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {schoolComparison.map((row) => {
               const regW = row.registered > 0 ? Math.max(3, Math.round((row.registered / maxSchoolVal) * 100)) : 0;
               const scanW = row.scanned > 0 ? Math.max(3, Math.round((row.scanned / maxSchoolVal) * 100)) : 0;
@@ -588,9 +581,9 @@ export default function IWAdvancedAnalytics({
                       />
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: PRIMARY_DARK }}>
+                  <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: '#334155' }}>
                     <div>{row.registered} / {row.scanned}</div>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: SCANNED_COLOR }}>{row.pct}%</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: '#5b21b6' }}>{row.pct}%</div>
                   </div>
 
                   {isHover && (
@@ -622,13 +615,13 @@ export default function IWAdvancedAnalytics({
       </div>
 
       {/* C. Daily Participation Trends */}
-      <div className="iw-card" style={{ background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }} onMouseLeave={() => setHoveredTrendIdx(null)}>
+      <div className="iw-card" onMouseLeave={() => setHoveredTrendIdx(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: PRIMARY_DARK, letterSpacing: '-0.01em' }}>
-            <TrendingUp size={16} color={SECONDARY_BLUE} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
+            <TrendingUp size={17} />
             <span>Daily Participation Trends</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: TEXT_MUTED }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: '#334155' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 14, height: 3, borderRadius: 2, background: REGISTERED_COLOR }} />
               Registered
@@ -641,11 +634,11 @@ export default function IWAdvancedAnalytics({
         </div>
 
         {dailyTrends.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 28, color: TEXT_MUTED, fontSize: 13 }}>
+          <div style={{ textAlign: 'center', padding: 28, color: '#64748b', fontSize: 13 }}>
             No dated event or scan records yet for this selection.
           </div>
         ) : (
-          <div style={{ position: 'relative', width: '100%', overflowX: 'auto', padding: 12, borderRadius: 12, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}` }}>
+          <div style={{ position: 'relative', width: '100%', overflowX: 'auto' }}>
             <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{ width: '100%', minWidth: 380, height: 'auto', display: 'block' }} aria-label="Daily Participation Trends">
               {yTicks.map((tv) => {
                 const y = getY(tv);
@@ -716,17 +709,17 @@ export default function IWAdvancedAnalytics({
         )}
       </div>
 
-      {/* D. Event Participation Matrix (Sequential Indigo Heatmap) */}
-      <div className="iw-card" style={{ background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }} onMouseLeave={() => setHoveredCell(null)}>
+      {/* D. Event Participation Matrix (Heatmap) */}
+      <div className="iw-card" onMouseLeave={() => setHoveredCell(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: PRIMARY_DARK, letterSpacing: '-0.01em' }}>
-            <Grid size={16} color={REGISTERED_COLOR} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
+            <Grid size={17} />
             <span>Event Participation Matrix</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: TEXT_MUTED }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: '#64748b' }}>
             <span>Low</span>
-            {['#F8FAFC', '#DCDDF9', '#9A96F0', '#625CE8', '#483DC2', '#27105E'].map((bg) => (
-              <span key={bg} style={{ width: 14, height: 14, borderRadius: 3, background: bg, border: `1px solid ${BORDER_COLOR}` }} />
+            {['#f1f5f9', '#c7d2fe', '#818cf8', '#6366f1', '#4338ca', '#190059'].map((bg) => (
+              <span key={bg} style={{ width: 14, height: 14, borderRadius: 3, background: bg, border: '1px solid #e2e8f0' }} />
             ))}
             <span>High</span>
           </div>
@@ -807,22 +800,22 @@ export default function IWAdvancedAnalytics({
       </div>
 
       {/* E. Coordinator-wise Scan Performance */}
-      <div className="iw-card" style={{ background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }} onMouseLeave={() => setHoveredCoord(null)}>
+      <div className="iw-card" onMouseLeave={() => setHoveredCoord(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: PRIMARY_DARK, letterSpacing: '-0.01em' }}>
-            <Users size={16} color={SECONDARY_BLUE} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
+            <Users size={17} />
             <span>Coordinator-wise Scan Performance</span>
           </div>
           {!analyticsDemoMode && coordinatorPerformance.unattributedFailedScans > 0 && (
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: TEXT_MUTED }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: '#64748b' }}>
               Note: {coordinatorPerformance.unattributedFailedScans} unattributed failed/invalid scan log{coordinatorPerformance.unattributedFailedScans === 1 ? '' : 's'} excluded
             </span>
           )}
         </div>
 
         {!coordinatorPerformance.hasData ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 16px', borderRadius: 10, background: SURFACE_BG, border: `1px dashed #CBD5E1`, color: TEXT_MUTED, fontSize: 13 }}>
-            <AlertCircle size={18} color={TEXT_MUTED} style={{ flexShrink: 0 }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 16px', borderRadius: 12, background: '#f8fafc', border: '1px dashed #cbd5e1', color: '#475569', fontSize: 13 }}>
+            <AlertCircle size={18} color="#64748b" style={{ flexShrink: 0 }} />
             <span>
               {coordinatorPerformance.attributionMissing
                 ? 'This analytics section requires coordinator-to-scan attribution data on recorded scans. No attributed scans were found for the current selection.'
@@ -831,13 +824,12 @@ export default function IWAdvancedAnalytics({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* Horizontal Bar Chart (Restrained Blue/Teal + Coral for Failed) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, background: SURFACE_BG, border: `1px solid ${BORDER_COLOR}` }}>
-              {coordinatorPerformance.rows.map((c, idx) => {
+            {/* Horizontal Bar Chart */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {coordinatorPerformance.rows.map((c) => {
                 const succW = c.successfulScans > 0 ? Math.max(4, Math.round((c.successfulScans / maxCoordAttempts) * 100)) : 0;
                 const failW = c.failedScans > 0 ? Math.max(2, Math.round((c.failedScans / maxCoordAttempts) * 100)) : 0;
                 const isHover = hoveredCoord === c.key;
-                const succColor = idx % 2 === 0 ? SCANNED_COLOR : SECONDARY_BLUE;
                 return (
                   <div
                     key={c.key}
@@ -849,51 +841,51 @@ export default function IWAdvancedAnalytics({
                       gap: 12,
                       padding: '4px 6px',
                       borderRadius: 8,
-                      background: isHover ? CARD_BG : 'transparent'
+                      background: isHover ? '#f8fafc' : 'transparent'
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, color: PRIMARY_DARK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {c.name}
                       </div>
-                      <div style={{ fontSize: 11, color: TEXT_MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 11, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {c.assignedLabel}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', height: 22, background: BORDER_COLOR, borderRadius: 6, overflow: 'hidden' }}>
+                    <div style={{ display: 'flex', height: 22, background: '#f1f5f9', borderRadius: 6, overflow: 'hidden' }}>
                       {succW > 0 && (
                         <div
                           title={`Successful: ${c.successfulScans}`}
-                          style={{ width: `${succW}%`, background: succColor, height: '100%', transition: 'width 0.3s ease' }}
+                          style={{ width: `${succW}%`, background: '#059669', height: '100%', transition: 'width 0.3s ease' }}
                         />
                       )}
                       {failW > 0 && (
                         <div
                           title={`Failed/Duplicate: ${c.failedScans}`}
-                          style={{ width: `${failW}%`, background: ERROR_CORAL, height: '100%', transition: 'width 0.3s ease' }}
+                          style={{ width: `${failW}%`, background: '#dc2626', height: '100%', transition: 'width 0.3s ease' }}
                         />
                       )}
                     </div>
-                    <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: SCANNED_COLOR }}>
+                    <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: '#047857' }}>
                       {c.successPct}%
                     </div>
                   </div>
                 );
               })}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11.5, fontWeight: 600, color: TEXT_MUTED, paddingTop: 2 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11.5, fontWeight: 600, color: '#475569', paddingTop: 2 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 2, background: SCANNED_COLOR }} />
-                  Successful Scans (Teal / Blue)
+                  <span style={{ width: 9, height: 9, borderRadius: 2, background: '#059669' }} />
+                  Successful Scans
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 2, background: ERROR_CORAL }} />
+                  <span style={{ width: 9, height: 9, borderRadius: 2, background: '#dc2626' }} />
                   Failed / Duplicate Scans
                 </span>
               </div>
             </div>
 
             {/* Breakdown Table */}
-            <div className="iw-table-wrap" style={{ border: `1px solid ${BORDER_COLOR}`, borderRadius: 10 }}>
+            <div className="iw-table-wrap">
               <table className="iw-table">
                 <thead>
                   <tr>
@@ -908,14 +900,14 @@ export default function IWAdvancedAnalytics({
                 <tbody>
                   {coordinatorPerformance.rows.map((c) => (
                     <tr key={c.key}>
-                      <td style={{ fontWeight: 700, color: PRIMARY_DARK }}>
+                      <td style={{ fontWeight: 700, color: '#0f172a' }}>
                         {c.name}
-                        {c.regNo ? <span style={{ display: 'block', fontSize: 11.5, fontWeight: 500, color: TEXT_MUTED }}>{c.regNo}</span> : null}
+                        {c.regNo ? <span style={{ display: 'block', fontSize: 11.5, fontWeight: 500, color: '#64748b' }}>{c.regNo}</span> : null}
                       </td>
                       <td style={{ fontSize: 12.5, color: '#334155', maxWidth: 260 }}>{c.assignedLabel}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: PRIMARY_DARK }}>{c.totalAttempts}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: SCANNED_COLOR, fontVariantNumeric: 'tabular-nums' }}>{c.successfulScans}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: c.failedScans > 0 ? ERROR_CORAL : TEXT_MUTED, fontVariantNumeric: 'tabular-nums' }}>{c.failedScans}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{c.totalAttempts}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>{c.successfulScans}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: c.failedScans > 0 ? '#dc2626' : '#64748b', fontVariantNumeric: 'tabular-nums' }}>{c.failedScans}</td>
                       <td style={{ textAlign: 'right', fontWeight: 800, color: PRIMARY_DARK, fontVariantNumeric: 'tabular-nums' }}>{c.successPct}%</td>
                     </tr>
                   ))}

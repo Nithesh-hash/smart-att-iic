@@ -755,27 +755,11 @@ export default function IWAdminDashboard() {
             ? Number(overview.stats?.odScannedCount ?? eventStatsList.reduce((s, e) => s + e.scanned, 0))
             : (eventStatsList[0]?.scanned || 0));
 
-        const EXEC = {
-          deepIndigo: '#27105E',
-          indigo: '#625CE8',
-          teal: '#12A6A0',
-          blue: '#3997C8',
-          amber: '#E5A23C',
-          coral: '#D65B63',
-          muted: '#64748B',
-          bg: '#F8FAFC',
-          card: '#FFFFFF',
-          border: '#E9EDF3'
-        };
-
-        // Monochromatic sequential ramps (no rainbow palettes)
-        const REGISTERED_RAMP = [
-          '#27105E', '#3D2AA1', '#4E44CE', '#625CE8', '#7974EC',
-          '#918DF0', '#A8A5F4', '#BFBDF7', '#D3D1FA', '#E2E1FC'
-        ];
-        const SCANNED_RAMP = [
-          '#0A5E5A', '#0E7B76', '#10928D', '#12A6A0', '#2FB6B1',
-          '#52C5C0', '#77D4D0', '#9BE1DE', '#BBECE9', '#D6F4F2'
+        const PALETTE = [
+          '#190059', '#7C3AED', '#F59E0B', '#06B6D4', '#6366F1', '#10B981',
+          '#EC4899', '#3B82F6', '#EF4444', '#14B8A6', '#8B5CF6', '#F97316',
+          '#0EA5E9', '#84CC16', '#D946EF', '#059669', '#E11D48', '#2563EB',
+          '#CA8A04', '#0891B2', '#4F46E5', '#65A30D', '#BE185D', '#475569'
         ];
 
         const renderEventDonutAndTable = ({ title, tableTitle, metricKey, badgeBg, badgeColor, barColor, emptyText }) => {
@@ -789,7 +773,6 @@ export default function IWAdminDashboard() {
           const nonZeroRows = rows.filter((r) => r[metricKey] > 0);
 
           const isScannedMetric = metricKey === 'scanned';
-          const metricRamp = isScannedMetric ? SCANNED_RAMP : REGISTERED_RAMP;
           const getRowPct = (row) => {
             if (isScannedMetric) {
               return row.registered > 0 ? Math.round((row.scanned / row.registered) * 100) : 0;
@@ -810,7 +793,7 @@ export default function IWAdminDashboard() {
               count: row[metricKey],
               registered: row.registered,
               pct: getRowPct(row),
-              color: metricRamp[idx % metricRamp.length],
+              color: PALETTE[idx % PALETTE.length],
               len,
               offset: runningOffset
             };
@@ -833,19 +816,19 @@ export default function IWAdminDashboard() {
               {/* Left Card: Interactive Donut Chart */}
               <div
                 className="iw-card"
-                style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, background: EXEC.card, border: `1px solid ${EXEC.border}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }}
+                style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}
                 onMouseLeave={clearActive}
               >
                 <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 15, color: EXEC.deepIndigo, letterSpacing: '-0.01em' }}>{title}</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: badgeBg, color: badgeColor, border: `1px solid ${EXEC.border}`, fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontWeight: 800, fontSize: 15, color: '#190059' }}>{title}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: badgeBg, color: badgeColor }}>
                     Total: {metricKey === 'registered' ? totalRegistered : totalScanned}
                   </span>
                 </div>
 
-                <div style={{ position: 'relative', width: '100%', maxWidth: 280, aspectRatio: '1 / 1', display: 'flex', alignItems: 'center', justifyContent: 'center', background: EXEC.bg, borderRadius: 12, border: `1px solid ${EXEC.border}` }}>
+                <div style={{ position: 'relative', width: '100%', maxWidth: 280, aspectRatio: '1 / 1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg width="100%" height="100%" viewBox="0 0 280 280" aria-label={title} style={{ maxWidth: 280, maxHeight: 280 }}>
-                    <circle cx="140" cy="140" r={donutR} fill="none" stroke={EXEC.border} strokeWidth="40" />
+                    <circle cx="140" cy="140" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="42" />
                     {segments.map((seg) => {
                       const isHovered = activeId === seg.id;
                       const isDimmed = Boolean(activeId) && !isHovered;
@@ -857,7 +840,7 @@ export default function IWAdminDashboard() {
                           r={donutR}
                           fill="none"
                           stroke={seg.color}
-                          strokeWidth={isHovered ? 48 : 40}
+                          strokeWidth={isHovered ? 52 : 42}
                           strokeDasharray={`${seg.len} ${donutC}`}
                           strokeDashoffset={-seg.offset}
                           transform="rotate(-90 140 140)"
@@ -865,16 +848,16 @@ export default function IWAdminDashboard() {
                           onMouseLeave={clearActive}
                           style={{
                             cursor: 'pointer',
-                            opacity: isDimmed ? 0.3 : 1,
-                            transition: 'stroke-width 0.16s ease, opacity 0.16s ease, stroke-dasharray 0.3s ease'
+                            opacity: isDimmed ? 0.28 : 1,
+                            transition: 'stroke-width 0.18s ease, opacity 0.18s ease, stroke-dasharray 0.35s ease'
                           }}
                         />
                       );
                     })}
-                    <text x="140" y="135" textAnchor="middle" style={{ fontSize: 30, fontWeight: 800, fill: EXEC.deepIndigo, pointerEvents: 'none', fontVariantNumeric: 'tabular-nums' }}>
+                    <text x="140" y="135" textAnchor="middle" style={{ fontSize: 32, fontWeight: 800, fill: '#190059', pointerEvents: 'none' }}>
                       {activeSeg ? activeSeg.count : (isScannedMetric && rows.length === 1 ? `${totalTurnoutPct}%` : sum)}
                     </text>
-                    <text x="140" y="158" textAnchor="middle" style={{ fontSize: 12.5, fontWeight: 600, fill: EXEC.muted, pointerEvents: 'none' }}>
+                    <text x="140" y="158" textAnchor="middle" style={{ fontSize: 13, fontWeight: 600, fill: '#64748b', pointerEvents: 'none' }}>
                       {activeSeg
                         ? (isScannedMetric ? `${activeShare}% of ${activeSeg.registered}` : `${activeShare}% share`)
                         : (isScannedMetric
@@ -883,19 +866,19 @@ export default function IWAdminDashboard() {
                     </text>
                   </svg>
 
-                  {/* Hover Tooltip */}
+                  {/* Hover Tooltip (matching Smart Attendance Analytics style) */}
                   {activeSeg && (
                     <div
                       style={{
                         position: 'absolute',
-                        bottom: 8,
+                        bottom: 6,
                         left: '50%',
                         transform: 'translateX(-50%)',
-                        background: EXEC.deepIndigo,
+                        background: '#190059',
                         color: '#ffffff',
                         padding: '8px 12px',
-                        borderRadius: 8,
-                        boxShadow: '0 8px 20px rgba(39, 16, 94, 0.24)',
+                        borderRadius: 10,
+                        boxShadow: '0 10px 24px rgba(25, 0, 89, 0.28)',
                         pointerEvents: 'none',
                         zIndex: 10,
                         minWidth: 165,
@@ -903,11 +886,11 @@ export default function IWAdminDashboard() {
                         textAlign: 'left'
                       }}
                     >
-                      <div style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {activeSeg.name}
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, fontSize: 12, fontWeight: 600, color: '#e2e8f0', fontVariantNumeric: 'tabular-nums' }}>
-                        <span style={{ width: 8, height: 8, borderRadius: 2, background: activeSeg.color, border: '1px solid rgba(255,255,255,0.65)', display: 'inline-block', flexShrink: 0 }} />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, fontSize: 12, fontWeight: 600, color: '#e2e8f0' }}>
+                        <span style={{ width: 9, height: 9, borderRadius: 2, background: activeSeg.color, border: '1px solid rgba(255,255,255,0.6)', display: 'inline-block', flexShrink: 0 }} />
                         <span>
                           {isScannedMetric
                             ? `${activeSeg.count} / ${activeSeg.registered} (${activeShare}%)`
@@ -919,7 +902,7 @@ export default function IWAdminDashboard() {
                 </div>
 
                 {segments.length === 0 ? (
-                  <div style={{ fontSize: 12.5, color: EXEC.muted, textAlign: 'center' }}>{emptyText}</div>
+                  <div style={{ fontSize: 12.5, color: '#64748b', textAlign: 'center' }}>{emptyText}</div>
                 ) : (
                   <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', gap: '6px 12px', justifyContent: 'center', fontSize: 12, fontWeight: 600, color: '#334155', maxHeight: 74, overflowY: 'auto' }}>
                     {segments.map((seg) => {
@@ -936,7 +919,7 @@ export default function IWAdminDashboard() {
                             cursor: 'pointer',
                             padding: '2px 6px',
                             borderRadius: 6,
-                            background: isHovered ? EXEC.bg : 'transparent',
+                            background: isHovered ? '#eff6ff' : 'transparent',
                             opacity: activeId && !isHovered ? 0.45 : 1,
                             transition: 'background 0.15s ease, opacity 0.15s ease'
                           }}
@@ -951,18 +934,18 @@ export default function IWAdminDashboard() {
               </div>
 
               {/* Right Card: Breakdown Table (All 24 Events) */}
-              <div className="iw-card" style={{ display: 'flex', flexDirection: 'column', background: EXEC.card, border: `1px solid ${EXEC.border}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontWeight: 700, fontSize: 15, color: EXEC.deepIndigo, marginBottom: 12, letterSpacing: '-0.01em' }}>
+              <div className="iw-card" style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontWeight: 800, fontSize: 15, color: '#190059', marginBottom: 12 }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <BarChart3 size={16} color={isScannedMetric ? EXEC.teal : EXEC.indigo} />
+                    <BarChart3 size={17} />
                     <span>{tableTitle}</span>
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: EXEC.muted }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b' }}>
                     {rows.length} {rows.length === 1 ? 'event' : 'events'}
                   </span>
                 </div>
 
-                <div className="iw-table-wrap" style={{ maxHeight: 330, overflowY: 'auto', border: `1px solid ${EXEC.border}`, borderRadius: 10 }}>
+                <div className="iw-table-wrap" style={{ maxHeight: 330, overflowY: 'auto' }}>
                   <table className="iw-table">
                     <thead>
                       <tr>
@@ -974,7 +957,7 @@ export default function IWAdminDashboard() {
                     <tbody>
                       {rows.length === 0 ? (
                         <tr>
-                          <td colSpan="3" style={{ textAlign: 'center', padding: 24, color: EXEC.muted }}>
+                          <td colSpan="3" style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>
                             No events available.
                           </td>
                         </tr>
@@ -982,6 +965,8 @@ export default function IWAdminDashboard() {
                         rows.map((row) => {
                           const share = getRowPct(row);
                           const barWidth = Math.min(100, Math.max(0, share));
+                          const colorIdx = nonZeroRows.findIndex((nz) => nz.id === row.id);
+                          const fillColor = colorIdx >= 0 ? PALETTE[colorIdx % PALETTE.length] : barColor;
                           const isHovered = activeId === row.id;
                           return (
                             <tr
@@ -989,23 +974,23 @@ export default function IWAdminDashboard() {
                               onMouseEnter={() => row[metricKey] > 0 && setActive(row.id)}
                               onMouseLeave={clearActive}
                               style={{
-                                background: isHovered ? EXEC.bg : 'transparent',
+                                background: isHovered ? '#f5f3ff' : 'transparent',
                                 cursor: row[metricKey] > 0 ? 'pointer' : 'default',
                                 transition: 'background 0.15s ease'
                               }}
                             >
                               <td>
-                                <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 6, background: badgeBg, color: badgeColor, fontWeight: 600, fontSize: 12 }}>
+                                <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 7, background: badgeBg, color: badgeColor, fontWeight: 600, fontSize: 12 }}>
                                   {row.name}
                                 </span>
                               </td>
-                              <td style={{ fontWeight: 700, fontSize: 13.5, color: EXEC.deepIndigo, fontVariantNumeric: 'tabular-nums' }}>{row[metricKey]}</td>
+                              <td style={{ fontWeight: 800, fontSize: 13.5 }}>{row[metricKey]}</td>
                               <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                  <div style={{ flex: 1, height: 7, borderRadius: 999, background: EXEC.border, overflow: 'hidden' }}>
-                                    <div style={{ width: `${barWidth}%`, height: '100%', borderRadius: 999, background: barColor, transition: 'width 0.3s ease' }} />
+                                  <div style={{ flex: 1, height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                                    <div style={{ width: `${barWidth}%`, height: '100%', borderRadius: 999, background: fillColor, transition: 'width 0.3s ease' }} />
                                   </div>
-                                  <span style={{ fontSize: 12, fontWeight: 600, color: EXEC.muted, minWidth: 34, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                                  <span style={{ fontSize: 12, fontWeight: 600, color: '#334155', minWidth: 32, textAlign: 'right' }}>
                                     {share}%
                                   </span>
                                 </div>
@@ -1053,20 +1038,20 @@ export default function IWAdminDashboard() {
         const maxSchoolCount = schoolBars.length > 0 ? schoolBars[0].count : 1;
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: 16, borderRadius: 16, background: EXEC.bg, border: `1px solid ${EXEC.border}` }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {/* Header + Scope Filter + Demo Button */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: EXEC.deepIndigo, letterSpacing: '-0.02em' }}>Event Analytics</h2>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#190059' }}>Event Analytics</h2>
                   {analyticsDemoMode && (
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 10px', borderRadius: 999, background: 'rgba(229, 162, 60, 0.14)', color: '#9A630D', border: `1px solid rgba(229, 162, 60, 0.45)` }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}>
                       Demo Data
                     </span>
                   )}
                 </div>
-                <p style={{ margin: '2px 0 0', fontSize: 13, color: EXEC.muted }}>
-                  Executive overview of registrations, OD scanning, conversion, school participation, and coordinator activity.
+                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
+                  Separate Registered and OD Scanned breakdowns across all events, plus school-wise distribution.
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1074,14 +1059,7 @@ export default function IWAdminDashboard() {
                   type="button"
                   className={analyticsDemoMode ? 'iw-btn-primary' : 'iw-btn-secondary'}
                   onClick={() => setAnalyticsDemoMode((prev) => !prev)}
-                  style={{
-                    padding: '7px 14px',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    background: analyticsDemoMode ? EXEC.deepIndigo : EXEC.card,
-                    borderColor: analyticsDemoMode ? EXEC.deepIndigo : EXEC.border,
-                    color: analyticsDemoMode ? '#ffffff' : EXEC.deepIndigo
-                  }}
+                  style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700 }}
                 >
                   {analyticsDemoMode ? 'Exit Demo' : 'Load Demo'}
                 </button>
@@ -1092,7 +1070,7 @@ export default function IWAdminDashboard() {
                     setAnalyticsDayFilter(e.target.value);
                     setGaugeEventScope('ALL');
                   }}
-                  style={{ width: 'auto', minWidth: 175, padding: '7px 12px', fontSize: 13, fontWeight: 600, borderColor: EXEC.border, background: EXEC.card, color: EXEC.deepIndigo }}
+                  style={{ width: 'auto', minWidth: 175, padding: '7px 12px', fontSize: 13, fontWeight: 600 }}
                   aria-label="Filter analytics by day"
                 >
                   <option value="ALL">All Days</option>
@@ -1107,7 +1085,7 @@ export default function IWAdminDashboard() {
                   className="iw-input"
                   value={gaugeEventScope}
                   onChange={(e) => setGaugeEventScope(e.target.value)}
-                  style={{ width: 'auto', minWidth: 200, padding: '7px 12px', fontSize: 13, fontWeight: 600, borderColor: EXEC.border, background: EXEC.card, color: EXEC.deepIndigo }}
+                  style={{ width: 'auto', minWidth: 200, padding: '7px 12px', fontSize: 13, fontWeight: 600 }}
                   aria-label="Filter analytics by event"
                 >
                   <option value="ALL">All Events ({dayFilteredEvents.length})</option>
@@ -1118,55 +1096,55 @@ export default function IWAdminDashboard() {
               </div>
             </div>
 
-            {/* Section 1: Registered by Event (Executive Indigo #625CE8) */}
+            {/* Section 1: Registered by Event (Separate) */}
             {renderEventDonutAndTable({
               title: 'Registered by Event',
               tableTitle: 'Registered Breakdown',
               metricKey: 'registered',
-              badgeBg: 'rgba(98, 92, 232, 0.1)',
-              badgeColor: '#4338CA',
-              barColor: EXEC.indigo,
+              badgeBg: '#eff6ff',
+              badgeColor: '#1d4ed8',
+              barColor: '#190059',
               emptyText: 'No registered students uploaded yet.'
             })}
 
-            {/* Section 2: OD Scanned by Event (Executive Teal #12A6A0) */}
+            {/* Section 2: OD Scanned by Event (Separate) */}
             {renderEventDonutAndTable({
               title: 'OD Scanned by Event',
               tableTitle: 'OD Scanned Breakdown',
               metricKey: 'scanned',
-              badgeBg: 'rgba(18, 166, 160, 0.11)',
-              badgeColor: '#0D7873',
-              barColor: EXEC.teal,
+              badgeBg: '#f5f3ff',
+              badgeColor: '#5b21b6',
+              barColor: '#7C3AED',
               emptyText: 'No OD scans recorded yet.'
             })}
 
             {/* Bottom Full-Width Card: School-wise Attendance Distribution */}
-            <div className="iw-card" style={{ background: EXEC.card, border: `1px solid ${EXEC.border}`, borderRadius: 14, boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: EXEC.deepIndigo, marginBottom: 16, letterSpacing: '-0.01em' }}>
-                <BarChart3 size={16} color={EXEC.teal} />
+            <div className="iw-card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: '#190059', marginBottom: 16 }}>
+                <BarChart3 size={17} />
                 <span>School-wise Attendance Distribution</span>
               </div>
 
               {schoolBars.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: 28, color: EXEC.muted, fontSize: 13 }}>
+                <div style={{ textAlign: 'center', padding: 28, color: '#64748b', fontSize: 13 }}>
                   No scanned attendance records yet for this selection.
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, background: EXEC.bg, borderRadius: 12, border: `1px solid ${EXEC.border}` }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {schoolBars.map((item, idx) => {
                     const widthPct = Math.max(4, Math.round((item.count / maxSchoolCount) * 100));
-                    const barColor = idx === 0 ? EXEC.deepIndigo : EXEC.teal;
+                    const barColor = idx === 0 ? '#6366F1' : '#06B6D4';
                     return (
                       <div key={item.school} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                         <span style={{ width: 72, fontSize: 12.5, fontWeight: 700, color: '#334155', flexShrink: 0 }}>
                           {item.school}
                         </span>
-                        <div style={{ flex: 1, height: 26, background: EXEC.border, borderRadius: 6, overflow: 'hidden' }}>
+                        <div style={{ flex: 1, height: 28, background: '#f1f5f9', borderRadius: 7, overflow: 'hidden' }}>
                           <div
                             style={{
                               width: `${widthPct}%`,
                               height: '100%',
-                              borderRadius: 6,
+                              borderRadius: 7,
                               background: barColor,
                               display: 'flex',
                               alignItems: 'center',
@@ -1175,14 +1153,13 @@ export default function IWAdminDashboard() {
                               color: '#ffffff',
                               fontSize: 12,
                               fontWeight: 700,
-                              fontVariantNumeric: 'tabular-nums',
-                              transition: 'width 0.3s ease'
+                              transition: 'width 0.35s ease'
                             }}
                           >
                             {item.count}
                           </div>
                         </div>
-                        <span style={{ width: 34, textAlign: 'right', fontSize: 12.5, fontWeight: 700, color: EXEC.deepIndigo, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                        <span style={{ width: 32, textAlign: 'right', fontSize: 12.5, fontWeight: 700, color: '#334155', flexShrink: 0 }}>
                           {item.count}
                         </span>
                       </div>
