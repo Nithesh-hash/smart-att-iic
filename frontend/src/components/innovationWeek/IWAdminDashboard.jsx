@@ -3,6 +3,7 @@ import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { getStudentAuth } from '../../services/studentAuthService';
 import KineticTypographyBand from './KineticTypographyBand';
 import AdminInnoPassesTab from './AdminInnoPassesTab';
+import IWAdvancedAnalytics from './IWAdvancedAnalytics';
 import {
   Calendar,
   Users,
@@ -1167,6 +1168,21 @@ export default function IWAdminDashboard() {
                 </div>
               )}
             </div>
+
+            {/* Five Additional Analytics Sections (Preserving All Existing Sections Above) */}
+            <IWAdvancedAnalytics
+              overview={overview}
+              scopedEvents={scopedEvents}
+              dayFilteredEvents={dayFilteredEvents}
+              eventStatsList={eventStatsList}
+              totalRegistered={totalRegistered}
+              totalScanned={totalScanned}
+              availableDayOptions={availableDayOptions}
+              getEventDates={getEventDates}
+              analyticsDayFilter={analyticsDayFilter}
+              gaugeEventScope={gaugeEventScope}
+              analyticsDemoMode={analyticsDemoMode}
+            />
           </div>
         );
       })()}

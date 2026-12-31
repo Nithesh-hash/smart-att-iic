@@ -394,10 +394,65 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
   const globalDistinctOd = new Set();
   const globalSchoolSets = new Map();
   const byEventSchoolSets = new Map();
+  const globalRegSchoolSets = new Map();
+  const byEventRegSchoolSets = new Map();
+  const dailyScanSetsByEvent = new Map();
+  const coordAggMap = new Map();
   const { branchMap: branchToSchool } = buildBranchToSchoolMap();
   let totalSuccessfulScans = 0;
   let totalDuplicateScans = 0;
   let totalInvalidScans = 0;
+  let unattributedValidScans = 0;
+  let unattributedFailedScans = 0;
+
+  const resolveSchoolFromReg = (rn) => {
+    const branchCode = String(rn || '').slice(2, 5).toUpperCase();
+    return branchToSchool.get(branchCode) || 'OTHER';
+  };
+
+  const toIsoScanDate = (data) => {
+    const attDate = String(data?.attendanceDate || '').trim();
+    const dmy = /^(\d{2})-(\d{2})-(\d{4})$/.exec(attDate);
+    if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(attDate)) return attDate;
+    const rawIso = String(data?.scannedAt || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(rawIso)) return rawIso.slice(0, 10);
+    return '';
+  };
+
+  const ensureCoordEntry = (email, name, regNo) => {
+    const cleanEmail = normalizeEmail(email);
+    const cleanReg = normalizeRegNo(regNo);
+    const key = cleanEmail || cleanReg;
+    if (!key) return null;
+    if (!coordAggMap.has(key)) {
+      coordAggMap.set(key, {
+        key,
+        email: cleanEmail,
+        regNo: cleanReg,
+        name: String(name || '').trim() || cleanEmail || cleanReg,
+        successfulRegsByEvent: new Map(),
+        successfulScans: 0,
+        duplicateScans: 0,
+        invalidScans: 0,
+        hasAttribution: true
+      });
+    }
+    return coordAggMap.get(key);
+  };
+
+  // Build registered school counts from existing event_rosters
+  rostersInfo.byEvent.forEach((regSet, evId) => {
+    if (!byEventRegSchoolSets.has(evId)) byEventRegSchoolSets.set(evId, new Map());
+    const evRegMap = byEventRegSchoolSets.get(evId);
+    regSet.forEach((rn) => {
+      const sch = resolveSchoolFromReg(rn);
+      if (!globalRegSchoolSets.has(sch)) globalRegSchoolSets.set(sch, new Set());
+      globalRegSchoolSets.get(sch).add(rn);
+      if (!evRegMap.has(sch)) evRegMap.set(sch, new Set());
+      evRegMap.get(sch).add(rn);
+    });
+  });
 
   attSnap.docs.forEach((d) => {
     const data = d.data() || {};
@@ -413,22 +468,32 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
       });
     }
     const st = statsByEvent.get(evId);
+    const coordEntry = ensureCoordEntry(
+      data.coordinatorEmail,
+      data.coordinatorName,
+      data.coordinatorRegNo
+    );
+
     if (data.status === 'invalid') {
       st.invalid += 1;
       totalInvalidScans += 1;
+      if (coordEntry) coordEntry.invalidScans += 1;
+      else unattributedFailedScans += 1;
     } else if (data.status === 'duplicate') {
       st.duplicate += 1;
       totalDuplicateScans += 1;
+      if (coordEntry) coordEntry.duplicateScans += 1;
+      else unattributedFailedScans += 1;
     } else {
       st.successful += 1;
       totalSuccessfulScans += 1;
       const rn = normalizeRegNo(data.regNo);
       if (rn) {
+        const isFirstForEvent = !st.distinctRegs.has(rn);
         st.distinctRegs.add(rn);
         globalDistinctOd.add(rn);
 
-        const branchCode = rn.slice(2, 5).toUpperCase();
-        const schoolName = branchToSchool.get(branchCode) || 'OTHER';
+        const schoolName = resolveSchoolFromReg(rn);
         if (!globalSchoolSets.has(schoolName)) globalSchoolSets.set(schoolName, new Set());
         globalSchoolSets.get(schoolName).add(rn);
 
@@ -436,6 +501,26 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
         const evSchMap = byEventSchoolSets.get(evId);
         if (!evSchMap.has(schoolName)) evSchMap.set(schoolName, new Set());
         evSchMap.get(schoolName).add(rn);
+
+        const isoDay = toIsoScanDate(data);
+        if (isoDay) {
+          if (!dailyScanSetsByEvent.has(isoDay)) dailyScanSetsByEvent.set(isoDay, new Map());
+          const dayMap = dailyScanSetsByEvent.get(isoDay);
+          if (!dayMap.has(evId)) dayMap.set(evId, new Set());
+          dayMap.get(evId).add(rn);
+        }
+
+        if (coordEntry) {
+          if (!coordEntry.successfulRegsByEvent.has(evId)) {
+            coordEntry.successfulRegsByEvent.set(evId, new Set());
+          }
+          if (isFirstForEvent || !coordEntry.successfulRegsByEvent.get(evId).has(rn)) {
+            coordEntry.successfulRegsByEvent.get(evId).add(rn);
+            coordEntry.successfulScans += 1;
+          }
+        } else {
+          unattributedValidScans += 1;
+        }
       }
     }
   });
@@ -508,6 +593,48 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
     });
   });
 
+  const registeredSchoolCounts = {};
+  globalRegSchoolSets.forEach((set, sch) => {
+    registeredSchoolCounts[sch] = set.size;
+  });
+  const byEventRegisteredSchoolCounts = {};
+  byEventRegSchoolSets.forEach((schMap, evId) => {
+    byEventRegisteredSchoolCounts[evId] = {};
+    schMap.forEach((set, sch) => {
+      byEventRegisteredSchoolCounts[evId][sch] = set.size;
+    });
+  });
+
+  const dailyScannedByEvent = {};
+  dailyScanSetsByEvent.forEach((evMap, isoDay) => {
+    dailyScannedByEvent[isoDay] = {};
+    evMap.forEach((set, evId) => {
+      dailyScannedByEvent[isoDay][evId] = set.size;
+    });
+  });
+
+  const coordPerformanceByKey = Array.from(coordAggMap.values()).map((entry) => {
+    const byEvent = {};
+    entry.successfulRegsByEvent.forEach((set, evId) => {
+      byEvent[evId] = set.size;
+    });
+    const failedScans = entry.duplicateScans + entry.invalidScans;
+    const totalAttempts = entry.successfulScans + failedScans;
+    return {
+      key: entry.key,
+      name: entry.name,
+      email: entry.email,
+      regNo: entry.regNo,
+      successfulScans: entry.successfulScans,
+      duplicateScans: entry.duplicateScans,
+      invalidScans: entry.invalidScans,
+      failedScans,
+      totalAttempts,
+      byEvent,
+      hasAttribution: true
+    };
+  });
+
   return {
     events,
     aggregates: {
@@ -518,6 +645,14 @@ async function loadAllEventsWithSessions(db, includeArchived = false) {
       odScannedCount: globalDistinctOd.size,
       schoolCounts: globalSchoolCounts,
       byEventSchoolCounts,
+      registeredSchoolCounts,
+      byEventRegisteredSchoolCounts,
+      dailyScannedByEvent,
+      coordinatorScanAttribution: {
+        rows: coordPerformanceByKey,
+        unattributedValidScans,
+        unattributedFailedScans
+      },
       byEventDistinct: Object.fromEntries(
         Array.from(statsByEvent.entries()).map(([evId, st]) => [
           evId,
@@ -1052,7 +1187,11 @@ export async function fsFetchAdminOverview() {
       odScannedCount: aggregates.odScannedCount,
       byEventDistinct: aggregates.byEventDistinct,
       schoolCounts: aggregates.schoolCounts,
-      byEventSchoolCounts: aggregates.byEventSchoolCounts
+      byEventSchoolCounts: aggregates.byEventSchoolCounts,
+      registeredSchoolCounts: aggregates.registeredSchoolCounts,
+      byEventRegisteredSchoolCounts: aggregates.byEventRegisteredSchoolCounts,
+      dailyScannedByEvent: aggregates.dailyScannedByEvent,
+      coordinatorScanAttribution: aggregates.coordinatorScanAttribution
     }
   };
 }
