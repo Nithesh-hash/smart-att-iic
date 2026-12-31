@@ -8,10 +8,25 @@ import {
   AlertCircle
 } from 'lucide-react';
 
-const REGISTERED_COLOR = '#2563EB';
-const SCANNED_COLOR = '#7C3AED';
-const NOT_SCANNED_COLOR = '#CBD5E1';
-const PRIMARY_DARK = '#190059';
+const MV = {
+  violet: '#6C4CF1',
+  rose: '#E85D75',
+  amber: '#F2A93B',
+  teal: '#16A69A',
+  blue: '#3988D9',
+  orchid: '#9B70D6',
+  bg: '#FFFFFF',
+  surface: '#F6F7FB',
+  text: '#202235',
+  border: '#E8EAF0',
+  muted: '#64748B'
+};
+
+const REGISTERED_COLOR = MV.blue;
+const SCANNED_COLOR = MV.teal;
+const NOT_SCANNED_COLOR = MV.rose;
+const PRIMARY_DARK = MV.text;
+const COORD_COLORS = [MV.violet, MV.teal, MV.blue, MV.orchid, MV.amber];
 
 const DEMO_SCHOOL_WEIGHTS = {
   SCOPE: 0.34,
@@ -41,18 +56,18 @@ function formatShortDate(iso) {
 }
 
 function getHeatColor(val, maxVal) {
-  if (!val || val <= 0 || !maxVal) return '#f1f5f9';
+  if (!val || val <= 0 || !maxVal) return MV.surface;
   const ratio = val / maxVal;
-  if (ratio >= 0.8) return '#190059';
-  if (ratio >= 0.6) return '#4338ca';
-  if (ratio >= 0.4) return '#6366f1';
-  if (ratio >= 0.2) return '#818cf8';
-  return '#c7d2fe';
+  if (ratio >= 0.8) return MV.rose;
+  if (ratio >= 0.6) return MV.violet;
+  if (ratio >= 0.4) return MV.orchid;
+  if (ratio >= 0.2) return MV.amber;
+  return '#DCEBFA';
 }
 
 function getHeatTextColor(val, maxVal) {
-  if (!val || val <= 0 || !maxVal) return '#94a3b8';
-  return val / maxVal >= 0.4 ? '#ffffff' : '#1e1b4b';
+  if (!val || val <= 0 || !maxVal) return '#94A3B8';
+  return val / maxVal >= 0.4 ? '#FFFFFF' : MV.text;
 }
 
 export default function IWAdvancedAnalytics({
@@ -394,50 +409,50 @@ export default function IWAdvancedAnalytics({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* A. OD Conversion Funnel */}
-      <div className="iw-card">
+      <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
-            <Filter size={17} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: MV.text }}>
+            <Filter size={17} color={MV.violet} />
             <span>OD Conversion Funnel</span>
           </div>
-          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: '#f5f3ff', color: '#5b21b6' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: 'rgba(108, 76, 241, 0.1)', color: MV.violet, border: `1px solid rgba(108, 76, 241, 0.2)` }}>
             Conversion: {conversionPct}%
           </span>
         </div>
 
         {/* Summary KPI Strip */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 18 }}>
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#1e40af' }}>Total Registered</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: PRIMARY_DARK, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.blue}` }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>Total Registered</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: MV.text, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {totalRegistered}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#f5f3ff', border: '1px solid #ddd6fe' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#5b21b6' }}>Successfully OD Scanned</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: '#5b21b6', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.teal}` }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>Successfully OD Scanned</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: MV.teal, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {totalScanned}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#475569' }}>Not Scanned</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: '#334155', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.rose}` }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>Not Scanned</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: MV.rose, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {notScanned}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#065f46' }}>OD Conversion Rate</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.violet}` }}>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>OD Conversion Rate</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: MV.violet, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {conversionPct}%
             </div>
           </div>
         </div>
 
         {/* Horizontal Funnel Bars */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ width: 120, fontSize: 12.5, fontWeight: 700, color: '#334155', flexShrink: 0 }}>Registered</span>
-            <div style={{ flex: 1, height: 32, borderRadius: 8, background: '#f1f5f9', overflow: 'hidden' }}>
+            <span style={{ width: 120, fontSize: 12.5, fontWeight: 700, color: MV.text, flexShrink: 0 }}>Registered</span>
+            <div style={{ flex: 1, height: 32, borderRadius: 8, background: MV.border, overflow: 'hidden' }}>
               <div
                 style={{
                   width: totalRegistered > 0 ? '100%' : '0%',
@@ -496,7 +511,7 @@ export default function IWAdvancedAnalytics({
                   alignItems: 'center',
                   justifyContent: 'flex-end',
                   paddingRight: 12,
-                  color: '#1e293b',
+                  color: '#FFFFFF',
                   fontSize: 12.5,
                   fontWeight: 700,
                   transition: 'width 0.3s ease'
@@ -512,30 +527,30 @@ export default function IWAdvancedAnalytics({
       </div>
 
       {/* B. School-wise Registered vs OD Scanned */}
-      <div className="iw-card" onMouseLeave={() => setHoveredSchool(null)}>
+      <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }} onMouseLeave={() => setHoveredSchool(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
-            <BarChart3 size={17} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: MV.text }}>
+            <BarChart3 size={17} color={MV.orchid} />
             <span>School-wise Registered vs OD Scanned</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: MV.text }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 2, background: REGISTERED_COLOR }} />
+              <span style={{ width: 10, height: 10, borderRadius: 2, background: MV.violet }} />
               Registered
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 2, background: SCANNED_COLOR }} />
+              <span style={{ width: 10, height: 10, borderRadius: 2, background: MV.teal }} />
               OD Scanned
             </span>
           </div>
         </div>
 
         {schoolComparison.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 28, color: '#64748b', fontSize: 13 }}>
+          <div style={{ textAlign: 'center', padding: 28, color: MV.muted, fontSize: 13 }}>
             No school-wise registration or scan data available for this selection.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}` }}>
             {schoolComparison.map((row) => {
               const regW = row.registered > 0 ? Math.max(3, Math.round((row.registered / maxSchoolVal) * 100)) : 0;
               const scanW = row.scanned > 0 ? Math.max(3, Math.round((row.scanned / maxSchoolVal) * 100)) : 0;
@@ -552,38 +567,38 @@ export default function IWAdvancedAnalytics({
                     gap: 12,
                     padding: '6px 8px',
                     borderRadius: 10,
-                    background: isHover ? '#f8fafc' : 'transparent',
+                    background: isHover ? MV.bg : 'transparent',
                     transition: 'background 0.15s ease'
                   }}
                 >
-                  <span style={{ fontSize: 12.5, fontWeight: 700, color: '#334155' }}>{row.school}</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: MV.text }}>{row.school}</span>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ height: 14, background: '#f1f5f9', borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ height: 14, background: MV.border, borderRadius: 4, overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${regW}%`,
                           height: '100%',
-                          background: REGISTERED_COLOR,
+                          background: MV.violet,
                           borderRadius: 4,
                           transition: 'width 0.3s ease'
                         }}
                       />
                     </div>
-                    <div style={{ height: 14, background: '#f1f5f9', borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ height: 14, background: MV.border, borderRadius: 4, overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${scanW}%`,
                           height: '100%',
-                          background: SCANNED_COLOR,
+                          background: MV.teal,
                           borderRadius: 4,
                           transition: 'width 0.3s ease'
                         }}
                       />
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: '#334155' }}>
+                  <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: MV.text }}>
                     <div>{row.registered} / {row.scanned}</div>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: '#5b21b6' }}>{row.pct}%</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: MV.teal }}>{row.pct}%</div>
                   </div>
 
                   {isHover && (
@@ -615,37 +630,37 @@ export default function IWAdvancedAnalytics({
       </div>
 
       {/* C. Daily Participation Trends */}
-      <div className="iw-card" onMouseLeave={() => setHoveredTrendIdx(null)}>
+      <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }} onMouseLeave={() => setHoveredTrendIdx(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
-            <TrendingUp size={17} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: MV.text }}>
+            <TrendingUp size={17} color={MV.amber} />
             <span>Daily Participation Trends</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: MV.text }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 14, height: 3, borderRadius: 2, background: REGISTERED_COLOR }} />
+              <span style={{ width: 14, height: 3, borderRadius: 2, background: MV.blue }} />
               Registered
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 14, height: 3, borderRadius: 2, background: SCANNED_COLOR }} />
+              <span style={{ width: 14, height: 3, borderRadius: 2, background: MV.violet }} />
               OD Scanned
             </span>
           </div>
         </div>
 
         {dailyTrends.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 28, color: '#64748b', fontSize: 13 }}>
+          <div style={{ textAlign: 'center', padding: 28, color: MV.muted, fontSize: 13 }}>
             No dated event or scan records yet for this selection.
           </div>
         ) : (
-          <div style={{ position: 'relative', width: '100%', overflowX: 'auto' }}>
+          <div style={{ position: 'relative', width: '100%', overflowX: 'auto', padding: 12, borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}` }}>
             <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{ width: '100%', minWidth: 380, height: 'auto', display: 'block' }} aria-label="Daily Participation Trends">
               {yTicks.map((tv) => {
                 const y = getY(tv);
                 return (
                   <g key={tv}>
-                    <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                    <text x={padL - 8} y={y + 4} textAnchor="end" style={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }}>
+                    <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke={MV.border} strokeDasharray="3 3" />
+                    <text x={padL - 8} y={y + 4} textAnchor="end" style={{ fontSize: 11, fill: MV.muted, fontWeight: 600 }}>
                       {tv}
                     </text>
                   </g>
@@ -654,8 +669,8 @@ export default function IWAdvancedAnalytics({
 
               {dailyTrends.length > 1 && (
                 <>
-                  <path d={regPath} fill="none" stroke={REGISTERED_COLOR} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d={scanPath} fill="none" stroke={SCANNED_COLOR} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={regPath} fill="none" stroke={MV.blue} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={scanPath} fill="none" stroke={MV.violet} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                 </>
               )}
 
@@ -670,10 +685,10 @@ export default function IWAdvancedAnalytics({
                     onMouseEnter={() => setHoveredTrendIdx(idx)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <rect x={cx - 24} y={padT} width={48} height={plotH} fill={isHover ? 'rgba(79,70,229,0.06)' : 'transparent'} />
-                    <circle cx={cx} cy={yReg} r={isHover ? 6.5 : 4.5} fill={REGISTERED_COLOR} stroke="#fff" strokeWidth="2" />
-                    <circle cx={cx} cy={yScan} r={isHover ? 6.5 : 4.5} fill={SCANNED_COLOR} stroke="#fff" strokeWidth="2" />
-                    <text x={cx} y={chartH - 12} textAnchor="middle" style={{ fontSize: 11, fill: '#475569', fontWeight: 600 }}>
+                    <rect x={cx - 24} y={padT} width={48} height={plotH} fill={isHover ? 'rgba(108,76,241,0.08)' : 'transparent'} />
+                    <circle cx={cx} cy={yReg} r={isHover ? 6.5 : 4.5} fill={MV.blue} stroke="#fff" strokeWidth="2" />
+                    <circle cx={cx} cy={yScan} r={isHover ? 6.5 : 4.5} fill={MV.violet} stroke="#fff" strokeWidth="2" />
+                    <text x={cx} y={chartH - 12} textAnchor="middle" style={{ fontSize: 11, fill: MV.text, fontWeight: 600 }}>
                       {d.label}
                     </text>
                   </g>
@@ -710,16 +725,16 @@ export default function IWAdvancedAnalytics({
       </div>
 
       {/* D. Event Participation Matrix (Heatmap) */}
-      <div className="iw-card" onMouseLeave={() => setHoveredCell(null)}>
+      <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }} onMouseLeave={() => setHoveredCell(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
-            <Grid size={17} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: MV.text }}>
+            <Grid size={17} color={MV.blue} />
             <span>Event Participation Matrix</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: '#64748b' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: MV.muted }}>
             <span>Low</span>
-            {['#f1f5f9', '#c7d2fe', '#818cf8', '#6366f1', '#4338ca', '#190059'].map((bg) => (
-              <span key={bg} style={{ width: 14, height: 14, borderRadius: 3, background: bg, border: '1px solid #e2e8f0' }} />
+            {[MV.surface, '#DCEBFA', MV.amber, MV.orchid, MV.violet, MV.rose].map((bg) => (
+              <span key={bg} style={{ width: 14, height: 14, borderRadius: 3, background: bg, border: `1px solid ${MV.border}` }} />
             ))}
             <span>High</span>
           </div>
@@ -800,22 +815,22 @@ export default function IWAdvancedAnalytics({
       </div>
 
       {/* E. Coordinator-wise Scan Performance */}
-      <div className="iw-card" onMouseLeave={() => setHoveredCoord(null)}>
+      <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }} onMouseLeave={() => setHoveredCoord(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: PRIMARY_DARK }}>
-            <Users size={17} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: MV.text }}>
+            <Users size={17} color={MV.teal} />
             <span>Coordinator-wise Scan Performance</span>
           </div>
           {!analyticsDemoMode && coordinatorPerformance.unattributedFailedScans > 0 && (
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: '#64748b' }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>
               Note: {coordinatorPerformance.unattributedFailedScans} unattributed failed/invalid scan log{coordinatorPerformance.unattributedFailedScans === 1 ? '' : 's'} excluded
             </span>
           )}
         </div>
 
         {!coordinatorPerformance.hasData ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 16px', borderRadius: 12, background: '#f8fafc', border: '1px dashed #cbd5e1', color: '#475569', fontSize: 13 }}>
-            <AlertCircle size={18} color="#64748b" style={{ flexShrink: 0 }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 16px', borderRadius: 12, background: MV.surface, border: `1px dashed ${MV.border}`, color: MV.muted, fontSize: 13 }}>
+            <AlertCircle size={18} color={MV.muted} style={{ flexShrink: 0 }} />
             <span>
               {coordinatorPerformance.attributionMissing
                 ? 'This analytics section requires coordinator-to-scan attribution data on recorded scans. No attributed scans were found for the current selection.'
@@ -825,11 +840,12 @@ export default function IWAdvancedAnalytics({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* Horizontal Bar Chart */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {coordinatorPerformance.rows.map((c) => {
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}` }}>
+              {coordinatorPerformance.rows.map((c, idx) => {
                 const succW = c.successfulScans > 0 ? Math.max(4, Math.round((c.successfulScans / maxCoordAttempts) * 100)) : 0;
                 const failW = c.failedScans > 0 ? Math.max(2, Math.round((c.failedScans / maxCoordAttempts) * 100)) : 0;
                 const isHover = hoveredCoord === c.key;
+                const succBarColor = COORD_COLORS[idx % COORD_COLORS.length];
                 return (
                   <div
                     key={c.key}
@@ -841,51 +857,51 @@ export default function IWAdvancedAnalytics({
                       gap: 12,
                       padding: '4px 6px',
                       borderRadius: 8,
-                      background: isHover ? '#f8fafc' : 'transparent'
+                      background: isHover ? MV.bg : 'transparent'
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: MV.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {c.name}
                       </div>
-                      <div style={{ fontSize: 11, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 11, color: MV.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {c.assignedLabel}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', height: 22, background: '#f1f5f9', borderRadius: 6, overflow: 'hidden' }}>
+                    <div style={{ display: 'flex', height: 22, background: MV.border, borderRadius: 6, overflow: 'hidden' }}>
                       {succW > 0 && (
                         <div
                           title={`Successful: ${c.successfulScans}`}
-                          style={{ width: `${succW}%`, background: '#059669', height: '100%', transition: 'width 0.3s ease' }}
+                          style={{ width: `${succW}%`, background: succBarColor, height: '100%', transition: 'width 0.3s ease' }}
                         />
                       )}
                       {failW > 0 && (
                         <div
                           title={`Failed/Duplicate: ${c.failedScans}`}
-                          style={{ width: `${failW}%`, background: '#dc2626', height: '100%', transition: 'width 0.3s ease' }}
+                          style={{ width: `${failW}%`, background: MV.rose, height: '100%', transition: 'width 0.3s ease' }}
                         />
                       )}
                     </div>
-                    <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: '#047857' }}>
+                    <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: MV.teal }}>
                       {c.successPct}%
                     </div>
                   </div>
                 );
               })}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11.5, fontWeight: 600, color: '#475569', paddingTop: 2 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11.5, fontWeight: 600, color: MV.muted, paddingTop: 2 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 2, background: '#059669' }} />
+                  <span style={{ width: 9, height: 9, borderRadius: 2, background: MV.violet }} />
                   Successful Scans
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 2, background: '#dc2626' }} />
+                  <span style={{ width: 9, height: 9, borderRadius: 2, background: MV.rose }} />
                   Failed / Duplicate Scans
                 </span>
               </div>
             </div>
 
             {/* Breakdown Table */}
-            <div className="iw-table-wrap">
+            <div className="iw-table-wrap" style={{ border: `1px solid ${MV.border}`, borderRadius: 10 }}>
               <table className="iw-table">
                 <thead>
                   <tr>
@@ -900,15 +916,15 @@ export default function IWAdvancedAnalytics({
                 <tbody>
                   {coordinatorPerformance.rows.map((c) => (
                     <tr key={c.key}>
-                      <td style={{ fontWeight: 700, color: '#0f172a' }}>
+                      <td style={{ fontWeight: 700, color: MV.text }}>
                         {c.name}
-                        {c.regNo ? <span style={{ display: 'block', fontSize: 11.5, fontWeight: 500, color: '#64748b' }}>{c.regNo}</span> : null}
+                        {c.regNo ? <span style={{ display: 'block', fontSize: 11.5, fontWeight: 500, color: MV.muted }}>{c.regNo}</span> : null}
                       </td>
                       <td style={{ fontSize: 12.5, color: '#334155', maxWidth: 260 }}>{c.assignedLabel}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{c.totalAttempts}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>{c.successfulScans}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: c.failedScans > 0 ? '#dc2626' : '#64748b', fontVariantNumeric: 'tabular-nums' }}>{c.failedScans}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, color: PRIMARY_DARK, fontVariantNumeric: 'tabular-nums' }}>{c.successPct}%</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: MV.text }}>{c.totalAttempts}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: MV.teal, fontVariantNumeric: 'tabular-nums' }}>{c.successfulScans}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: c.failedScans > 0 ? MV.rose : MV.muted, fontVariantNumeric: 'tabular-nums' }}>{c.failedScans}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 800, color: MV.violet, fontVariantNumeric: 'tabular-nums' }}>{c.successPct}%</td>
                     </tr>
                   ))}
                 </tbody>
