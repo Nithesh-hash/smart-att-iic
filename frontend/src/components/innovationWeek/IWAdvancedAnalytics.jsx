@@ -2,10 +2,9 @@ import React, { useMemo, useState } from 'react';
 import {
   Filter,
   TrendingUp,
-  Users,
   Grid,
   BarChart3,
-  AlertCircle
+  Award
 } from 'lucide-react';
 
 const MV = {
@@ -22,11 +21,11 @@ const MV = {
   muted: '#64748B'
 };
 
-const REGISTERED_COLOR = MV.blue;
-const SCANNED_COLOR = MV.teal;
+const REGISTERED_COLOR = MV.violet;
+const SCANNED_COLOR = MV.blue;
 const NOT_SCANNED_COLOR = MV.rose;
+const CONVERSION_COLOR = MV.amber;
 const PRIMARY_DARK = MV.text;
-const COORD_COLORS = [MV.violet, MV.teal, MV.blue, MV.orchid, MV.amber];
 
 const DEMO_SCHOOL_WEIGHTS = {
   SCOPE: 0.34,
@@ -39,14 +38,6 @@ const DEMO_SCHOOL_WEIGHTS = {
   SMEC: 0.05,
   VITBS: 0.03
 };
-
-const DEMO_COORDINATORS = [
-  { name: 'Arun Prakash', regNo: '24BCE0142', successRate: 0.96, share: 0.28 },
-  { name: 'Divya Krishnan', regNo: '24MIS0218', successRate: 0.93, share: 0.24 },
-  { name: 'Karthik Subramanian', regNo: '24BEC0089', successRate: 0.91, share: 0.19 },
-  { name: 'Meenakshi R', regNo: '24BCE0415', successRate: 0.94, share: 0.16 },
-  { name: 'Rohit Sharma', regNo: '24BDS0112', successRate: 0.88, share: 0.13 }
-];
 
 function formatShortDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
@@ -86,7 +77,7 @@ export default function IWAdvancedAnalytics({
   const [hoveredSchool, setHoveredSchool] = useState(null);
   const [hoveredTrendIdx, setHoveredTrendIdx] = useState(null);
   const [hoveredCell, setHoveredCell] = useState(null);
-  const [hoveredCoord, setHoveredCoord] = useState(null);
+  const [scorecardSort, setScorecardSort] = useState({ key: 'registered', dir: 'desc' });
 
   const notScanned = Math.max(0, totalRegistered - totalScanned);
   const conversionPct = totalRegistered > 0
@@ -144,15 +135,16 @@ export default function IWAdvancedAnalytics({
       .map((school) => {
         const registered = Number(regMap[school] || 0);
         const scanned = Number(scanMap[school] || 0);
+        const pending = Math.max(0, registered - scanned);
         const pct = registered > 0 ? Math.round((scanned / registered) * 100) : 0;
-        return { school, registered, scanned, pct };
+        return { school, registered, scanned, pending, pct };
       })
       .filter((r) => r.registered > 0 || r.scanned > 0)
       .sort((a, b) => b.registered - a.registered || b.scanned - a.scanned || a.school.localeCompare(b.school));
   }, [analyticsDemoMode, totalRegistered, totalScanned, gaugeEventScope, analyticsDayFilter, overview.stats, scopedEvents]);
 
   const maxSchoolVal = useMemo(
-    () => schoolComparison.reduce((m, s) => Math.max(m, s.registered, s.scanned), 1),
+    () => schoolComparison.reduce((m, s) => Math.max(m, s.registered, s.scanned, s.pending), 1),
     [schoolComparison]
   );
 
@@ -271,112 +263,39 @@ export default function IWAdvancedAnalytics({
     return { schools, events, matrix, maxCell };
   }, [scopedEvents, analyticsDemoMode, eventStatMap, overview.stats]);
 
-  // E. Coordinator-wise Scan Performance (Real Attribution Only in Live Mode)
-  const coordinatorPerformance = useMemo(() => {
-    const scopedIdSet = new Set(scopedEvents.map((e) => e.id));
-    const eventNameById = new Map((overview.events || []).map((e) => [e.id, e.name || e.id]));
-
-    if (analyticsDemoMode) {
-      const baseScans = Math.max(0, totalScanned);
-      const rows = DEMO_COORDINATORS.map((dc, idx) => {
-        const assignedEv = scopedEvents[idx % Math.max(1, scopedEvents.length)];
-        const successful = baseScans > 0 ? Math.max(1, Math.round(baseScans * dc.share)) : 0;
-        const totalAttempts = successful > 0 ? Math.round(successful / dc.successRate) : 0;
-        const failed = Math.max(0, totalAttempts - successful);
-        const successPct = totalAttempts > 0 ? Math.round((successful / totalAttempts) * 1000) / 10 : 0;
-        return {
-          key: dc.regNo,
-          name: dc.name,
-          regNo: dc.regNo,
-          assignedLabel: assignedEv ? assignedEv.name : 'Assigned Events',
-          successfulScans: successful,
-          failedScans: failed,
-          totalAttempts,
-          successPct
-        };
-      });
+  // E. Event Performance Scorecard (unique students per event, respects global filters)
+  const scorecardRows = useMemo(() => {
+    const rows = eventStatsList.map((ev) => {
+      const registered = Number(ev.registered || 0);
+      const scanned = Number(ev.scanned || 0);
+      const notScannedCount = Math.max(0, registered - scanned);
+      const conversion = registered > 0 ? Math.round((scanned / registered) * 1000) / 10 : 0;
       return {
-        hasData: rows.length > 0 && baseScans > 0,
-        rows,
-        unattributedValidScans: 0,
-        unattributedFailedScans: 0,
-        attributionMissing: false
+        id: ev.id,
+        name: ev.name || 'Untitled Event',
+        registered,
+        scanned,
+        notScanned: notScannedCount,
+        conversion
       };
-    }
-
-    const attr = overview.stats?.coordinatorScanAttribution || {};
-    const rawRows = Array.isArray(attr.rows) ? attr.rows : [];
-    const coordAssignedByKey = new Map();
-    (overview.coordinators || []).forEach((c) => {
-      const key = String(c.email || c.regNo || '').trim().toLowerCase();
-      if (key) coordAssignedByKey.set(key, Array.isArray(c.assignedEventIds) ? c.assignedEventIds : []);
-      if (c.regNo) coordAssignedByKey.set(String(c.regNo).trim().toUpperCase(), Array.isArray(c.assignedEventIds) ? c.assignedEventIds : []);
     });
 
-    const filteredRows = rawRows
-      .map((r) => {
-        const byEv = r.byEvent || {};
-        let successful = 0;
-        if (gaugeEventScope !== 'ALL' || analyticsDayFilter !== 'ALL') {
-          Object.entries(byEv).forEach(([evId, cnt]) => {
-            if (scopedIdSet.has(evId)) successful += Number(cnt || 0);
-          });
-        } else {
-          successful = Number(r.successfulScans || 0);
-        }
-        const failed = gaugeEventScope === 'ALL' && analyticsDayFilter === 'ALL'
-          ? Number(r.failedScans || 0)
-          : 0;
-        const totalAttempts = successful + failed;
-        const successPct = totalAttempts > 0 ? Math.round((successful / totalAttempts) * 1000) / 10 : 0;
+    const { key, dir } = scorecardSort;
+    const mult = dir === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      if (key === 'name') return mult * a.name.localeCompare(b.name);
+      return mult * ((a[key] || 0) - (b[key] || 0)) || a.name.localeCompare(b.name);
+    });
+    return rows;
+  }, [eventStatsList, scorecardSort]);
 
-        const assignedIds =
-          coordAssignedByKey.get(String(r.email || '').toLowerCase()) ||
-          coordAssignedByKey.get(String(r.regNo || '').toUpperCase()) ||
-          Object.keys(byEv);
-        const assignedNames = assignedIds
-          .map((id) => eventNameById.get(id))
-          .filter(Boolean);
-
-        return {
-          key: r.key,
-          name: r.name || r.email || r.regNo,
-          regNo: r.regNo || '',
-          assignedLabel: assignedNames.length > 0 ? assignedNames.join(', ') : 'Unassigned / Admin',
-          successfulScans: successful,
-          failedScans: failed,
-          totalAttempts,
-          successPct
-        };
-      })
-      .filter((r) => r.successfulScans > 0 || r.failedScans > 0)
-      .sort((a, b) => a.name.localeCompare(b.name));
-
-    const unattrValid = Number(attr.unattributedValidScans || 0);
-    const unattrFailed = Number(attr.unattributedFailedScans || 0);
-
-    return {
-      hasData: filteredRows.length > 0,
-      rows: filteredRows,
-      unattributedValidScans: unattrValid,
-      unattributedFailedScans: unattrFailed,
-      attributionMissing: filteredRows.length === 0 && (unattrValid > 0 || totalScanned > 0)
-    };
-  }, [
-    scopedEvents,
-    overview.events,
-    overview.coordinators,
-    overview.stats,
-    analyticsDemoMode,
-    totalScanned,
-    gaugeEventScope,
-    analyticsDayFilter
-  ]);
-
-  const maxCoordAttempts = useMemo(
-    () => coordinatorPerformance.rows.reduce((m, c) => Math.max(m, c.totalAttempts, c.successfulScans), 1),
-    [coordinatorPerformance.rows]
-  );
+  const toggleScorecardSort = (key) => {
+    setScorecardSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { key, dir: key === 'name' ? 'asc' : 'desc' }
+    );
+  };
 
   // SVG Line Chart geometry for Daily Participation Trends
   const chartW = 720;
@@ -415,22 +334,22 @@ export default function IWAdvancedAnalytics({
             <Filter size={17} color={MV.violet} />
             <span>OD Conversion Funnel</span>
           </div>
-          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: 'rgba(108, 76, 241, 0.1)', color: MV.violet, border: `1px solid rgba(108, 76, 241, 0.2)` }}>
+          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: 'rgba(242, 169, 59, 0.16)', color: '#9A630D', border: `1px solid rgba(242, 169, 59, 0.45)` }}>
             Conversion: {conversionPct}%
           </span>
         </div>
 
         {/* Summary KPI Strip */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 18 }}>
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.blue}` }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.violet}` }}>
             <div style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>Total Registered</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: MV.text, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: MV.violet, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {totalRegistered}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.teal}` }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.blue}` }}>
             <div style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>Successfully OD Scanned</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: MV.teal, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: MV.blue, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {totalScanned}
             </div>
           </div>
@@ -440,9 +359,9 @@ export default function IWAdvancedAnalytics({
               {notScanned}
             </div>
           </div>
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${MV.violet}` }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}`, borderTop: `3px solid ${CONVERSION_COLOR}` }}>
             <div style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>OD Conversion Rate</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: MV.violet, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#B47412', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
               {conversionPct}%
             </div>
           </div>
@@ -530,17 +449,21 @@ export default function IWAdvancedAnalytics({
       <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }} onMouseLeave={() => setHoveredSchool(null)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: MV.text }}>
-            <BarChart3 size={17} color={MV.orchid} />
+            <BarChart3 size={17} color={MV.violet} />
             <span>School-wise Registered vs OD Scanned</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, fontWeight: 600, color: MV.text }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', fontSize: 12, fontWeight: 600, color: MV.text }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 10, height: 10, borderRadius: 2, background: MV.violet }} />
               Registered
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 2, background: MV.teal }} />
+              <span style={{ width: 10, height: 10, borderRadius: 2, background: MV.blue }} />
               OD Scanned
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 10, height: 10, borderRadius: 2, background: MV.rose }} />
+              Pending
             </span>
           </div>
         </div>
@@ -554,6 +477,7 @@ export default function IWAdvancedAnalytics({
             {schoolComparison.map((row) => {
               const regW = row.registered > 0 ? Math.max(3, Math.round((row.registered / maxSchoolVal) * 100)) : 0;
               const scanW = row.scanned > 0 ? Math.max(3, Math.round((row.scanned / maxSchoolVal) * 100)) : 0;
+              const pendW = row.pending > 0 ? Math.max(3, Math.round((row.pending / maxSchoolVal) * 100)) : 0;
               const isHover = hoveredSchool === row.school;
               return (
                 <div
@@ -562,7 +486,7 @@ export default function IWAdvancedAnalytics({
                   style={{
                     position: 'relative',
                     display: 'grid',
-                    gridTemplateColumns: '76px minmax(0, 1fr) 90px',
+                    gridTemplateColumns: '76px minmax(0, 1fr) 110px',
                     alignItems: 'center',
                     gap: 12,
                     padding: '6px 8px',
@@ -573,7 +497,7 @@ export default function IWAdvancedAnalytics({
                 >
                   <span style={{ fontSize: 12.5, fontWeight: 700, color: MV.text }}>{row.school}</span>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ height: 14, background: MV.border, borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ height: 12, background: MV.border, borderRadius: 4, overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${regW}%`,
@@ -584,28 +508,45 @@ export default function IWAdvancedAnalytics({
                         }}
                       />
                     </div>
-                    <div style={{ height: 14, background: MV.border, borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ height: 12, background: MV.border, borderRadius: 4, overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${scanW}%`,
                           height: '100%',
-                          background: MV.teal,
+                          background: MV.blue,
+                          borderRadius: 4,
+                          transition: 'width 0.3s ease'
+                        }}
+                      />
+                    </div>
+                    <div style={{ height: 12, background: MV.border, borderRadius: 4, overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${pendW}%`,
+                          height: '100%',
+                          background: MV.rose,
                           borderRadius: 4,
                           transition: 'width 0.3s ease'
                         }}
                       />
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: MV.text }}>
-                    <div>{row.registered} / {row.scanned}</div>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: MV.teal }}>{row.pct}%</div>
+                  <div style={{ textAlign: 'right', fontSize: 11.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: MV.text, lineHeight: 1.35 }}>
+                    <div>
+                      <span style={{ color: MV.violet }}>{row.registered}</span>
+                      {' / '}
+                      <span style={{ color: MV.blue }}>{row.scanned}</span>
+                      {' / '}
+                      <span style={{ color: MV.rose }}>{row.pending}</span>
+                    </div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#B47412' }}>{row.pct}% scanned</div>
                   </div>
 
                   {isHover && (
                     <div
                       style={{
                         position: 'absolute',
-                        right: 98,
+                        right: 118,
                         top: -10,
                         background: PRIMARY_DARK,
                         color: '#fff',
@@ -614,12 +555,12 @@ export default function IWAdvancedAnalytics({
                         fontSize: 11.5,
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
-                        boxShadow: '0 8px 20px rgba(25,0,89,0.22)',
+                        boxShadow: '0 8px 20px rgba(32, 34, 53, 0.22)',
                         pointerEvents: 'none',
                         zIndex: 10
                       }}
                     >
-                      {row.school}: {row.registered} registered · {row.scanned} scanned ({row.pct}%)
+                      {row.school}: {row.registered} registered · {row.scanned} scanned · {row.pending} pending ({row.pct}%)
                     </div>
                   )}
                 </div>
@@ -814,122 +755,103 @@ export default function IWAdvancedAnalytics({
         )}
       </div>
 
-      {/* E. Coordinator-wise Scan Performance */}
-      <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }} onMouseLeave={() => setHoveredCoord(null)}>
+      {/* E. Event Performance Scorecard */}
+      <div className="iw-card" style={{ background: MV.bg, border: `1px solid ${MV.border}`, borderRadius: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, color: MV.text }}>
-            <Users size={17} color={MV.teal} />
-            <span>Coordinator-wise Scan Performance</span>
+            <Award size={17} color={MV.amber} />
+            <span>Event Performance Scorecard</span>
           </div>
-          {!analyticsDemoMode && coordinatorPerformance.unattributedFailedScans > 0 && (
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: MV.muted }}>
-              Note: {coordinatorPerformance.unattributedFailedScans} unattributed failed/invalid scan log{coordinatorPerformance.unattributedFailedScans === 1 ? '' : 's'} excluded
-            </span>
-          )}
+          <span style={{ fontSize: 12, fontWeight: 600, color: MV.muted }}>
+            {scorecardRows.length} {scorecardRows.length === 1 ? 'event' : 'events'} · Click column headers to sort
+          </span>
         </div>
 
-        {!coordinatorPerformance.hasData ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 16px', borderRadius: 12, background: MV.surface, border: `1px dashed ${MV.border}`, color: MV.muted, fontSize: 13 }}>
-            <AlertCircle size={18} color={MV.muted} style={{ flexShrink: 0 }} />
-            <span>
-              {coordinatorPerformance.attributionMissing
-                ? 'This analytics section requires coordinator-to-scan attribution data on recorded scans. No attributed scans were found for the current selection.'
-                : 'No coordinator scan activity recorded yet for this selection.'}
-            </span>
+        {scorecardRows.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: 28, color: MV.muted, fontSize: 13 }}>
+            No event performance records available for this selection.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* Horizontal Bar Chart */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, background: MV.surface, border: `1px solid ${MV.border}` }}>
-              {coordinatorPerformance.rows.map((c, idx) => {
-                const succW = c.successfulScans > 0 ? Math.max(4, Math.round((c.successfulScans / maxCoordAttempts) * 100)) : 0;
-                const failW = c.failedScans > 0 ? Math.max(2, Math.round((c.failedScans / maxCoordAttempts) * 100)) : 0;
-                const isHover = hoveredCoord === c.key;
-                const succBarColor = COORD_COLORS[idx % COORD_COLORS.length];
-                return (
-                  <div
-                    key={c.key}
-                    onMouseEnter={() => setHoveredCoord(c.key)}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'minmax(110px, 180px) minmax(0, 1fr) 74px',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '4px 6px',
-                      borderRadius: 8,
-                      background: isHover ? MV.bg : 'transparent'
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, color: MV.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {c.name}
-                      </div>
-                      <div style={{ fontSize: 11, color: MV.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {c.assignedLabel}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', height: 22, background: MV.border, borderRadius: 6, overflow: 'hidden' }}>
-                      {succW > 0 && (
-                        <div
-                          title={`Successful: ${c.successfulScans}`}
-                          style={{ width: `${succW}%`, background: succBarColor, height: '100%', transition: 'width 0.3s ease' }}
-                        />
-                      )}
-                      {failW > 0 && (
-                        <div
-                          title={`Failed/Duplicate: ${c.failedScans}`}
-                          style={{ width: `${failW}%`, background: MV.rose, height: '100%', transition: 'width 0.3s ease' }}
-                        />
-                      )}
-                    </div>
-                    <div style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: MV.teal }}>
-                      {c.successPct}%
-                    </div>
-                  </div>
-                );
-              })}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11.5, fontWeight: 600, color: MV.muted, paddingTop: 2 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 2, background: MV.violet }} />
-                  Successful Scans
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 2, background: MV.rose }} />
-                  Failed / Duplicate Scans
-                </span>
-              </div>
-            </div>
-
-            {/* Breakdown Table */}
-            <div className="iw-table-wrap" style={{ border: `1px solid ${MV.border}`, borderRadius: 10 }}>
-              <table className="iw-table">
-                <thead>
-                  <tr>
-                    <th>Coordinator</th>
-                    <th>Assigned Event</th>
-                    <th style={{ textAlign: 'right' }}>Total Attempts</th>
-                    <th style={{ textAlign: 'right' }}>Successful</th>
-                    <th style={{ textAlign: 'right' }}>Failed</th>
-                    <th style={{ textAlign: 'right' }}>Success %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {coordinatorPerformance.rows.map((c) => (
-                    <tr key={c.key}>
-                      <td style={{ fontWeight: 700, color: MV.text }}>
-                        {c.name}
-                        {c.regNo ? <span style={{ display: 'block', fontSize: 11.5, fontWeight: 500, color: MV.muted }}>{c.regNo}</span> : null}
+          <div className="iw-table-wrap" style={{ maxHeight: 420, overflowY: 'auto', border: `1px solid ${MV.border}`, borderRadius: 12 }}>
+            <table className="iw-table">
+              <thead>
+                <tr style={{ background: MV.surface }}>
+                  {[
+                    { key: 'name', label: 'Event', align: 'left' },
+                    { key: 'registered', label: 'Registered', align: 'right' },
+                    { key: 'scanned', label: 'OD Scanned', align: 'right' },
+                    { key: 'notScanned', label: 'Not Scanned', align: 'right' },
+                    { key: 'conversion', label: 'Conversion %', align: 'left', minWidth: 160 }
+                  ].map((col) => {
+                    const active = scorecardSort.key === col.key;
+                    const arrow = active ? (scorecardSort.dir === 'desc' ? ' ↓' : ' ↑') : '';
+                    return (
+                      <th
+                        key={col.key}
+                        onClick={() => toggleScorecardSort(col.key)}
+                        style={{
+                          textAlign: col.align,
+                          minWidth: col.minWidth,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          color: active ? MV.violet : MV.text,
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {col.label}{arrow}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {scorecardRows.map((ev) => {
+                  const fillW = Math.min(100, Math.max(0, ev.conversion));
+                  return (
+                    <tr key={ev.id}>
+                      <td style={{ fontWeight: 700, color: MV.text }}>{ev.name}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: MV.violet, fontVariantNumeric: 'tabular-nums' }}>
+                        {ev.registered}
                       </td>
-                      <td style={{ fontSize: 12.5, color: '#334155', maxWidth: 260 }}>{c.assignedLabel}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: MV.text }}>{c.totalAttempts}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: MV.teal, fontVariantNumeric: 'tabular-nums' }}>{c.successfulScans}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: c.failedScans > 0 ? MV.rose : MV.muted, fontVariantNumeric: 'tabular-nums' }}>{c.failedScans}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, color: MV.violet, fontVariantNumeric: 'tabular-nums' }}>{c.successPct}%</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: MV.blue, fontVariantNumeric: 'tabular-nums' }}>
+                        {ev.scanned}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: ev.notScanned > 0 ? MV.rose : MV.muted, fontVariantNumeric: 'tabular-nums' }}>
+                        {ev.notScanned}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{ flex: 1, height: 8, borderRadius: 999, background: MV.border, overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${fillW}%`,
+                                height: '100%',
+                                borderRadius: 999,
+                                background: ev.conversion >= 75 ? MV.teal : ev.conversion >= 40 ? MV.amber : MV.rose,
+                                transition: 'width 0.3s ease'
+                              }}
+                            />
+                          </div>
+                          <span
+                            style={{
+                              minWidth: 48,
+                              textAlign: 'right',
+                              fontSize: 12,
+                              fontWeight: 800,
+                              color: '#B47412',
+                              fontVariantNumeric: 'tabular-nums'
+                            }}
+                          >
+                            {ev.conversion}%
+                          </span>
+                        </div>
+                      </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
